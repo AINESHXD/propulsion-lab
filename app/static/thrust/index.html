@@ -9,7 +9,7 @@
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-pl" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-cfd9" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
@@ -188,10 +188,20 @@
           <div class="results">
             <section class="card">
               <div class="card-head">
-                <div class="card-head-left"><h2>Live nozzle</h2><span class="hint" id="flowTag">–</span></div>
-                <span class="hint" id="altTag">0 km</span>
+                <div class="card-head-left"><h2>Start-up, solved live</h2><span class="hint" id="flowTag">–</span></div>
+                <div class="chart-tabs">
+                  <button class="ghost-btn engine-play" type="button" id="cfdPlay" aria-label="Pause" hidden>❚❚</button>
+                  <button class="ghost-btn" type="button" id="cfdRestart" hidden>Fire again</button>
+                </div>
               </div>
-              <div class="plume-live"><svg id="plume" role="img" aria-label="Nozzle and exhaust plume at the chosen altitude"></svg><span class="plume-tag" id="plumeTag"></span></div>
+              <div class="cfd-wrap" id="cfdWrap" hidden>
+                <canvas id="cfd" role="img" aria-label="Simulated start-up and exhaust plume of this engine's nozzle"></canvas>
+                <div class="cfd-top"><span>Simulation · 2D axisymmetric Euler · <span id="cfdGrid"></span></span><span id="cfdTime">T+ 0.00 ms</span></div>
+                <div class="cfd-mark" id="cfdExit"><span>Exit plane</span></div>
+                <div class="cfd-mark disc" id="cfdDisc" hidden><span id="cfdDiscTxt"></span></div>
+              </div>
+              <div class="cfd-stats" id="cfdStats" hidden></div>
+              <div class="plume-live" id="plumeLive"><svg id="plume" role="img" aria-label="Nozzle and exhaust plume at the chosen altitude"></svg><span class="plume-tag" id="plumeTag"></span></div>
               <p class="plot-note" id="state" role="status"></p>
             </section>
 
@@ -245,6 +255,7 @@
           <div><h3>Chemistry</h3><p>Propellants enter as stored liquids, with their liquid heats of formation. The chamber is found by constant-enthalpy equilibrium, then the gas expands isentropically in shifting equilibrium (Cantera, NASA thermodynamic data). Results are precomputed into tables, so the site only interpolates.</p></div>
           <div><h3>Nozzle</h3><p>The throat is where mass flux peaks, so c* = Pc / (ρu) there; the exit follows from continuity at the chosen area ratio. Thrust is jet momentum with a bell divergence factor, plus exit pressure less ambient times exit area. Exit pressure under 40% of ambient flags a separation risk (Summerfield).</p></div>
           <div><h3>Cycle</h3><p>Each turbine delivers what its pumps take. A gas generator's flow comes out of that balance and is dumped at low Isp; closed cycles solve the turbine pressure ratio and say when no ratio works. Turbine gas properties are representative textbook values, not computed chemistry.</p></div>
+          <div><h3>Start-up CFD</h3><p>The start-up view solves the 2D axisymmetric Euler equations on your GPU (MUSCL, HLLC, two-stage Runge-Kutta) through the same chamber, throat and bell, fired from a ramped injector face. One gas, with the ratio of specific heats set so the nozzle reproduces the exit pressure above and c* setting the mass flow; no viscosity, so mixing is numerical. A coarse throat passes a few percent less than the ideal flow, and the panel says how much.</p></div>
           <div><h3>Limits</h3><p>Combustion efficiency is one c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Solid motors, hybrids and electric thrusters are in development.</p></div>
         </div>
       </section>
@@ -258,6 +269,7 @@
       </div>
     </footer>
 
-    <script src="/lab/thrust/thrust.js?v=20261130-pl" defer></script>
+    <script src="/lab/thrust/cfd.js?v=20261130-cfd8" defer></script>
+    <script src="/lab/thrust/thrust.js?v=20261130-cfd9" defer></script>
   </body>
 </html>

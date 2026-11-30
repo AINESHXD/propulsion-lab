@@ -14,7 +14,8 @@
   const u = (s) => `<span class="u">${s}</span>`;
 
   let cat = null, presets = [], at = "sea_level", touched = { etac: false, tit: false }, presetId = null, last = null, ctl = null;
-  let sweepKey = "", lastSweep = null, chartMode = "alt";
+  let sweepKey = "", lastSweep = null, chartMode = "alt", cfd = null, cfdKey = "", cfdTimer = 0;
+  const tAmb = (km) => (km < 11 ? 288.15 - 6.5 * km : 216.65);
 
   async function api(path, body, signal) {
     const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : {});
@@ -119,7 +120,6 @@
     const name = presetId ? presets.find((e) => e.id === presetId) : null;
     $("metrics").innerHTML = METRICS.map(([k, f, cls]) => `<div class="metric ${cls || ""}"><div class="k">${k}</div><div class="v">${f(r)}</div></div>`).join("");
     $("flowTag").textContent = flow;
-    $("altTag").textContent = altText(b.altitude_m / 1000);
     $("state").textContent = flowText;
     $("plumeTag").textContent = `${name ? name.name + " · " : ""}${PROP_LABEL(b.propellants)} · ε ${fmt(b.area_ratio, b.area_ratio < 20 ? 1 : 0)}`;
     const lim = [];
@@ -138,6 +138,41 @@
     drawChart();
     drawPlume($("plume"), b, ch, pa, b.altitude_m / 1000);
     drawHero();
+    queueCfd(r, b);
+  }
+
+  // ---- live CFD (cfd.js): restarted when the nozzle or its operating point changes ----
+  function queueCfd(r, b) {
+    if (!cfd) return;
+    const key = [b.propellants, b.mixture_ratio, Math.round(b.chamber_pressure_Pa / 1e4), b.area_ratio.toFixed(2), b.altitude_m, Math.round(r.chamber.throat_diameter_m * 1e4)].join("|");
+    if (key === cfdKey) return;
+    cfdKey = key; clearTimeout(cfdTimer);
+    cfdTimer = setTimeout(() => {
+      const wide = $("cfd").clientWidth;
+      cfd.setup({ chamber: r.chamber, ambient_Pa: r.ambient_pressure_Pa, ambient_K: tAmb(b.altitude_m / 1000), nx: wide < 600 ? 448 : wide < 900 ? 640 : 832 });
+      $("cfdGrid").textContent = $("cfd").dataset.grid;
+      cfdRef = { r, b };
+      cfd.restart(); setPlayBtn(true);
+    }, 350);
+  }
+  let cfdRef = null;
+  const setPlayBtn = (on) => { $("cfdPlay").textContent = on ? "❚❚" : "▶"; $("cfdPlay").setAttribute("aria-label", on ? "Pause" : "Play"); };
+  function cfdStats(s) {
+    if (!cfdRef) return;
+    const ch = cfdRef.r.chamber;
+    $("cfdTime").textContent = `T+ ${fmt(s.t_ms, 2)} ms`;
+    $("cfdExit").style.left = `${(s.exitX * 100).toFixed(2)}%`;
+    const d = s.disc;
+    $("cfdDisc").hidden = !d;
+    if (d) { $("cfdDisc").style.left = `${(d.x * 100).toFixed(2)}%`; $("cfdDiscTxt").style.transform = d.x > 0.6 ? "translateX(-100%)" : d.x < 0.3 ? "none" : "translateX(-50%)"; $("cfdDiscTxt").textContent = `Mach disc · M ${fmt(d.M1, 1)} → ${fmt(d.M2, 1)} · ${fmt(d.T1)} → ${fmt(d.T2)} K`; }
+    const cell = (k, v, sub) => `<div><div class="k">${k}</div><div class="v">${v}</div><span class="s">${sub}</span></div>`;
+    $("cfdStats").innerHTML = [
+      cell("Thrust, CFD", s.thrust_N > 0 ? `${fmt(s.thrust_N / 1000)} kN` : "–", `1D ${fmt(ch.thrust_ambient_N / 1000)} kN · throat passes ${fmt((100 * s.mdot) / ch.mass_flow_kg_s)}%`),
+      cell("Isp, CFD", s.isp_s > 0 ? `${fmt(s.isp_s, 1)} s` : "–", `1D model ${fmt(ch.isp_ambient_s, 1)} s`),
+      cell("Exit Mach, axis", fmt(s.exit_mach, 2), `1D average ${fmt(ch.exit_mach, 2)}`),
+      cell("Exit pressure, mean", `${fmt(s.exit_p_Pa / 1000, 1)} kPa`, `1D model ${fmt(ch.exit_pressure_Pa / 1000, 1)} kPa`),
+    ].join("");
+    if (s.done) setPlayBtn(false);
   }
 
   function renderCycle(r, b) {
@@ -314,8 +349,19 @@
       drawChart();
     }));
     $("etac").value = 0.97; $("tit").value = 950;
-    const ro = new ResizeObserver(() => { if (!last) return; drawPlume($("plume"), last.b, last.r.chamber, last.r.ambient_pressure_Pa, last.b.altitude_m / 1000); drawHero(); drawChart(); });
-    ["plume", "heroPlume", "chart"].forEach((id) => ro.observe($(id)));
+    if (window.ThrustCFD) {
+      cfd = window.ThrustCFD.create($("cfd"));
+      window.thrustCfd = cfd; // handle for debugging from the console
+      if (cfd) {
+        ["cfdWrap", "cfdStats", "cfdPlay", "cfdRestart"].forEach((id) => { $(id).hidden = false; });
+        $("plumeLive").hidden = true;
+        cfd.onStats = cfdStats;
+        $("cfdRestart").addEventListener("click", () => { cfd.restart(); setPlayBtn(true); });
+        $("cfdPlay").addEventListener("click", () => { if (cfd.isRunning()) { cfd.pause(); setPlayBtn(false); } else { if (cfd.state() && cfd.state().t >= cfd.state().tEnd) cfd.restart(); else cfd.play(); setPlayBtn(true); } });
+      }
+    }
+    const ro = new ResizeObserver(() => { if (cfd) cfd.resize(); if (!last) return; drawPlume($("plume"), last.b, last.r.chamber, last.r.ambient_pressure_Pa, last.b.altitude_m / 1000); drawHero(); drawChart(); });
+    ["plume", "heroPlume", "chart", "cfdWrap"].forEach((id) => ro.observe($(id)));
     loadPreset(presets.find((e) => e.id === "merlin1d") || presets[0]);
     validation();
   }
