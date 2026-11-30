@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09080d" />
+    <title>Rocket Engine Simulator: thrust, Isp and engine cycles | ThrustLab</title>
+    <meta name="description" content="Free rocket engine simulator: propellant chemistry, chamber and nozzle in shifting equilibrium, engine cycles with the turbopump power balance, and thrust and Isp from sea level to vacuum." />
+    <link rel="canonical" href="https://daslabs.uk/thrust/" />
+    <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-console2" />
+    <link rel="icon" href="/lab/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/" aria-label="DAS LABS home">
+        <img class="brand-mark" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='&lt;b class=&quot;brand-txt&quot;&gt;DAS LABS&lt;/b&gt;'" />
+        <span class="brand-dot"></span>
+        <span class="brand-product">ThrustLab</span>
+      </a>
+      <nav class="bar-nav" aria-label="Site">
+        <span id="apiStatus" class="pill">Linking</span>
+        <a href="#validation">Validation</a>
+        <a href="#methodology">Methodology</a>
+        <a href="/lab/">PropulsionLab</a>
+        <a href="/piston/">PistonLab</a>
+        <a href="/">DAS LABS</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">ThrustLab · rocket engines</p>
+          <h1>Rocket engines,<br /><span class="accent">from propellant to plume.</span></h1>
+          <p class="hero-sub">
+            Pick the propellants, the chamber pressure and the nozzle, and ThrustLab burns them in
+            chemical equilibrium, expands the gas through the bell, and balances the turbopumps that
+            feed it. Thrust and specific impulse from sea level to vacuum, the engine cycle's own
+            costs, and every assumption stated.
+          </p>
+          <div class="stats">
+            <div><span>Propellant pairs</span><b>7</b></div>
+            <div><span>Engine cycles</span><b>6</b></div>
+            <div><span>Real engines checked</span><b>7</b></div>
+            <div><span>Worst Isp error</span><b id="worstErr">3%</b></div>
+          </div>
+        </div>
+        <figure class="stand" aria-label="The engine's nozzle and exhaust plume at the chosen altitude">
+          <svg id="plume" role="img"></svg>
+          <figcaption id="standCap"></figcaption>
+        </figure>
+      </section>
+
+      <section class="console" aria-label="Engine console">
+        <form class="panel controls" id="form" autocomplete="off">
+          <h2>Engine</h2>
+          <div class="chips" id="presets" role="group" aria-label="Real engines"></div>
+
+          <label class="field" for="propellants"><span>Propellants</span>
+            <select id="propellants"></select></label>
+
+          <label class="field" for="cycle"><span>Engine cycle</span>
+            <select id="cycle">
+              <option value="gas_generator">Gas generator</option>
+              <option value="staged_fuel_rich">Staged combustion, fuel-rich</option>
+              <option value="staged_ox_rich">Staged combustion, oxygen-rich</option>
+              <option value="full_flow">Full-flow staged combustion</option>
+              <option value="expander">Expander</option>
+              <option value="pressure_fed">Pressure-fed</option>
+            </select></label>
+
+          <label class="field" for="of"><span>Mixture ratio O/F <b id="ofv"></b></span>
+            <input id="of" type="range" step="0.01" /></label>
+          <label class="field" for="pc"><span>Chamber pressure <b id="pcv"></b></span>
+            <input id="pc" type="range" min="0" max="1000" step="1" /></label>
+          <label class="field" for="eps"><span>Nozzle area ratio <b id="epsv"></b></span>
+            <input id="eps" type="range" min="0" max="1000" step="1" /></label>
+
+          <div class="field"><span>Size the engine by</span>
+            <div class="seg" role="group" aria-label="Thrust reference">
+              <button type="button" data-at="sea_level" aria-pressed="true">Sea-level thrust</button>
+              <button type="button" data-at="vacuum" aria-pressed="false">Vacuum thrust</button>
+            </div>
+            <div class="num"><input id="thrust" type="number" min="1" step="any" inputmode="decimal" aria-label="Thrust in kilonewtons" /><em>kN</em></div>
+          </div>
+
+          <label class="field" for="alt"><span>Altitude <b id="altv"></b></span>
+            <input id="alt" type="range" min="0" max="100" step="0.5" value="0" /></label>
+
+          <details class="adv">
+            <summary>Efficiencies and turbomachinery</summary>
+            <label class="field" for="etac"><span>c* efficiency <b id="etacv"></b></span>
+              <input id="etac" type="range" min="0.85" max="1" step="0.005" /></label>
+            <label class="field" for="etap"><span>Pump efficiency <b id="etapv"></b></span>
+              <input id="etap" type="range" min="0.4" max="0.9" step="0.01" value="0.7" /></label>
+            <label class="field" for="tit"><span>Turbine inlet temperature <b id="titv"></b></span>
+              <input id="tit" type="range" min="600" max="1300" step="10" /></label>
+            <button type="button" class="link" id="resetAdv">Reset to defaults</button>
+          </details>
+        </form>
+
+        <div class="results">
+          <div class="panel readout">
+            <div class="isp"><span>Specific impulse here</span><b id="ispHere">–</b></div>
+            <div class="state" id="state" role="status"></div>
+            <dl class="grid" id="grid"></dl>
+          </div>
+
+          <div class="panel">
+            <h3>Isp from sea level to vacuum</h3>
+            <div class="chart" id="altChart"></div>
+          </div>
+
+          <div class="panel">
+            <h3 id="sweepTitle">Isp against mixture ratio</h3>
+            <div class="chart" id="ofChart"></div>
+          </div>
+
+          <div class="panel">
+            <h3 id="cycleTitle">Engine cycle</h3>
+            <p class="note" id="cycleNote"></p>
+            <div class="scroll"><table class="tbl" id="cycleTbl"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="validation">
+        <h2>Checked against real engines</h2>
+        <p class="lede">Each engine run through its own cycle at its published operating point. Published vacuum and sea-level Isp from manufacturer and agency figures.</p>
+        <div class="scroll"><table class="tbl val" id="valTbl"><tbody><tr><td>Computing…</td></tr></tbody></table></div>
+      </section>
+
+      <section class="band" id="methodology">
+        <h2>How ThrustLab works</h2>
+        <div class="cols">
+          <div><h3>Chemistry</h3><p>Propellants enter as stored liquids, with their liquid heats of formation. The chamber is found by constant-enthalpy equilibrium, then the gas is expanded isentropically in shifting equilibrium (Cantera, NASA thermodynamic data). The results are precomputed into tables, so the site only interpolates.</p></div>
+          <div><h3>Nozzle</h3><p>The throat is where mass flux peaks, so c* = Pc / (ρu) there; the exit follows from continuity at the chosen area ratio. Thrust is jet momentum (with a bell divergence factor) plus exit pressure times exit area, less ambient pressure times exit area. Exit pressure under 40% of ambient flags a separation risk (Summerfield).</p></div>
+          <div><h3>Cycle</h3><p>Each turbine delivers what its pumps take. A gas generator's flow comes out of that balance and is dumped at low Isp; closed cycles solve the turbine pressure ratio, and say when no ratio works. Turbine gas properties are representative textbook values, not computed chemistry.</p></div>
+          <div><h3>Limits</h3><p>Combustion efficiency is a single c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Solid motors, hybrids and electric thrusters are on the way.</p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>DAS LABS · ThrustLab, in development</span>
+      <a href="/">Home</a><a href="/lab/">PropulsionLab</a><a href="/piston/">PistonLab</a><a href="/lab/privacy.html">Privacy</a>
+    </footer>
+
+    <script src="/lab/thrust/thrust.js?v=20261130-console3" defer></script>
+  </body>
+</html>

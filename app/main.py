@@ -13,6 +13,16 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
+from app.schemas_rocket import (
+    ThrustSimulateInput,
+    ThrustSimulateOutput,
+    ThrustSweepInput,
+    ThrustSweepOutput,
+    gallery as thrust_gallery,
+    propellant_catalogue,
+    run_thrust_simulation,
+    run_thrust_sweep,
+)
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ValidationError
 
@@ -241,6 +251,7 @@ async def cache_control(request, call_next):
     if path.endswith(".html") or path in ("/", "/lab", "/lab/", "/pro", "/pro/",
                                           "/piston", "/piston/", "/piston/3d", "/piston/3d/",
                                           "/jet/3d", "/jet/3d/",
+                                          "/thrust", "/thrust/",
                                           "/m", "/m/",
                                           "/privacy", "/privacy/",
                                           "/inverse", "/inverse/",
@@ -390,6 +401,46 @@ def jet_3d() -> FileResponse:
     """Serve the JetLab 3D engine page (built from teardown/jetlab-3d)."""
 
     return FileResponse(STATIC_PATH / "jet" / "3d" / "index.html")
+
+
+# ThrustLab (rocket engines). Out of the public API schema until launch, as PistonLab was (THRUSTLAB_PLAN.md).
+@app.get("/thrust", include_in_schema=False)
+@app.get("/thrust/", include_in_schema=False)
+def thrust_lab() -> FileResponse:
+    """Serve the ThrustLab console."""
+
+    return FileResponse(STATIC_PATH / "thrust" / "index.html")
+
+
+@app.post("/thrust/simulate", response_model=ThrustSimulateOutput, include_in_schema=False)
+def thrust_simulate(payload: ThrustSimulateInput) -> ThrustSimulateOutput:
+    """Rate one liquid rocket engine: chamber, nozzle, cycle, and performance from sea level to vacuum."""
+
+    try:
+        return run_thrust_simulation(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/thrust/sweep", response_model=ThrustSweepOutput, include_in_schema=False)
+def thrust_sweep(payload: ThrustSweepInput) -> ThrustSweepOutput:
+    """Sweep mixture ratio, chamber pressure or area ratio; points that fail say why."""
+
+    return run_thrust_sweep(payload)
+
+
+@app.get("/thrust/propellants", include_in_schema=False)
+def thrust_propellants() -> dict:
+    """The propellant pairs ThrustLab's chemistry tables cover, and their ranges."""
+
+    return propellant_catalogue()
+
+
+@app.get("/thrust/presets", include_in_schema=False)
+def thrust_presets() -> list[dict]:
+    """Real engines: the inputs ThrustLab is given and the published figures it is checked against."""
+
+    return thrust_gallery()
 
 
 @app.post("/piston/simulate", response_model=PistonSimulateOutput, tags=["piston"])

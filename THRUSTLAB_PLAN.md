@@ -1,7 +1,8 @@
 # ThrustLab: build plan
 
 > **Status:** living document, updated at the end of each session.
-> **Progress:** Phases 1-2 done (liquid core and cycles). Next: phase 3, solid, hybrid and electric solvers.
+> **Progress:** Phases 1, 2 and 4 done (liquid core, cycles, API and console). Next: phase 3, solid, hybrid and
+> electric solvers.
 
 ThrustLab is the third DAS LABS lab, beside PropulsionLab (air-breathing) and PistonLab (reciprocating): rocket and
 spacecraft propulsion. Same rules as the other two: every number on screen comes from a solver, every assumption is
@@ -68,3 +69,11 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   published engines now within 3 % of vacuum Isp through their real cycle: RS-25 -0.2 %, Merlin 1D -0.6 %, RD-180
   +0.7 %, RL10B-2 +0.8 %, F-1 +2.1 %, Raptor 2 +2.3 %, Vulcain 2 +2.7 %. RS-25 turbopump power about 68 MW
   (published about 70 MW), fuel pump discharge 40 MPa (about 41 MPa).
+- 2026-11-30: **Phase 4 done** (ahead of phase 3, liquids only). `app/schemas_rocket.py` and routes
+  `/thrust/simulate`, `/thrust/sweep`, `/thrust/propellants`, `/thrust/presets`, all out of the public schema until
+  launch. Engine-level figures add the dumped gas-generator flow to the chamber; a cycle with no solution comes back
+  as `cycle_error` beside a still-rated chamber. The gallery moved to `app/engine_core/rocket/gallery.py`, with an
+  ambient model (ISA to 25 km, exponential above). Console at `/thrust/` (`app/static/thrust/`): violet accent on
+  the DAS LABS graphite, the seven real engines as presets, live Isp, flow state, altitude and O/F charts, cycle
+  table, a nozzle and plume drawing that follows altitude, and a validation table computed in the browser from the
+  API. `noindex` and not linked from the portal until phase 6. Tests: `tests/test_thrust_api.py`.
