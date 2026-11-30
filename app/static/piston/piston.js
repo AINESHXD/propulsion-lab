@@ -249,6 +249,7 @@ async function solve() {
     lastResult = r;
     engineDirty = true;
     renderResult(r);
+    window.dispatchEvent(new CustomEvent("piston:solved", { detail: { input: readInputs(), out: r } }));
     setStatus("Solved", "ok");
   } catch (err) {
     setStatus(err.message.slice(0, 48) || "Error", "err");

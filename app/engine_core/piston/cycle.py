@@ -41,7 +41,7 @@ from app.engine_core.piston.fuel import (
 )
 from app.engine_core.piston.geometry import CylinderGeometry, cylinder_volume
 from app.engine_core.piston.layout import EngineLayout
-from app.engine_core.piston.limits import evaluate_operating_limits
+from app.engine_core.piston.limits import autoignition_temperature_K, end_gas_temperature_K, evaluate_operating_limits
 from app.engine_core.piston.valvetrain import (
     ValveGeometry,
     ValveTiming,
@@ -294,6 +294,10 @@ class PistonCycleResult:
     mean_gamma: float | None = None          # cycle-average ratio of specific heats
     peak_unburned_temperature_K: float | None = None   # the end-gas that knocks
     peak_burned_temperature_K: float | None = None     # behind the flame front
+    # The spark-knock limit the warning is judged on: the end-gas autoignition temperature for the fuel's octane
+    # at the peak pressure, and the margin to it (negative means knock). None for diesel and the raw-heat path.
+    knock_limit_K: float | None = None
+    knock_margin_K: float | None = None
 
     # --- Builder extras. None when no valvetrain / layout was supplied, so a
     # plain call reports exactly what it always did. ---
@@ -356,6 +360,8 @@ class PistonCycleResult:
             "mean_gamma": self.mean_gamma,
             "peak_unburned_temperature_K": self.peak_unburned_temperature_K,
             "peak_burned_temperature_K": self.peak_burned_temperature_K,
+            "knock_limit_K": self.knock_limit_K,
+            "knock_margin_K": self.knock_margin_K,
             "fuel": self.fuel,
             "equivalence_ratio": self.equivalence_ratio,
             "lambda_air": self.lambda_air,
@@ -837,7 +843,18 @@ def _solve_cycle(inputs: PistonCycleInputs,
         )
     ]
 
+    knock_limit = knock_margin = None
+    if inputs.fuel and inputs.fuel != "manual":
+        ron = get_fuel(inputs.fuel).research_octane_number
+        if ron is not None:
+            knock_limit = autoignition_temperature_K(ron, peak_p)
+            t_eg = peak_unburned_T if two_zone else end_gas_temperature_K(
+                inputs.intake_temperature_K, peak_p, inputs.intake_pressure_Pa, gamma)
+            knock_margin = knock_limit - t_eg
+
     return PistonCycleResult(
+        knock_limit_K=knock_limit,
+        knock_margin_K=knock_margin,
         indicated_work_J=work,
         imep_Pa=imep,
         indicated_power_W=power,
