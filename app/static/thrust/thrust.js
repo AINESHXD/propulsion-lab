@@ -149,7 +149,7 @@
     cfdKey = key; clearTimeout(cfdTimer);
     cfdTimer = setTimeout(() => {
       const wide = $("cfd").clientWidth;
-      cfd.setup({ chamber: r.chamber, ambient_Pa: r.ambient_pressure_Pa, ambient_K: tAmb(b.altitude_m / 1000), nx: wide < 600 ? 448 : wide < 900 ? 640 : 832 });
+      cfd.setup({ chamber: r.chamber, ambient_Pa: r.ambient_pressure_Pa, ambient_K: tAmb(b.altitude_m / 1000), nx: wide < 600 ? 640 : 1024 });
       $("cfdGrid").textContent = $("cfd").dataset.grid;
       cfdRef = { r, b };
       cfd.restart(); setPlayBtn(true);

@@ -114,28 +114,72 @@ void main(){
   oY = vec4(clamp(rYn, 0., Wn.x), 0., 0., 0.);
 }`;
 
-  // display: the field mirrored about the axis. Exhaust (by its tracked mass fraction) is coloured by
-  // temperature, the mixing layer pink, air dark; the density gradient (numerical schlieren) shows shocks.
+  // display: the field mirrored about the axis, sampled smoothly between cell centres (wall cells left out
+  // of the blend), with the nozzle drawn from its true contour and anti-aliased, not from the stepped grid.
+  // Exhaust (by its tracked mass fraction) is coloured by temperature, the mixing layer pink, air dark; the
+  // density gradient (numerical schlieren) shows the shocks.
   const SHOW = COMMON + `
-in vec2 uv; out vec4 o; uniform float uT0;
-vec4 W(ivec2 c){ c.y = abs(c.y); c = clamp(c, ivec2(0), uN - 1); return prim(texelFetch(uIn, c, 0)); }
+in vec2 uv; out vec4 o;
+uniform float uT0; uniform sampler2D uWall; uniform int uNW;
+uniform vec4 uGeo;   // x0 (injector face), lb (exit), tw (wall thickness), rc (chamber radius)
+uniform vec3 uDom;   // xmin, dx, pixel size in throat radii
+vec4 cellP(ivec2 c, out float y){
+  if (c.y < 0) c.y = -c.y - 1;
+  c = clamp(c, ivec2(0), uN - 1);
+  vec4 U = texelFetch(uIn, c, 0); y = clamp(texelFetch(uInY, c, 0).x / max(U.x, 1e-6), 0., 1.);
+  return prim(U);
+}
+bool wallCell(ivec2 c){ if (c.y < 0) c.y = -c.y - 1; c = clamp(c, ivec2(0), uN - 1); return maskAt(c) == 1; }
+// bilinear over the fluid cells around q (cell units, centres at +0.5)
+float samp(vec2 q, out vec4 Wo, out float Yo){
+  vec2 f = q - 0.5; ivec2 b = ivec2(floor(f)); vec2 t = f - vec2(b);
+  vec4 acc = vec4(0.); float ya = 0., ws = 0.;
+  for (int k = 0; k < 4; k++) {
+    ivec2 d = ivec2(k & 1, k >> 1), c = b + d;
+    if (wallCell(c)) continue;
+    float w = (d.x == 1 ? t.x : 1. - t.x) * (d.y == 1 ? t.y : 1. - t.y) + 1e-5;
+    float y; vec4 Wc = cellP(c, y); acc += w * Wc; ya += w * y; ws += w;
+  }
+  if (ws < 1e-4) { Wo = vec4(1., 0., 0., 1.); Yo = 0.; return 0.; }
+  Wo = acc / ws; Yo = ya / ws; return ws;
+}
+float rin(float X){
+  float u = (X - uDom.x) / (float(uN.x) * uDom.y) * float(uNW - 1);
+  int i = int(clamp(floor(u), 0., float(uNW - 2)));
+  float a = texelFetch(uWall, ivec2(i, 0), 0).r, b = texelFetch(uWall, ivec2(i + 1, 0), 0).r;
+  return mix(a, b, clamp(u - float(i), 0., 1.));
+}
 void main(){
-  vec2 q = vec2(uv.x * float(uN.x), (uv.y * 2. - 1.) * float(uN.y));
-  ivec2 c = ivec2(floor(q.x), int(floor(abs(q.y))));
   vec3 bg = vec3(0.027, 0.027, 0.06);
-  if (c.x < 0 || c.x >= uN.x || c.y >= uN.y) { o = vec4(bg, 1.); return; }
-  if (maskAt(c) == 1) { o = vec4(0.80, 0.80, 0.84, 1.); return; }
-  vec4 w = W(c);
-  float h = clamp(texelFetch(uInY, c, 0).x / w.x, 0., 1.);
-  float T = w.w / w.x, tn = clamp((T - 1.) / (uT0 - 1.), 0., 1.);
-  float gx = log(W(c + ivec2(1, 0)).x) - log(W(c - ivec2(1, 0)).x), gy = log(W(c + ivec2(0, 1)).x) - log(W(c - ivec2(0, 1)).x);
-  float sch = clamp(sqrt(gx * gx + gy * gy) * 1.4, 0., 1.);
-  vec3 cold = vec3(0.36, 0.30, 0.80), mid = vec3(0.66, 0.60, 1.0), hot = vec3(1.0, 0.95, 1.0), pink = vec3(0.92, 0.50, 0.84);
-  vec3 core = tn < 0.4 ? mix(cold, mid, tn / 0.4) : mix(mid, hot, (tn - 0.4) / 0.6);
-  vec3 gas = mix(pink, core, smoothstep(0.6, 0.95, h));
-  vec3 col = mix(bg, gas, smoothstep(0.22, 0.75, h) * (0.55 + 0.45 * smoothstep(0.5, 0.9, h)));
-  col += vec3(0.50, 0.46, 0.92) * sch * (0.12 + 0.55 * h);
-  o = vec4(col, 1.);
+  float X = uDom.x + uv.x * float(uN.x) * uDom.y, R = abs(uv.y * 2. - 1.) * float(uN.y) * uDom.y, ps = uDom.z;
+  // the nozzle wall, from the contour: coverage of this pixel, anti-aliased over one pixel
+  float x0 = uGeo.x, lb = uGeo.y, tw = uGeo.z, rc = uGeo.w, cov = 0., shade = 0.;
+  if (X > x0 - tw - ps && X < lb + ps) {
+    float ri = rin(X), sl = (rin(X + ps) - rin(X - ps)) / (2. * ps), k = inversesqrt(1. + sl * sl);
+    float d = min(min((R - ri) * k, (ri + tw - R) * k), min(lb - X, X - x0 + tw));
+    float dp = min(min(X - (x0 - tw), rc + tw - R), x0 - X);   // injector plate
+    cov = clamp(max(d, dp) / ps + 0.5, 0., 1.);
+    shade = clamp((R - ri) / tw, 0., 1.);
+  }
+  vec2 q = vec2((X - uDom.x) / uDom.y, R / uDom.y);
+  vec3 col = bg;
+  if (q.x >= 0. && q.x < float(uN.x) && q.y < float(uN.y)) {
+    vec4 w; float h;
+    if (samp(q, w, h) > 0.) {
+      float T = w.w / w.x, tn = clamp((T - 1.) / (uT0 - 1.), 0., 1.);
+      vec4 a, b2, c2, d2; float yy;
+      samp(q + vec2(1., 0.), a, yy); samp(q - vec2(1., 0.), b2, yy); samp(q + vec2(0., 1.), c2, yy); samp(q - vec2(0., 1.), d2, yy);
+      float gx = log(a.x) - log(b2.x), gy = log(c2.x) - log(d2.x);
+      float sch = clamp(sqrt(gx * gx + gy * gy) * 1.4, 0., 1.);
+      vec3 cold = vec3(0.36, 0.30, 0.80), mid = vec3(0.66, 0.60, 1.0), hot = vec3(1.0, 0.95, 1.0), pink = vec3(0.92, 0.50, 0.84);
+      vec3 core = tn < 0.4 ? mix(cold, mid, tn / 0.4) : mix(mid, hot, (tn - 0.4) / 0.6);
+      vec3 gas = mix(pink, core, smoothstep(0.6, 0.95, h));
+      col = mix(bg, gas, smoothstep(0.22, 0.75, h) * (0.55 + 0.45 * smoothstep(0.5, 0.9, h)));
+      col += vec3(0.50, 0.46, 0.92) * sch * (0.12 + 0.55 * h);
+    }
+  }
+  vec3 metal = mix(vec3(0.86, 0.86, 0.90), vec3(0.52, 0.52, 0.58), shade);
+  o = vec4(mix(col, metal, cov), 1.);
 }`;
 
   function compile(gl, vs, fs) {
@@ -214,7 +258,7 @@ void main(){
     function free() {
       if (!S) return;
       for (const b of S.buf) { gl.deleteTexture(b.t); gl.deleteTexture(b.y); gl.deleteFramebuffer(b.fb); }
-      gl.deleteTexture(S.mask); S = null;
+      gl.deleteTexture(S.mask); gl.deleteTexture(S.wall); S = null;
     }
 
     // set up a run for this engine: e = {chamber, ambient_Pa, ambient_K, nx}
@@ -247,6 +291,11 @@ void main(){
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, nx, ny, 0, gl.RED, gl.UNSIGNED_BYTE, mask);
       for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      const NW = 2048, wall = new Float32Array(NW * 4);
+      for (let i = 0; i < NW; i++) { const x = xmin + (i / (NW - 1)) * Lx; wall[i * 4] = x >= nz.x0 && x <= nz.lb + dx ? nz.rin(Math.min(x, nz.lb)) : 0; }
+      const wt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, wt);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NW, 1, 0, gl.RGBA, gl.FLOAT, wall);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
       const U = initial(nx * ny, gam), Y = new Float32Array(nx * ny * 4);
       const buf = [level(nx, ny, U, Y), level(nx, ny, U, Y), level(nx, ny, U, Y)];
       const c0 = Math.sqrt(gam * T0), smax = c0 * (1 + Math.sqrt(2 / (gam - 1))) + 2;
@@ -254,7 +303,7 @@ void main(){
       const ie = Math.min(nx - 1, Math.floor((nz.lb - xmin) / dx) - 1);
       const tFlow = Lx / (0.8 * c0 * Math.sqrt(2 / (gam - 1)));
       S = { nx, ny, dx, xmin, Lx, Rmax, nz, gam, T0, p0, rho0, pa, Ta, rt, Tc: ch.chamber_temperature_K, dt, t: 0, ramp: 0.15 * tFlow, tEnd: 6 * tFlow,
-            buf, cur: 0, mask: mt, ie, vref, steps: 0 };
+            buf, cur: 0, mask: mt, wall: wt, NW, tw, ie, vref, steps: 0, spf: 8 };
       canvas.dataset.grid = `${nx}×${ny}`;
       resize();
       return S;
@@ -296,8 +345,9 @@ void main(){
       const P = progShow; gl.useProgram(P.p); gl.bindVertexArray(vao);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2i(P.u.uN, S.nx, S.ny); gl.uniform1f(P.u.uGam, S.gam); gl.uniform1f(P.u.uT0, S.T0);
-      gl.uniform1i(P.u.uIn, 0); gl.uniform1i(P.u.uMask, 2); gl.uniform1i(P.u.uInY, 3);
-      bind(0, S.buf[S.cur].t); bind(2, S.mask); bind(3, S.buf[S.cur].y);
+      gl.uniform1i(P.u.uIn, 0); gl.uniform1i(P.u.uMask, 2); gl.uniform1i(P.u.uInY, 3); gl.uniform1i(P.u.uWall, 5); gl.uniform1i(P.u.uNW, S.NW);
+      gl.uniform4f(P.u.uGeo, S.nz.x0, S.nz.lb, S.tw, S.nz.rc); gl.uniform3f(P.u.uDom, S.xmin, S.dx, S.Lx / canvas.width);
+      bind(0, S.buf[S.cur].t); bind(2, S.mask); bind(3, S.buf[S.cur].y); bind(5, S.wall);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
@@ -332,16 +382,20 @@ void main(){
       };
     }
 
-    function loop() {
+    // as many steps per frame as the GPU keeps up with: grow while frames stay quick, back off when they drag
+    let lastT = 0;
+    function loop(now) {
       raf = 0;
       if (!S || !running || !visible) return;
-      if (S.t < S.tEnd) stepN(S.t < S.ramp ? 8 : 16);
+      if (lastT) { const ft = now - lastT; if (ft < 22) S.spf = Math.min(S.spf + 2, 96); else if (ft > 40) S.spf = Math.max(4, S.spf - 4); }
+      lastT = now;
+      if (S.t < S.tEnd) stepN(S.t < S.ramp ? Math.min(S.spf, 12) : S.spf);
       draw();
       if (onStats && (frame++ % 10 === 0 || S.t >= S.tEnd)) onStats(stats());
       if (S.t >= S.tEnd) { running = false; return; }
       raf = requestAnimationFrame(loop);
     }
-    const play = () => { running = true; if (!raf) raf = requestAnimationFrame(loop); };
+    const play = () => { running = true; lastT = 0; if (!raf) raf = requestAnimationFrame(loop); };
     const pause = () => { running = false; };
     const restart = () => {
       if (!S) return;
