@@ -256,6 +256,7 @@
     const sl = r.isp_sea_level_s > 0 && !(e && e.published_isp_sea_level_s == null);
     drawPlume($("heroPlume"), b, r.chamber, sl ? 101325 : 0, sl ? 0 : 100);
     $("heroName").textContent = e ? e.name : "Custom engine";
+    $("hero3d").href = `/thrust/3d/#g=${e ? e.id : "merlin1d"}`;
     $("heroSub").textContent = `${e ? e.vehicle + " · " : ""}${PROP_LABEL(b.propellants)} · ${CYCLE[b.cycle].toLowerCase()} · ${sl ? "sea level" : "vacuum"}`;
   }
 

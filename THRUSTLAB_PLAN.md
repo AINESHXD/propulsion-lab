@@ -1,8 +1,8 @@
 # ThrustLab: build plan
 
 > **Status:** living document, updated at the end of each session.
-> **Progress:** Phases 1, 2 and 4 done (liquid core, cycles, API and console). Next: phase 3, solid, hybrid and
-> electric solvers.
+> **Progress:** Phases 1, 2 and 4 done (liquid core, cycles, API and console); phase 5 (3D) under way for the liquid
+> engines. Next: phase 3, solid, hybrid and electric solvers.
 
 ThrustLab is the third DAS LABS lab, beside PropulsionLab (air-breathing) and PistonLab (reciprocating): rocket and
 spacecraft propulsion. Same rules as the other two: every number on screen comes from a solver, every assumption is
@@ -77,3 +77,13 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   the DAS LABS graphite, the seven real engines as presets, live Isp, flow state, altitude and O/F charts, cycle
   table, a nozzle and plume drawing that follows altitude, and a validation table computed in the browser from the
   API. `noindex` and not linked from the portal until phase 6. Tests: `tests/test_thrust_api.py`.
+- 2026-11-30: console additions. Live start-up CFD of each engine's nozzle on the GPU (`app/static/thrust/cfd.js`:
+  2D axisymmetric Euler, MUSCL/HLLC/RK2, exhaust tracer, effective gamma matched to the equilibrium exit pressure).
+  **Phase 5 started:** `teardown/thrustlab-3d` (built with `teardown/build_thrustlab_3d.py` to
+  `app/static/thrust/3d/index.html`, served at `/thrust/3d/`, noindex). The JetLab 3D shell (stage, UI, photo mode,
+  parts list) with a new rocket layout (`kin.js`) and model (`engine.js`): chamber by L*, Rao 80 % bell from the
+  solved throat and exit, tube-wall or channel cooling, nozzle extensions (RL10 carbon, F-1 exhaust-cooled), coaxial,
+  pintle or baffled injectors, turbopumps per cycle sized from pump pressure rise and published speeds, preburners or
+  gas generator, lines, valves, manifolds, gimbal, actuators, test stand, gas tracers at the solved velocities, and a
+  plume that follows the exit-to-ambient pressure ratio. Tests: `tests/test_thrust_3d_page.py`. Still to do for
+  phase 5: solid motor, hybrid and ion thruster models (after phase 3).
