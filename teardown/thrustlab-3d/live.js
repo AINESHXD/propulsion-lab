@@ -429,7 +429,7 @@ export function runLive() {
   let labelsOn = false;
   $('b-explode').onclick = () => {
     takeOver();
-    explodeTo = explodeTo > 0.01 ? 0 : 0.7;
+    explodeTo = explodeTo > 0.01 ? 0 : 1;
     $('explode').value = Math.round(explodeTo * 100);
     press('b-explode', explodeTo > 0.01);
   };
@@ -928,7 +928,7 @@ export function runLive() {
         camTo.target = null;
         // every 40 s the modules pull apart for a while; the followed station steps through the engine
         const ph = u % 40;
-        explodeTo = ph > 22 && ph < 34 ? 0.6 : 0;
+        explodeTo = ph > 22 && ph < 34 ? 1 : 0;
         press('b-explode', explodeTo > 0.01);
         const n = J.stations.length;
         const si = ((Math.floor(u / 3) % n) + n) % n;
@@ -949,7 +949,14 @@ export function runLive() {
         if (tourOn) $('explode').value = Math.round(explode * 100);
       }
       const fa = freeArea();
-      st.frame(t, {...cam, ...fa});
+      // while exploded, frame the opened assembly: blend toward its centre and size
+      const xf = st.eng.explodeFit;
+      const view3 = {...cam, ...fa};
+      if (xf && explode > 1e-3) {
+        if (!cam.target) view3.target = st.fit.center.clone().lerp(xf.center, explode);
+        view3.k = cam.k * (1 + (Math.max(1, xf.ratio) - 1 + 0.2) * explode);
+      }
+      st.frame(t, view3);
       readouts();
       drawOverlay(fa);
       if (hoverAt) {

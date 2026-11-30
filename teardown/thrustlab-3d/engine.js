@@ -169,17 +169,28 @@ export function buildEngine(R) {
   }
   const explodable = [];
   const groups = new Map();
-  const grp = (lay, key, v = new V3(), at = null) => {
+  // The explode is an assembly drawing taken apart in order: each group moves by v when fully exploded, starting
+  // once the explode passes its delay d, eased, so the gimbal and dome lift first, then the nozzle drops, then the
+  // turbopumps swing out and come apart along their own shafts.
+  const grp = (lay, key, v = new V3(), d = 0) => {
     const id = `${lay}/${key}`;
     if (!groups.has(id)) {
       const g = new THREE.Group();
-      if (at) g.userData.at = at;
       layer[lay].add(g);
-      explodable.push({g, v, at: at ?? new V3()});
+      explodable.push({g, v, d});
       groups.set(id, g);
     }
     return groups.get(id);
   };
+  /** a group inside another that moves by v (in its parent's frame) once the explode passes d */
+  const sub = (parent, v, d) => {
+    const g = new THREE.Group();
+    parent.add(g);
+    explodable.push({g, v, d});
+    return g;
+  };
+  // plumbing, gas and plume join parts that pull apart, so they fade out as the engine opens
+  const fades = [];
   const part = (obj, id, meta = {}) => {
     obj.userData.pick = {id, meta};
     return obj;
@@ -277,7 +288,8 @@ export function buildEngine(R) {
       add(gC, ringOf(rib, mat.liner, nRib, 0, keep), 'channels', {ci});
     }
     // the nozzle below the joint: tube wall or a milled-channel shell
-    const gN = grp('casing', `${key}-nozzle`, new V3(0, 0, -0.35 * R.Ln));
+    const vNoz = new V3(0, 0, -(0.2 * R.Ln + 0.6 * rc));
+    const gN = grp('casing', `${key}-nozzle`, vNoz, 0.08);
     gN.position.copy(cc);
     if (tube) {
       add(gN, mesh(tubeWall(zSplit, zRegenEnd, tubeCount), mat.tubes), 'tubes', {ci});
@@ -293,7 +305,7 @@ export function buildEngine(R) {
     }
     // the nozzle extension: carbon-carbon (radiation cooled) or, on the F-1, turbine-exhaust cooled
     if (zExt != null) {
-      const gE = grp('casing', `${key}-ext`, new V3(0, 0, -0.7 * R.Ln));
+      const gE = grp('casing', `${key}-ext`, new V3(0, 0, -(0.45 * R.Ln + 1.2 * rc)), 0.16);
       gE.position.copy(cc);
       const te = R.fuel === 'LH2' ? 0.004 * R.re + 0.003 : tN;
       const ext = add(gE, mesh(lc(wallProfile(zExt, zExit, te)), mat.ext), 'extension', {ci});
@@ -301,23 +313,28 @@ export function buildEngine(R) {
       add(gE, mesh(torusC(rAt(zExt) + te + Math.max(0.01, 0.07 * rt), Math.max(0.01, 0.07 * rt), 8).translate(0, 0, zExt), mat.nozzle), hw.gg_dump === 'extension' ? 'exhaust-manifold' : 'ext-flange', {ci});
     }
     // coolant manifolds: inlet at the bottom of the cooled section, outlet at the top of the chamber
-    const gM = grp('dress', `${key}-manifolds`);
+    const gM = grp('dress', `${key}-man-in`, vNoz, 0.08);
     gM.position.copy(cc);
+    const gMo = grp('dress', `${key}-man-out`);
+    gMo.position.copy(cc);
     const rMan = Math.max(0.012, 0.11 * rt * Math.sqrt(hw.contraction ?? 3));
     const zInM = zRegenEnd + 1.2 * rMan;
     add(gM, mesh(torusC(rAt(zInM) + (tube ? (Math.PI * rAt(zInM)) / tubeCount * 1.2 : tN) + rMan, rMan, 10).translate(0, 0, zInM), mat.jacket), 'coolant-inlet', {ci});
-    add(gM, mesh(torusC(rc + tC + rMan * 0.9, rMan * 0.9, 10).translate(0, 0, zinj - 0.25 * rc), mat.jacket), 'coolant-outlet', {ci});
+    add(gMo, mesh(torusC(rc + tC + rMan * 0.9, rMan * 0.9, 10).translate(0, 0, zinj - 0.25 * rc), mat.jacket), 'coolant-outlet', {ci});
 
     // the gas inside: a glowing core from the injector face to the exit, at the temperatures along the expansion
     const gF = grp('casing', `${key}-gas`);
     gF.position.copy(cc);
+    fades.push(gF);
     const inner = [[0.001, zinj - 0.02 * rc], ...pts.slice(1).map(([r, z]) => [r * 0.97, z]), [0.001, zExit]];
     const Tof = (u) => R.gasAt(zinj - 0.02 * rc - u * (zinj - 0.02 * rc - zExit)).T;
     addFlame(gF, lc(inner.filter((p, i, a) => i === 0 || p[1] < a[i - 1][1]), 96), flameMat(Tof, zinj, zExit, 0.35 * R.ch.exit_velocity_m_s, 0.5, null, null, 0.05 * D), 'core', {ci});
 
     // ------------------------------------------------------------ injector: faceplate, elements, dome
-    const gI = grp('injector', `${key}-injector`, new V3(0, 0, 0.9 * rc));
+    const gI = grp('injector', `${key}-injector`, new V3(0, 0, 0.75 * rc), 0.05);
     gI.position.copy(cc);
+    const gD = grp('injector', `${key}-dome`, new V3(0, 0, 1.7 * rc), 0);
+    gD.position.copy(cc);
     const tf = 0.07 * rc;
     add(gI, mesh(lc([[0, zinj], [rc, zinj], [rc, zinj + tf], [0, zinj + tf], [0, zinj]], 96), mat.face), 'faceplate', {ci});
     const Rd = rc + tC;
@@ -329,7 +346,7 @@ export function buildEngine(R) {
     }
     const tD = 0.05 * Rd;
     const domeIn = dome.map(([r, z]) => [Math.max(0, r - tD), z - (z - zinj - tf) * 0.08 - tD * 0.5]).reverse();
-    add(gI, mesh(lc([[rc, zinj], ...dome, [0.0001, dome[12][1]], [0.0001, domeIn[0][1]], ...domeIn, [rc, zinj]], 96), mat.dome), 'dome', {ci});
+    add(gD, mesh(lc([[rc, zinj], ...dome, [0.0001, dome[12][1]], [0.0001, domeIn[0][1]], ...domeIn, [rc, zinj]], 96), mat.dome), 'dome', {ci});
     const elemLen = 0.38 * domeH;
     if (hw.injector === 'pintle') {
       const pr = 0.16 * rc;
@@ -369,7 +386,7 @@ export function buildEngine(R) {
         add(gI, mesh(lc([[0.36 * rc, zinj], [0.39 * rc, zinj], [0.39 * rc, zinj - bh], [0.36 * rc, zinj - bh], [0.36 * rc, zinj]], 64), mat.face), 'baffles', {ci});
       }
     }
-    if (hw.igniter) add(gI, mesh(lw([[0, dome[12][1]], [0.07 * rc, dome[12][1]], [0.07 * rc, dome[12][1] + 0.25 * rc], [0, dome[12][1] + 0.25 * rc]], 24), mat.valve), 'igniter', {ci});
+    if (hw.igniter) add(gD, mesh(lw([[0, dome[12][1]], [0.07 * rc, dome[12][1]], [0.07 * rc, dome[12][1] + 0.25 * rc], [0, dome[12][1] + 0.25 * rc]], 24), mat.valve), 'igniter', {ci});
   }
   const zDomeTop = zinj + 0.07 * rc + 0.62 * (rc + tC);
 
@@ -377,11 +394,19 @@ export function buildEngine(R) {
   const tpGroups = [];
   for (const t of R.tps) {
     const dir = new V3(Math.cos(t.ang), Math.sin(t.ang), 0);
-    const g = grp('rotor', `tp-${t.id}`, dir.clone().multiplyScalar(0.9 * t.rh));
+    t.vOut = dir.clone().multiplyScalar(1.3 * t.rh + 0.35 * rc);
+    const g = grp('rotor', `tp-${t.id}`, t.vOut, 0.2);
     g.position.set(t.x, t.y, 0);
     tpGroups.push(g);
     const spin = new THREE.Group();
     g.add(spin);
+    // the turbopump's own exploded stack, along its shaft: turbine housing and rotor up, pump stages and housing down
+    const nStages = t.pumps.reduce((a, p) => a + p.stages, 0);
+    const turbRot = sub(spin, new V3(0, 0, 0.55 * t.rh), 0.42);
+    const turbHouse = sub(g, new V3(0, 0, 1.25 * t.rh), 0.38);
+    const pumpHouse = sub(g, new V3(0, 0, -(0.75 + 0.55 * nStages) * t.rh), 0.5);
+    let stageK = 0;
+    t.explodeSpan = [1.25 * t.rh, (0.75 + 0.55 * nStages) * t.rh];
     rotors.push({obj: spin, w: t.w});
     let gearSpin = null;
     if (t.gear) {
@@ -395,11 +420,11 @@ export function buildEngine(R) {
     let z = t.z1 - 0.25 * rT;
     for (let k = 0; k < nT; k++) {
       const zr = z - k * 0.32 * rT;
-      add(spin, mesh(lw([[0.001, zr + 0.05 * rT], [0.62 * rT, zr + 0.05 * rT], [0.62 * rT, zr - 0.05 * rT], [0.001, zr - 0.05 * rT]], 64), mat.turbine), 'turbine-disc', {tp: t.id});
+      add(turbRot, mesh(lw([[0.001, zr + 0.05 * rT], [0.62 * rT, zr + 0.05 * rT], [0.62 * rT, zr - 0.05 * rT], [0.001, zr - 0.05 * rT]], 64), mat.turbine), 'turbine-disc', {tp: t.id});
       const nb = Math.round((R.isGG ? 70 : 50) * Math.min(1, DET + 0.3));
       const blade = bladeGeometry({rh: 0.6 * rT, rt: rT, chordH: 0.16 * rT, chordT: 0.14 * rT, stagH: 0.25, stagT: 0.35, camber: 0.14, thick: 0.12, nr: 3, nc: 8});
       blade.translate(0, 0, zr);
-      add(spin, ringOf(blade, mat.turbine, nb, k * 0.1), 'turbine', {tp: t.id});
+      add(turbRot, ringOf(blade, mat.turbine, nb, k * 0.1), 'turbine', {tp: t.id});
     }
     z -= nT * 0.32 * rT + 0.35 * rT;
     const zTurbBot = z;
@@ -410,8 +435,11 @@ export function buildEngine(R) {
       const r = p.r;
       for (let s = 0; s < p.stages; s++) {
         const zc = z - 0.35 * r;
+        const vSt = new V3(0, 0, -(0.35 + 0.55 * stageK++) * t.rh);
+        const rotS = sub(target, vSt, 0.46);
+        const statS = sub(g, vSt, 0.46);
         // hub and back shroud, a swept vane set, and the front shroud
-        add(target, mesh(lw([[0.001, zc + 0.18 * r], [0.25 * r, zc + 0.16 * r], [r, zc + 0.04 * r], [r, zc - 0.02 * r], [0.001, zc - 0.02 * r]], 64), mat.impeller), 'impeller', {tp: t.id, pump: p.p, stage: s});
+        add(rotS, mesh(lw([[0.001, zc + 0.18 * r], [0.25 * r, zc + 0.16 * r], [r, zc + 0.04 * r], [r, zc - 0.02 * r], [0.001, zc - 0.02 * r]], 64), mat.impeller), 'impeller', {tp: t.id, pump: p.p, stage: s});
         const vane = new THREE.Shape();
         const nv = 7;
         for (let i = 0; i <= nv; i++) {
@@ -427,14 +455,14 @@ export function buildEngine(R) {
           vane.lineTo(rr * Math.cos(a), rr * Math.sin(a));
         }
         const vGeo = new THREE.ExtrudeGeometry(vane, {depth: 0.16 * r, bevelEnabled: false, curveSegments: 2}).translate(0, 0, zc - 0.02 * r);
-        add(target, ringOf(vGeo, mat.impeller, 8), 'impeller', {tp: t.id, pump: p.p, stage: s});
+        add(rotS, ringOf(vGeo, mat.impeller, 8), 'impeller', {tp: t.id, pump: p.p, stage: s});
         if (s === 0) {
           const ind = bladeGeometry({rh: 0.18 * r, rt: 0.5 * r, chordH: 0.5 * r, chordT: 0.55 * r, stagH: 1.25, stagT: 1.38, camber: 0.04, thick: 0.05, nr: 3, nc: 8});
           ind.translate(0, 0, zc + 0.5 * r);
-          add(target, ringOf(ind, mat.impeller, 3), 'inducer', {tp: t.id, pump: p.p});
+          add(rotS, ringOf(ind, mat.impeller, 3), 'inducer', {tp: t.id, pump: p.p});
         }
         // the volute round it (cut, so the impeller shows)
-        add(g, mesh(torusC(1.22 * r, 0.3 * r, 10, 72).translate(0, 0, zc + 0.05 * r), mat.housing), 'volute', {tp: t.id, pump: p.p});
+        add(statS, mesh(torusC(1.22 * r, 0.3 * r, 10, 72).translate(0, 0, zc + 0.05 * r), mat.housing), 'volute', {tp: t.id, pump: p.p});
         pumpZ[p.p] = zc;
         z -= (0.7 + 0.45) * r;
       }
@@ -443,9 +471,9 @@ export function buildEngine(R) {
     // the shaft through it all, and the housings: hot turbine end, cold pump end
     add(spin, mesh(lw([[0.001, t.z1], [0.12 * rT, t.z1], [0.12 * rT, z], [0.001, z]], 32), mat.shaft), 'shaft', {tp: t.id});
     const rh = t.rh;
-    add(g, mesh(lc([[0.75 * rh, t.z1 + 0.02 * rh], [1.02 * rT, t.z1], [1.06 * rT, zTurbBot], [0.85 * rh, zTurbBot - 0.05 * rh], [0.8 * rh, zTurbBot - 0.05 * rh], [0.98 * rT, zTurbBot + 0.02 * rh], [0.95 * rT, t.z1 - 0.03 * rh], [0.7 * rh, t.z1 - 0.01 * rh], [0.75 * rh, t.z1 + 0.02 * rh]], 64), mat.hotHousing), 'turbine-housing', {tp: t.id});
+    add(turbHouse, mesh(lc([[0.75 * rh, t.z1 + 0.02 * rh], [1.02 * rT, t.z1], [1.06 * rT, zTurbBot], [0.85 * rh, zTurbBot - 0.05 * rh], [0.8 * rh, zTurbBot - 0.05 * rh], [0.98 * rT, zTurbBot + 0.02 * rh], [0.95 * rT, t.z1 - 0.03 * rh], [0.7 * rh, t.z1 - 0.01 * rh], [0.75 * rh, t.z1 + 0.02 * rh]], 64), mat.hotHousing), 'turbine-housing', {tp: t.id});
     const pr0 = Math.max(...t.pumps.map((p) => p.r));
-    add(g, mesh(lc([[0.95 * pr0, zTurbBot - 0.05 * rh], [1.06 * pr0, zTurbBot - 0.05 * rh], [1.06 * pr0, z + 0.1 * pr0], [0.62 * pr0, z - 0.25 * pr0], [0.55 * pr0, z - 0.25 * pr0], [0.98 * pr0, z + 0.1 * pr0], [0.98 * pr0, zTurbBot - 0.08 * rh], [0.95 * pr0, zTurbBot - 0.05 * rh]], 64), mat.housing), 'pump-housing', {tp: t.id});
+    add(pumpHouse, mesh(lc([[0.95 * pr0, zTurbBot - 0.05 * rh], [1.06 * pr0, zTurbBot - 0.05 * rh], [1.06 * pr0, z + 0.1 * pr0], [0.62 * pr0, z - 0.25 * pr0], [0.55 * pr0, z - 0.25 * pr0], [0.98 * pr0, z + 0.1 * pr0], [0.98 * pr0, zTurbBot - 0.08 * rh], [0.95 * pr0, zTurbBot - 0.05 * rh]], 64), mat.housing), 'pump-housing', {tp: t.id});
     t.zIn = z - 0.25 * pr0;
     t.pumpZ = pumpZ;
     t.zTurbBot = zTurbBot;
@@ -456,7 +484,7 @@ export function buildEngine(R) {
   const gasDuct = (g, p, r, id, meta, m = mat.vessel) => add(g, mesh(tubeGeo(p, r, 48), m), id, meta);
   for (const pb of R.preburners) {
     const t = pb.tp;
-    const g = grp('combustor', `pb-${pb.side}`, new V3(Math.cos(t.ang), Math.sin(t.ang), 0).multiplyScalar(0.9 * t.rh).add(new V3(0, 0, 0.5 * pb.L)));
+    const g = grp('combustor', `pb-${pb.side}`, t.vOut.clone().add(new V3(0, 0, 1.25 * t.rh + 1.1 * pb.L)), 0.3);
     g.position.set(t.x, t.y, 0);
     const z0 = t.z1 + 0.02 * t.rh;
     const z1 = z0 + pb.L;
@@ -468,7 +496,8 @@ export function buildEngine(R) {
   }
   // staged combustion: the turbine exhaust goes on to the main injector through a hot-gas duct
   if (R.preburners.length) {
-    const g = grp('combustor', 'hgm', new V3(0, 0, 0.6 * rc));
+    const g = grp('combustor', 'hgm');
+    fades.push(g);
     for (const t of R.tps) {
       const c = chamberCentres.length > 1 ? new V3(0, 0, 0) : chamberCentres[0];
       const a = new V3(t.x, t.y, t.zTurbBot);
@@ -480,7 +509,10 @@ export function buildEngine(R) {
   // gas-generator cycle: the generator beside the turbine, and its exhaust duct down beside the nozzle
   if (R.isGG) {
     const t = R.tps[0];
-    const g = grp('combustor', 'gg', new V3(Math.cos(t.ang), Math.sin(t.ang), 0).multiplyScalar(t.rh));
+    const ga0 = t.ang + 0.55;
+    const g = grp('combustor', 'gg', t.vOut.clone().add(new V3(Math.cos(ga0), Math.sin(ga0), 0).multiplyScalar(0.9 * t.rh)).add(new V3(0, 0, 0.6 * t.rh)), 0.3);
+    const gDuct = grp('combustor', 'gg-ducts');
+    fades.push(gDuct);
     const ga = t.ang + 0.55;
     const rG = 0.32 * t.rh;
     const cx = t.x + 1.35 * t.rh * Math.cos(ga);
@@ -492,19 +524,19 @@ export function buildEngine(R) {
     add(g, ggm, 'gas-generator');
     const ggf = addFlame(g, lc([[0.001, z1 - 0.05 * rG], [0.8 * rG, z1 - 0.1 * rG], [0.8 * rG, z0 + 0.05 * rG], [0.001, z0 + 0.05 * rG]], 32), flameMat(() => 1250, z1, z0, 30, 0.9, null, null, 0.4 * rG), 'gg-flame');
     ggf.position.set(cx, cy, 0);
-    gasDuct(g, [new V3(cx, cy, z0 - 0.4 * rG), new V3((cx + t.x) / 2, (cy + t.y) / 2, z0 - 0.5 * rG), new V3(t.x, t.y, t.z1 - 0.2 * t.rh)], 0.22 * rG + 0.01, 'gg-feed');
+    gasDuct(gDuct, [new V3(cx, cy, z0 - 0.4 * rG), new V3((cx + t.x) / 2, (cy + t.y) / 2, z0 - 0.5 * rG), new V3(t.x, t.y, t.z1 - 0.2 * t.rh)], 0.22 * rG + 0.01, 'gg-feed');
     // exhaust: from the turbine outlet down the side of the bell
     const rx = 0.28 * t.rh + 0.01;
     const side = new V3(Math.cos(t.ang), Math.sin(t.ang), 0);
     if (hw.gg_dump === 'extension' && zExt != null) {
       const zE = zExt;
       const rE = rAt(zE) + tN + 0.07 * rt;
-      gasDuct(g, [new V3(t.x, t.y, t.zTurbBot), side.clone().multiplyScalar(t.R + 0.4 * t.rh).setZ(t.zTurbBot - 0.5 * t.rh), side.clone().multiplyScalar(rE + 0.3 * rt).setZ(zE + 0.5 * rt), side.clone().multiplyScalar(rE).setZ(zE)], 1.4 * rx, 'turbine-exhaust');
+      gasDuct(gDuct, [new V3(t.x, t.y, t.zTurbBot), side.clone().multiplyScalar(t.R + 0.4 * t.rh).setZ(t.zTurbBot - 0.5 * t.rh), side.clone().multiplyScalar(rE + 0.3 * rt).setZ(zE + 0.5 * rt), side.clone().multiplyScalar(rE).setZ(zE)], 1.4 * rx, 'turbine-exhaust');
     } else {
       const zOut = zExit + 0.15 * R.Ln;
       const rOut = rAt(zOut) + 2.2 * rx + 0.05 * rt;
       const end = side.clone().multiplyScalar(rOut).setZ(zOut);
-      gasDuct(g, [new V3(t.x, t.y, t.zTurbBot), side.clone().multiplyScalar(t.R + 0.3 * t.rh).setZ(t.zTurbBot - 0.6 * t.rh), side.clone().multiplyScalar(rAt(0.5 * zOut) + 2.6 * rx).setZ(0.5 * zOut), end], rx, 'turbine-exhaust');
+      gasDuct(gDuct, [new V3(t.x, t.y, t.zTurbBot), side.clone().multiplyScalar(t.R + 0.3 * t.rh).setZ(t.zTurbBot - 0.6 * t.rh), side.clone().multiplyScalar(rAt(0.5 * zOut) + 2.6 * rx).setZ(0.5 * zOut), end], rx, 'turbine-exhaust');
       // the dumped turbine gas: cool, fuel-rich, sooty for kerosene, nearly clear for hydrogen
       const lp = 2.4 * R.re;
       const sooty = R.fuel === 'RP1';
@@ -527,6 +559,7 @@ export function buildEngine(R) {
   const rOx = Math.min(0.6 * rc, lineR(R.mOx, rhoOx, 20));
   const rF = Math.min(0.6 * rc, lineR(R.mFuel, rhoF, R.fuel === 'LH2' ? 40 : 20));
   const gL = grp('dress', 'lines');
+  fades.push(gL);
   const lines = [];
   const pipe = (ptsL, r, id, meta, m) => {
     const L = add(gL, mesh(tubeGeo(ptsL, r, 72), m), id, meta);
@@ -580,7 +613,9 @@ export function buildEngine(R) {
   }
 
   // ------------------------------------------------------------ gimbal, actuators, test stand
-  const gG = grp('gimbal', 'gimbal', new V3(0, 0, 0.6 * rc));
+  const gG = grp('gimbal', 'gimbal', new V3(0, 0, 2.6 * rc), 0);
+  const gAct = grp('gimbal', 'actuators');
+  fades.push(gAct);
   const gb = 0.55 * rc;
   const zg = zDomeTop + 0.15 * gb;
   const gimbal = mesh(roundedBox(gb, gb, 0.8 * gb, 0.12 * gb), mat.gimbal);
@@ -605,7 +640,7 @@ export function buildEngine(R) {
     for (const o of [body, rod]) {
       o.position.copy(p0);
       o.quaternion.setFromUnitVectors(new V3(0, 1, 0), p1.clone().sub(p0).normalize());
-      add(gG, o, 'actuator');
+      add(gAct, o, 'actuator');
     }
     actuators.push(p1);
   }
@@ -928,11 +963,78 @@ export function buildEngine(R) {
     for (const m of flames) m.uniforms.uT.value = t;
     if (layer.flow.visible) updateFlow(t);
   };
-  const setExplode = (e) => {
-    for (const {g, v} of explodable) g.position.copy(g.userData.base ??= g.position.clone()).addScaledVector(v, e);
+  // ------------------------------------------------------------ guide lines: dashed centre lines, as on an assembly
+  // drawing, along the engine axis and each turbopump's shaft, and from the engine to where each pump went
+  const guideMat = new THREE.LineDashedMaterial({color: '#c4b5fd', dashSize: 0.05 * D, gapSize: 0.035 * D, transparent: true, opacity: 0, depthWrite: false});
+  const guides = new THREE.Group();
+  guides.visible = false;
+  root.add(guides);
+  const dline = (a, b) => {
+    const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+    const l = new THREE.Line(geo, guideMat);
+    l.computeLineDistances();
+    guides.add(l);
+    return l;
   };
-  const setLayer = (id, on) => (layer[id].visible = on);
-  return {root, update, setCut: () => null, setExplode, setLayer, glowers, layers: layer, info: {Tmin, Tmax},
+  const zTopEx = zDomeTop + 3.4 * rc;
+  const zBotEx = zExit - (zExt != null ? 0.45 * R.Ln + 1.2 * rc : 0.2 * R.Ln + 0.6 * rc) - 0.3 * rc;
+  for (const cc of chamberCentres) dline(new V3(cc.x, cc.y, zTopEx), new V3(cc.x, cc.y, zBotEx));
+  const radial = [];
+  for (const [i, t] of R.tps.entries()) {
+    const shaft = dline(new V3(0, 0, t.z1 + t.explodeSpan[0] + 0.3 * t.rh), new V3(0, 0, t.z0 - t.explodeSpan[1] - 0.3 * t.rh));
+    tpGroups[i].add(shaft);
+    const zm = 0.5 * (t.z0 + t.z1);
+    radial.push({t, l: dline(new V3(0, 0, zm), new V3(t.x, t.y, zm)), zm});
+  }
+  const shown = Object.fromEntries(LAYERS.map((l) => [l.id, true]));
+  let ex = 0;
+  const applyVis = () => {
+    const open = ex > 0.04;
+    for (const f of fades) f.visible = !open;
+    layer.flow.visible = shown.flow && !open;
+    layer.plume.visible = shown.plume && !open;
+    layer.stand.visible = shown.stand && !open;
+  };
+  const ease = (u) => u * u * (3 - 2 * u);
+  const setExplode = (e) => {
+    ex = e;
+    for (const {g, v, d} of explodable) {
+      const u = Math.min(1, Math.max(0, (e - d) / (1 - d)));
+      g.position.copy(g.userData.base ??= g.position.clone()).addScaledVector(v, ease(u));
+    }
+    guides.visible = e > 0.04;
+    guideMat.opacity = Math.min(0.75, e * 2.5);
+    for (const {t, l, zm} of radial) {
+      const u = Math.min(1, Math.max(0, (e - 0.2) / 0.8));
+      const p = l.geometry.attributes.position;
+      p.setXYZ(1, t.x + t.vOut.x * ease(u), t.y + t.vOut.y * ease(u), zm);
+      p.needsUpdate = true;
+      l.computeLineDistances();
+    }
+    applyVis();
+  };
+  const setLayer = (id, on) => {
+    shown[id] = on;
+    layer[id].visible = on;
+    applyVis();
+  };
+  // the bounds of the fully exploded assembly, so the camera can frame it as it opens
+  const explodeFit = (() => {
+    const hwBox = () => {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      for (const id of ['casing', 'injector', 'rotor', 'combustor', 'gimbal']) box.expandByObject(layer[id]);
+      return box;
+    };
+    const r0 = hwBox().getSize(new V3()).length() / 2;
+    setExplode(1);
+    const box = hwBox();
+    setExplode(0);
+    const radius = box.getSize(new V3()).length() / 2;
+    // how much further back the camera must sit: the opened assembly against the closed one (the stand excluded)
+    return {center: box.getCenter(new V3()), radius, ratio: radius / r0};
+  })();
+  return {root, update, setCut: () => null, setExplode, setLayer, glowers, layers: layer, info: {Tmin, Tmax}, explodeFit,
     setGlowPass: (on) => {
       for (const m of flames) m.uniforms.uG.value = on ? 0.22 : 1;
     },
