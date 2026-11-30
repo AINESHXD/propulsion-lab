@@ -3,153 +3,261 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#09080d" />
+    <meta name="theme-color" content="#08090b" />
     <title>Rocket Engine Simulator: thrust, Isp and engine cycles | ThrustLab</title>
     <meta name="description" content="Free rocket engine simulator: propellant chemistry, chamber and nozzle in shifting equilibrium, engine cycles with the turbopump power balance, and thrust and Isp from sea level to vacuum." />
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-console2" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-pl" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
   </head>
   <body>
-    <header class="bar">
-      <a class="brand" href="/" aria-label="DAS LABS home">
-        <img class="brand-mark" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='&lt;b class=&quot;brand-txt&quot;&gt;DAS LABS&lt;/b&gt;'" />
-        <span class="brand-dot"></span>
-        <span class="brand-product">ThrustLab</span>
-      </a>
-      <nav class="bar-nav" aria-label="Site">
-        <span id="apiStatus" class="pill">Linking</span>
-        <a href="#validation">Validation</a>
-        <a href="#methodology">Methodology</a>
-        <a href="/lab/">PropulsionLab</a>
-        <a href="/piston/">PistonLab</a>
-        <a href="/">DAS LABS</a>
-      </nav>
+    <div class="boot-screen" aria-hidden="true">
+      <div class="boot-logo">
+        <img class="boot-logo-img" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" width="822" height="116"
+             onerror="this.style.display='none';var f=document.getElementById('bootLogoFallback');if(f)f.style.display='flex';" />
+        <div id="bootLogoFallback" class="boot-fallback" style="display:none"><span class="boot-word">DAS LABS</span></div>
+      </div>
+    </div>
+
+    <header class="mission-bar" role="banner">
+      <div class="mission-bar-left">
+        <a class="brand" href="/" aria-label="DAS LABS home">
+          <img class="brand-mark-img" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='&lt;span class=&quot;brand-mark&quot;&gt;DAS&amp;nbsp;LABS&lt;/span&gt;'" />
+          <span class="brand-dot"></span>
+          <img class="brand-product-img" src="/lab/assets/thrustlab_wordmark.png?v=20261130" alt="ThrustLab"
+               onerror="this.outerHTML='&lt;span class=&quot;brand-fallback&quot;&gt;ThrustLab&lt;/span&gt;'" />
+        </a>
+      </div>
+      <button class="nav-toggle" type="button" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="missionNav">
+        <span class="nav-toggle-bar"></span><span class="nav-toggle-bar"></span><span class="nav-toggle-bar"></span>
+      </button>
+      <div class="mission-bar-right" id="missionNav">
+        <span id="apiStatus" class="status-pill">Linking</span>
+        <a class="mission-link" href="#validation">Validation</a>
+        <a class="mission-link" href="#methodology">Methodology</a>
+        <a class="mission-link" href="/lab/">PropulsionLab</a>
+        <a class="mission-link" href="/piston/">PistonLab</a>
+        <a class="mission-link" href="/">DAS LABS</a>
+      </div>
     </header>
 
-    <main>
-      <section class="hero">
+    <main class="app-shell" role="main">
+      <section class="hero-band" aria-label="Mission briefing">
         <div class="hero-copy">
-          <p class="eyebrow">ThrustLab · rocket engines</p>
-          <h1>Rocket engines,<br /><span class="accent">from propellant to plume.</span></h1>
+          <p class="eyebrow"><span class="num">01</span> ThrustLab · rocket engines</p>
+          <h1 class="hero-title">Rocket engines, <br /><span class="accent">propellant to plume.</span></h1>
           <p class="hero-sub">
-            Pick the propellants, the chamber pressure and the nozzle, and ThrustLab burns them in
-            chemical equilibrium, expands the gas through the bell, and balances the turbopumps that
-            feed it. Thrust and specific impulse from sea level to vacuum, the engine cycle's own
-            costs, and every assumption stated.
+            A liquid rocket engine solver. Pick the propellants, chamber pressure and nozzle, and read thrust and
+            specific impulse from sea level to vacuum. The chamber is burned in chemical equilibrium, the gas expands
+            in shifting equilibrium through the bell, and the turbopumps are balanced for the cycle you choose, with
+            what each cycle costs. Every assumption is stated.
           </p>
-          <div class="stats">
-            <div><span>Propellant pairs</span><b>7</b></div>
-            <div><span>Engine cycles</span><b>6</b></div>
-            <div><span>Real engines checked</span><b>7</b></div>
-            <div><span>Worst Isp error</span><b id="worstErr">3%</b></div>
+          <div class="hero-stats" aria-label="Capability summary">
+            <div class="hero-stat"><div class="hero-stat-label">Propellant pairs</div><div class="hero-stat-value">7</div></div>
+            <div class="hero-stat"><div class="hero-stat-label">Engine cycles</div><div class="hero-stat-value">6</div></div>
+            <div class="hero-stat"><div class="hero-stat-label">Real engines checked</div><div class="hero-stat-value">7</div></div>
+            <div class="hero-stat"><div class="hero-stat-label">Worst Isp error</div><div class="hero-stat-value" id="worstErr">3<span class="hero-stat-unit">%</span></div></div>
           </div>
         </div>
-        <figure class="stand" aria-label="The engine's nozzle and exhaust plume at the chosen altitude">
-          <svg id="plume" role="img"></svg>
-          <figcaption id="standCap"></figcaption>
-        </figure>
-      </section>
-
-      <section class="console" aria-label="Engine console">
-        <form class="panel controls" id="form" autocomplete="off">
-          <h2>Engine</h2>
-          <div class="chips" id="presets" role="group" aria-label="Real engines"></div>
-
-          <label class="field" for="propellants"><span>Propellants</span>
-            <select id="propellants"></select></label>
-
-          <label class="field" for="cycle"><span>Engine cycle</span>
-            <select id="cycle">
-              <option value="gas_generator">Gas generator</option>
-              <option value="staged_fuel_rich">Staged combustion, fuel-rich</option>
-              <option value="staged_ox_rich">Staged combustion, oxygen-rich</option>
-              <option value="full_flow">Full-flow staged combustion</option>
-              <option value="expander">Expander</option>
-              <option value="pressure_fed">Pressure-fed</option>
-            </select></label>
-
-          <label class="field" for="of"><span>Mixture ratio O/F <b id="ofv"></b></span>
-            <input id="of" type="range" step="0.01" /></label>
-          <label class="field" for="pc"><span>Chamber pressure <b id="pcv"></b></span>
-            <input id="pc" type="range" min="0" max="1000" step="1" /></label>
-          <label class="field" for="eps"><span>Nozzle area ratio <b id="epsv"></b></span>
-            <input id="eps" type="range" min="0" max="1000" step="1" /></label>
-
-          <div class="field"><span>Size the engine by</span>
-            <div class="seg" role="group" aria-label="Thrust reference">
-              <button type="button" data-at="sea_level" aria-pressed="true">Sea-level thrust</button>
-              <button type="button" data-at="vacuum" aria-pressed="false">Vacuum thrust</button>
+        <aside class="hero-engine" aria-label="Nozzle and exhaust plume">
+          <div class="hero-engine-frame plume-frame"><svg id="heroPlume" role="img" aria-label="Engine nozzle and exhaust plume at sea level"></svg></div>
+          <div class="hero-engine-foot">
+            <div>
+              <div class="hero-engine-name" id="heroName">Merlin 1D</div>
+              <div class="hero-engine-sub" id="heroSub">Falcon 9 · LOX/RP-1 · sea level</div>
             </div>
-            <div class="num"><input id="thrust" type="number" min="1" step="any" inputmode="decimal" aria-label="Thrust in kilonewtons" /><em>kN</em></div>
+            <a class="hero-engine-link" href="#console">Open console &rarr;</a>
           </div>
+        </aside>
+      </section>
 
-          <label class="field" for="alt"><span>Altitude <b id="altv"></b></span>
-            <input id="alt" type="range" min="0" max="100" step="0.5" value="0" /></label>
+      <section class="section" id="console" aria-labelledby="consoleHeading">
+        <div class="section-header">
+          <p class="eyebrow"><span class="num">02</span> Console <span class="rule"></span> Live solver</p>
+          <h2 class="section-title" id="consoleHeading">Choose an engine, fly it to vacuum.</h2>
+          <p class="section-sub">Every control re-solves the engine. The plume, the curves and the numbers all come from the same chamber and nozzle solution.</p>
+        </div>
 
-          <details class="adv">
-            <summary>Efficiencies and turbomachinery</summary>
-            <label class="field" for="etac"><span>c* efficiency <b id="etacv"></b></span>
-              <input id="etac" type="range" min="0.85" max="1" step="0.005" /></label>
-            <label class="field" for="etap"><span>Pump efficiency <b id="etapv"></b></span>
-              <input id="etap" type="range" min="0.4" max="0.9" step="0.01" value="0.7" /></label>
-            <label class="field" for="tit"><span>Turbine inlet temperature <b id="titv"></b></span>
-              <input id="tit" type="range" min="600" max="1300" step="10" /></label>
-            <button type="button" class="link" id="resetAdv">Reset to defaults</button>
-          </details>
-        </form>
-
-        <div class="results">
-          <div class="panel readout">
-            <div class="isp"><span>Specific impulse here</span><b id="ispHere">–</b></div>
-            <div class="state" id="state" role="status"></div>
-            <dl class="grid" id="grid"></dl>
+        <div class="concept-strip" role="note">
+          <div>
+            <span class="concept-eyebrow">CONCEPT · SPECIFIC IMPULSE</span>
+            <div class="concept-body">
+              <b>Isp</b> is thrust per unit weight of propellant burned each second, in seconds; higher means less
+              propellant for the same push. Hot, light exhaust raises it (why <b>hydrogen</b> leads), and so does a
+              bigger nozzle, but only once the outside air is thin enough. At sea level a big bell is
+              <b>overexpanded</b> and loses thrust; in vacuum it gains.
+            </div>
           </div>
+        </div>
 
-          <div class="panel">
-            <h3>Isp from sea level to vacuum</h3>
-            <div class="chart" id="altChart"></div>
-          </div>
+        <div class="workspace">
+          <aside class="controls">
+            <div class="engine-type four" role="group" aria-label="Engine family">
+              <button class="etype is-active" type="button" aria-pressed="true">
+                <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 3h6v6l3 4H6l3-4z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M8 13l-2 8h12l-2-8" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
+                <span class="etype-name">Liquid</span><span class="etype-sub">pumped or pressure-fed</span>
+              </button>
+              <button class="etype" type="button" disabled>
+                <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="8" y="3" width="8" height="13" rx="1" stroke="currentColor" stroke-width="1"/><path d="M12 6v8M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
+                <span class="etype-name">Solid</span><span class="etype-sub">in development</span>
+              </button>
+              <button class="etype" type="button" disabled>
+                <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="2" stroke="currentColor" stroke-width="1"/><rect x="8" y="8" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1"/><path d="M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
+                <span class="etype-name">Hybrid</span><span class="etype-sub">in development</span>
+              </button>
+              <button class="etype" type="button" disabled>
+                <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="9" r="5" stroke="currentColor" stroke-width="1"/><path d="M9 16v5M12 16v5M15 16v5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg></span>
+                <span class="etype-name">Electric</span><span class="etype-sub">in development</span>
+              </button>
+            </div>
 
-          <div class="panel">
-            <h3 id="sweepTitle">Isp against mixture ratio</h3>
-            <div class="chart" id="ofChart"></div>
-          </div>
+            <section class="card">
+              <div class="card-head"><h2>Presets</h2><span class="hint">Real engines</span></div>
+              <div class="presets" id="presets"></div>
+            </section>
 
-          <div class="panel">
-            <h3 id="cycleTitle">Engine cycle</h3>
-            <p class="note" id="cycleNote"></p>
-            <div class="scroll"><table class="tbl" id="cycleTbl"></table></div>
+            <section class="card">
+              <div class="card-head"><h2>Propellants</h2></div>
+              <div class="field">
+                <label for="propellants">Pair</label>
+                <div class="select-wrap"><select id="propellants"></select></div>
+              </div>
+              <div class="field">
+                <label for="of">Mixture ratio O/F <b id="ofv"></b></label>
+                <input id="of" type="range" step="0.01" />
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Chamber &amp; nozzle</h2></div>
+              <div class="field">
+                <label for="pc">Chamber pressure <small>MPa</small> <b id="pcv"></b></label>
+                <input id="pc" type="range" min="0" max="1000" step="1" />
+              </div>
+              <div class="field">
+                <label for="eps">Nozzle area ratio <small>Ae/At</small> <b id="epsv"></b></label>
+                <input id="eps" type="range" min="0" max="1000" step="1" />
+              </div>
+              <div class="field">
+                <label for="cycle">Engine cycle</label>
+                <div class="select-wrap">
+                  <select id="cycle">
+                    <option value="gas_generator">Gas generator</option>
+                    <option value="staged_fuel_rich">Staged combustion, fuel-rich</option>
+                    <option value="staged_ox_rich">Staged combustion, oxygen-rich</option>
+                    <option value="full_flow">Full-flow staged combustion</option>
+                    <option value="expander">Expander</option>
+                    <option value="pressure_fed">Pressure-fed</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Size &amp; flight</h2></div>
+              <div class="field">
+                <label for="thrust">Size the engine by <small>kN</small></label>
+                <div class="seg-tabs" role="group" aria-label="Thrust reference">
+                  <button type="button" data-at="sea_level" class="is-active" aria-pressed="true">Sea-level thrust</button>
+                  <button type="button" data-at="vacuum" aria-pressed="false">Vacuum thrust</button>
+                </div>
+                <div class="num-unit"><input id="thrust" type="number" min="1" step="any" inputmode="decimal" /><em>kN</em></div>
+              </div>
+              <div class="field">
+                <label for="alt">Altitude <small>km</small> <b id="altv"></b></label>
+                <input id="alt" type="range" min="0" max="100" step="0.5" value="0" />
+              </div>
+            </section>
+
+            <details class="card accordion">
+              <summary>Efficiencies &amp; turbomachinery</summary>
+              <div class="accordion-body">
+                <div class="field"><label for="etac">c* efficiency <b id="etacv"></b></label><input id="etac" type="range" min="0.85" max="1" step="0.005" /></div>
+                <div class="field"><label for="etap">Pump efficiency <b id="etapv"></b></label><input id="etap" type="range" min="0.4" max="0.9" step="0.01" value="0.7" /></div>
+                <div class="field"><label for="tit">Turbine inlet temperature <small>K</small> <b id="titv"></b></label><input id="tit" type="range" min="600" max="1300" step="10" /></div>
+                <button type="button" class="text-link" id="resetAdv">Reset to defaults</button>
+              </div>
+            </details>
+          </aside>
+
+          <div class="results">
+            <section class="card">
+              <div class="card-head">
+                <div class="card-head-left"><h2>Live nozzle</h2><span class="hint" id="flowTag">–</span></div>
+                <span class="hint" id="altTag">0 km</span>
+              </div>
+              <div class="plume-live"><svg id="plume" role="img" aria-label="Nozzle and exhaust plume at the chosen altitude"></svg><span class="plume-tag" id="plumeTag"></span></div>
+              <p class="plot-note" id="state" role="status"></p>
+            </section>
+
+            <div class="limit-banner" id="limitBanner"></div>
+
+            <section class="metrics" id="metrics"></section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2 id="chartTitle">Isp from sea level to vacuum</h2>
+                <div class="chart-tabs" id="chartTabs">
+                  <button class="chart-tab is-active" type="button" data-chart="alt">Altitude</button>
+                  <button class="chart-tab" type="button" data-chart="of">Mixture ratio</button>
+                </div>
+              </div>
+              <div class="tchart" id="chart"></div>
+              <p class="plot-note" id="chartNote"></p>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Nozzle &amp; chamber</h2><span class="hint">At the design point</span></div>
+              <div class="rows" id="rows"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2>Engine cycle</h2><span class="hint" id="cycleTag">–</span></div>
+              <p class="note" id="cycleNote"></p>
+              <div class="state-wrap"><table class="state-table" id="cycleTbl"></table></div>
+            </section>
           </div>
         </div>
       </section>
 
-      <section class="band" id="validation">
-        <h2>Checked against real engines</h2>
-        <p class="lede">Each engine run through its own cycle at its published operating point. Published vacuum and sea-level Isp from manufacturer and agency figures.</p>
-        <div class="scroll"><table class="tbl val" id="valTbl"><tbody><tr><td>Computing…</td></tr></tbody></table></div>
+      <section class="section" id="validation" aria-labelledby="valHeading">
+        <div class="section-header">
+          <p class="eyebrow"><span class="num">03</span> Validation <span class="rule"></span> Published engines</p>
+          <h2 class="section-title" id="valHeading">Checked against real engines.</h2>
+          <p class="section-sub">Each engine run through its own cycle at its published operating point, computed live by the same solver. Select a row to load it.</p>
+        </div>
+        <div class="card">
+          <div class="state-wrap"><table class="state-table" id="valTbl"><tbody><tr><td class="l">Computing…</td></tr></tbody></table></div>
+        </div>
       </section>
 
-      <section class="band" id="methodology">
-        <h2>How ThrustLab works</h2>
-        <div class="cols">
-          <div><h3>Chemistry</h3><p>Propellants enter as stored liquids, with their liquid heats of formation. The chamber is found by constant-enthalpy equilibrium, then the gas is expanded isentropically in shifting equilibrium (Cantera, NASA thermodynamic data). The results are precomputed into tables, so the site only interpolates.</p></div>
-          <div><h3>Nozzle</h3><p>The throat is where mass flux peaks, so c* = Pc / (ρu) there; the exit follows from continuity at the chosen area ratio. Thrust is jet momentum (with a bell divergence factor) plus exit pressure times exit area, less ambient pressure times exit area. Exit pressure under 40% of ambient flags a separation risk (Summerfield).</p></div>
-          <div><h3>Cycle</h3><p>Each turbine delivers what its pumps take. A gas generator's flow comes out of that balance and is dumped at low Isp; closed cycles solve the turbine pressure ratio, and say when no ratio works. Turbine gas properties are representative textbook values, not computed chemistry.</p></div>
-          <div><h3>Limits</h3><p>Combustion efficiency is a single c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Solid motors, hybrids and electric thrusters are on the way.</p></div>
+      <section class="section" id="methodology" aria-labelledby="methHeading">
+        <div class="section-header">
+          <p class="eyebrow"><span class="num">04</span> Methodology</p>
+          <h2 class="section-title" id="methHeading">What you are looking at.</h2>
+        </div>
+        <div class="method-grid">
+          <div><h3>Chemistry</h3><p>Propellants enter as stored liquids, with their liquid heats of formation. The chamber is found by constant-enthalpy equilibrium, then the gas expands isentropically in shifting equilibrium (Cantera, NASA thermodynamic data). Results are precomputed into tables, so the site only interpolates.</p></div>
+          <div><h3>Nozzle</h3><p>The throat is where mass flux peaks, so c* = Pc / (ρu) there; the exit follows from continuity at the chosen area ratio. Thrust is jet momentum with a bell divergence factor, plus exit pressure less ambient times exit area. Exit pressure under 40% of ambient flags a separation risk (Summerfield).</p></div>
+          <div><h3>Cycle</h3><p>Each turbine delivers what its pumps take. A gas generator's flow comes out of that balance and is dumped at low Isp; closed cycles solve the turbine pressure ratio and say when no ratio works. Turbine gas properties are representative textbook values, not computed chemistry.</p></div>
+          <div><h3>Limits</h3><p>Combustion efficiency is one c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Solid motors, hybrids and electric thrusters are in development.</p></div>
         </div>
       </section>
     </main>
 
-    <footer class="foot">
-      <span>DAS LABS · ThrustLab, in development</span>
-      <a href="/">Home</a><a href="/lab/">PropulsionLab</a><a href="/piston/">PistonLab</a><a href="/lab/privacy.html">Privacy</a>
+    <footer class="mission-footer">
+      <div class="mission-footer-grid">
+        <div class="footer-block"><strong>DAS LABS</strong>ThrustLab, a liquid rocket engine simulator. Reduced-order, educational physics with every assumption stated. In development.</div>
+        <div class="footer-block"><strong>Labs</strong><a href="/lab/">PropulsionLab</a><br /><a href="/piston/">PistonLab</a><br /><a href="/">DAS LABS</a></div>
+        <div class="footer-block"><strong>This page</strong><a href="#validation">Validation</a><br /><a href="#methodology">Methodology</a><br /><a href="/lab/privacy.html">Privacy</a></div>
+      </div>
     </footer>
 
-    <script src="/lab/thrust/thrust.js?v=20261130-console3" defer></script>
+    <script src="/lab/thrust/thrust.js?v=20261130-pl" defer></script>
   </body>
 </html>
