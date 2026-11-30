@@ -1,7 +1,7 @@
 # ThrustLab: build plan
 
 > **Status:** living document, updated at the end of each session.
-> **Progress:** Phase 1 done (liquid core). Next: phase 2, liquid engine cycles.
+> **Progress:** Phases 1-2 done (liquid core and cycles). Next: phase 3, solid, hybrid and electric solvers.
 
 ThrustLab is the third DAS LABS lab, beside PropulsionLab (air-breathing) and PistonLab (reciprocating): rocket and
 spacecraft propulsion. Same rules as the other two: every number on screen comes from a solver, every assumption is
@@ -58,3 +58,13 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   0.965 kerosene). Validation (`tests/test_rocket_liquid.py`): RS-25 -0.2 % vacuum Isp, RD-180 +0.7 %, Raptor 2
   +2.3 %, RL10B-2 +0.8 %; gas-generator engines read high (Merlin 1D +2.9 %, Vulcain 2 +3.9 %, F-1 +4.5 %) because
   their turbine exhaust dump is phase 2.
+- 2026-11-30: **Phase 2 done.** `rocket/cycles.py`: pressure-fed, gas generator, fuel-rich and oxygen-rich staged
+  combustion, full-flow staged combustion and expander. Shaft power balance per turbine (pump power from tank to
+  discharge pressure; only the propellant that passes the turbine must reach its inlet pressure, plus a kick stage for
+  the preburner's cross-flow). Gas generator flow solved from the balance and dumped at low Isp; closed cycles solve
+  the turbine pressure ratio and report when none balances (expander ceiling between 8 and 10 MPa for an RL10-class
+  engine; oxygen-rich staging out of reach past about 30 MPa with the default turbine gas). Turbine gas properties
+  are representative literature values per propellant and preburner side, stated as assumptions. All seven
+  published engines now within 3 % of vacuum Isp through their real cycle: RS-25 -0.2 %, Merlin 1D -0.6 %, RD-180
+  +0.7 %, RL10B-2 +0.8 %, F-1 +2.1 %, Raptor 2 +2.3 %, Vulcain 2 +2.7 %. RS-25 turbopump power about 68 MW
+  (published about 70 MW), fuel pump discharge 40 MPa (about 41 MPa).

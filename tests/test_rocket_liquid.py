@@ -1,9 +1,7 @@
 """ThrustLab liquid rocket engine solver: propellant tables, nozzle physics, and published engines.
 
-Validation figures are the engines' published vacuum and sea-level specific impulse. Staged-combustion and expander
-engines are held to 3 %. Gas-generator engines (Merlin 1D, F-1, Vulcain 2) dump turbine exhaust overboard at low
-Isp, which this solver does not model yet (THRUSTLAB_PLAN.md, phase 2), so they read a few per cent high and are held
-to 6 % until the cycle model lands.
+Validation figures are the engines' published vacuum and sea-level specific impulse, computed through each engine's
+real cycle (rocket/cycles.py), so gas-generator engines pay for the turbine exhaust they dump. All are held to 3 %.
 """
 
 from __future__ import annotations
@@ -12,19 +10,20 @@ import math
 
 import pytest
 
+from app.engine_core.rocket.cycles import liquid_engine
 from app.engine_core.rocket.liquid import area_ratio_for_exit_pressure, liquid_performance
 from app.engine_core.rocket.thermo import expansion, pairs, tables
 from app.engine_core.types import CycleCalculationError
 
 # name, propellants, O/F, chamber pressure Pa, area ratio, published Isp vacuum s, sea level s, tolerance, cycle
 ENGINES = [
-    ("RS-25", "LOX/LH2", 6.03, 20.64e6, 69.0, 452.3, 366.0, 0.03, "staged combustion"),
-    ("RD-180", "LOX/RP1", 2.72, 26.7e6, 36.4, 338.0, 311.0, 0.03, "staged combustion"),
-    ("Raptor 2", "LOX/LCH4", 3.6, 30.0e6, 34.0, 347.0, 327.0, 0.03, "full-flow staged combustion"),
+    ("RS-25", "LOX/LH2", 6.03, 20.64e6, 69.0, 452.3, 366.0, 0.03, "staged_fuel_rich"),
+    ("RD-180", "LOX/RP1", 2.72, 26.7e6, 36.4, 338.0, 311.0, 0.03, "staged_ox_rich"),
+    ("Raptor 2", "LOX/LCH4", 3.6, 30.0e6, 34.0, 347.0, 327.0, 0.03, "full_flow"),
     ("RL10B-2", "LOX/LH2", 5.88, 4.41e6, 285.0, 465.5, None, 0.03, "expander"),
-    ("Merlin 1D", "LOX/RP1", 2.36, 9.7e6, 16.0, 311.0, 282.0, 0.06, "gas generator"),
-    ("F-1", "LOX/RP1", 2.27, 6.77e6, 16.0, 304.0, 263.0, 0.06, "gas generator"),
-    ("Vulcain 2", "LOX/LH2", 6.1, 11.5e6, 58.5, 431.0, 318.0, 0.06, "gas generator"),
+    ("Merlin 1D", "LOX/RP1", 2.36, 9.7e6, 16.0, 311.0, 282.0, 0.03, "gas_generator"),
+    ("F-1", "LOX/RP1", 2.27, 6.77e6, 16.0, 304.0, 263.0, 0.03, "gas_generator"),
+    ("Vulcain 2", "LOX/LH2", 6.1, 11.5e6, 58.5, 431.0, 318.0, 0.03, "gas_generator"),
 ]
 
 
@@ -95,10 +94,10 @@ def test_combustion_efficiency_scales_isp() -> None:
 
 @pytest.mark.parametrize("name,pair,of,pc,eps,isp_vac,isp_sl,tol,cycle", ENGINES, ids=[e[0] for e in ENGINES])
 def test_published_engines(name, pair, of, pc, eps, isp_vac, isp_sl, tol, cycle) -> None:
-    r = liquid_performance(pair, of, pc, eps, throat_diameter_m=0.3)
-    assert r["isp_vacuum_s"] == pytest.approx(isp_vac, rel=tol), (name, cycle, r["isp_vacuum_s"])
+    c = liquid_engine(pair, of, pc, eps, cycle, throat_diameter_m=0.3)["cycle"]
+    assert c["engine_isp_vacuum_s"] == pytest.approx(isp_vac, rel=tol), (name, cycle, c["engine_isp_vacuum_s"])
     if isp_sl:
-        assert r["isp_sea_level_s"] == pytest.approx(isp_sl, rel=tol), (name, cycle, r["isp_sea_level_s"])
+        assert c["engine_isp_sea_level_s"] == pytest.approx(isp_sl, rel=tol), (name, cycle, c["engine_isp_sea_level_s"])
 
 
 def test_bad_inputs_raise_clear_errors() -> None:
