@@ -67,7 +67,7 @@
     host.innerHTML = `<div class="cfd-wrap"><canvas role="img" aria-label="Simulated ion beam and plume of this thruster"></canvas>
       <div class="cfd-top"><span>Simulation · hybrid particle-in-cell, axisymmetric · <span data-k="grid"></span></span><span data-k="time">T+ 0.0 <span class="nocap">µs</span></span></div>
       <div class="cfd-mark" data-k="exit"><span>Exit plane</span></div>
-      <div class="cfd-legend"><span><i style="background:#c9c2ff"></i>Beam ions</span><span><i style="background:#eb80d6"></i>Charge-exchange ions</span></div></div>
+      <div class="cfd-legend"><span><i data-k="lb"></i>Beam ions</span><span><i style="background:#8c7cff"></i>Charge-exchange ions</span></div></div>
       <div class="cfd-stats" data-k="stats"></div>`;
     const q = (k) => host.querySelector(`[data-k="${k}"]`), canvas = host.querySelector("canvas"), ctx = canvas.getContext("2d");
     const off = document.createElement("canvas"); off.width = NZ; off.height = 2 * NR;
@@ -202,57 +202,68 @@
       return 90;
     }
 
-    const lerp = (a, b, x) => a + (b - a) * x;
-    const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    // the picture: the plume as light on black, the way a firing thruster looks. Brightness follows the ion density
+    // (the glow is strongest where the plasma is densest, at the exit) and fades into the dark downstream; the slow
+    // charge-exchange ions show as a faint violet haze. A blurred copy added on top gives the glow its bloom.
+    const TINT = { Xe: [0.32, 0.72, 1.0], Kr: [0.55, 0.80, 1.0], Ar: [0.66, 0.50, 1.0] };
+    const bF = new Float32Array(N), bS = new Float32Array(N);
+    function blur(src, dst) {
+      for (let i = 0; i < NZ; i++) for (let j = 0; j < NR; j++) {
+        let s = 0, c = 0;
+        for (let di = -1; di <= 1; di++) { const ii = i + di; if (ii < 0 || ii >= NZ) continue;
+          for (let dj = -1; dj <= 1; dj++) { const jj = Math.abs(j + dj + 0.5) - 0.5; if (jj >= NR) continue; const w = (di ? 1 : 2) * (dj ? 1 : 2); s += w * src[ii * NR + jj]; c += w; } }
+        dst[i * NR + j] = s / c;
+      }
+    }
     function draw() {
       if (!G) return;
-      const d = img.data, nref = G.nref;
-      // near the axis the cells are small and hold few particles: average them along the axis for the picture
+      const d = img.data, nref = G.nref, [tr, tg, tb] = TINT[G.prop] || TINT.Xe;
+      blur(dF, bF); blur(dS, bS);
+      // near the axis the cells are small and hold few particles: average them along the axis as well
       const val = (a, i, j) => {
-        if (j > 2) return a[i * NR + j];
-        const hw = 3 - j; let s = 0, c = 0;
-        for (let k = Math.max(0, i - hw); k <= Math.min(NZ - 1, i + hw); k++) for (let jj = 0; jj <= j + 1; jj++) { const wv = (jj + 0.5); s += wv * a[k * NR + jj]; c += wv; }
+        if (j > 3) return a[i * NR + j];
+        const hw = 4 - j; let s = 0, c = 0;
+        for (let k = Math.max(0, i - hw); k <= Math.min(NZ - 1, i + hw); k++) for (let jj = 0; jj <= j + 1; jj++) { const wv = jj + 0.5; s += wv * a[k * NR + jj]; c += wv; }
         return s / c;
       };
       for (let i = 0; i < NZ; i++) for (let j = 0; j < NR; j++) {
-        const f = val(dF, i, j) / nref, s = val(dS, i, j) / nref;
-        const lf = Math.min(1, Math.max(0, (Math.log10(f + 1e-9) + 2.3) / 2.45)), ls = Math.min(1, Math.max(0, (Math.log10(s + 1e-9) + 3.4) / 1.6));
-        // the Euler CFD's palette: cold violet through lilac to white for the beam, pink for the slow ions
-        let R, Gc, B;
-        if (lf < 0.6) { const x = lf / 0.6; R = lerp(0.36, 0.66, x); Gc = lerp(0.30, 0.60, x); B = lerp(0.80, 1.0, x); }
-        else { const x = (lf - 0.6) / 0.4; R = lerp(0.66, 1.0, x); Gc = lerp(0.60, 0.95, x); B = 1.0; }
-        const al = ss(0.0, 0.45, lf) * (0.55 + 0.45 * ss(0.3, 0.8, lf)), ap = ss(0.05, 1.0, ls) * 0.7;
-        R = lerp(0.027, R, al); Gc = lerp(0.027, Gc, al); B = lerp(0.06, B, al);
-        R = lerp(R, 0.92, ap * (1 - al * 0.7)); Gc = lerp(Gc, 0.50, ap * (1 - al * 0.7)); B = lerp(B, 0.84, ap * (1 - al * 0.7));
+        const f = val(bF, i, j) / nref, sl = val(bS, i, j) / nref;
+        const b = Math.pow(Math.min(1, Math.max(0, (Math.log10(f + 1e-9) + 1.55) / 1.75)), 2.0);
+        const c = 0.17 * Math.pow(Math.min(1, Math.max(0, (Math.log10(sl + 1e-9) + 3.3) / 1.5)), 1.5);
+        const hot = Math.max(0, (b - 0.72) / 0.28) ** 2 * 0.6;   // the dense core runs to white
+        const R = Math.min(1, 0.012 + tr * b * 0.95 + hot + 0.55 * c), Gc = Math.min(1, 0.014 + tg * b * 0.95 + hot + 0.42 * c), B = Math.min(1, 0.03 + tb * b * 0.95 + hot + 1.0 * c);
         for (const y of [NR - 1 - j, NR + j]) { const o = (y * NZ + i) * 4; d[o] = R * 255; d[o + 1] = Gc * 255; d[o + 2] = B * 255; d[o + 3] = 255; }
       }
       octx.putImageData(img, 0, 0);
       const W = canvas.width, H = canvas.height, sx = W / NZ, cy = H / 2;
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
       ctx.drawImage(off, 0, 0, W, H);
-      // the thruster, in section
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.4; ctx.filter = `blur(${Math.max(4, Math.round(W / 70))}px)`;
+      ctx.drawImage(off, 0, 0, W, H); ctx.restore();
+      // the thruster, in section: dark metal, its exit glowing
       const X0 = G.iz0 * sx, rb = G.crb * sx, ro = G.cro * sx, ri = G.cri * sx, mg = ctx.createLinearGradient(0, cy - rb, 0, cy + rb);
-      mg.addColorStop(0, "#85859a"); mg.addColorStop(0.5, "#dadae4"); mg.addColorStop(1, "#85859a");
+      mg.addColorStop(0, "#1b1c22"); mg.addColorStop(0.5, "#34363f"); mg.addColorStop(1, "#1b1c22");
       ctx.fillStyle = mg; ctx.fillRect(0, cy - rb, X0, 2 * rb);
+      ctx.strokeStyle = "#5a5c68"; ctx.lineWidth = 1.5; ctx.strokeRect(-2, cy - rb, X0 + 2, 2 * rb);
+      const glow = `rgb(${Math.round(150 + 105 * tr)},${Math.round(150 + 105 * tg)},255)`, halo = `rgba(${Math.round(255 * tr)},${Math.round(255 * tg)},${Math.round(255 * tb)},0.9)`;
+      ctx.save(); ctx.shadowColor = halo; ctx.shadowBlur = Math.max(10, sx * 3);
       if (G.ion) {
-        ctx.fillStyle = "#2a2833"; ctx.fillRect(X0 - 0.9 * ro, cy - 0.94 * ro, 0.9 * ro - 2, 1.88 * ro);           // discharge chamber
-        const pg = ctx.createRadialGradient(X0 - 0.45 * ro, cy, 0, X0 - 0.45 * ro, cy, ro);
-        pg.addColorStop(0, "rgba(201,194,255,0.85)"); pg.addColorStop(1, "rgba(92,77,204,0.1)");
-        ctx.fillStyle = pg; ctx.fillRect(X0 - 0.9 * ro, cy - 0.94 * ro, 0.9 * ro - 2, 1.88 * ro);
-        ctx.strokeStyle = "#e6e6ee"; ctx.lineWidth = Math.max(1.5, sx * 0.35); ctx.setLineDash([Math.max(2, sx * 0.6), Math.max(2, sx * 0.45)]);
-        for (const dxg of [-sx * 0.6, 0]) { ctx.beginPath(); ctx.moveTo(X0 + dxg, cy - ro); ctx.lineTo(X0 + dxg, cy + ro); ctx.stroke(); }
-        ctx.setLineDash([]);
+        // discharge chamber behind the grids, then the grids themselves, lit by the plasma
+        const pg = ctx.createRadialGradient(X0 - 0.4 * ro, cy, 0, X0 - 0.4 * ro, cy, 1.1 * ro);
+        pg.addColorStop(0, `rgba(${Math.round(255 * tr)},${Math.round(255 * tg)},255,0.75)`); pg.addColorStop(1, "rgba(20,30,60,0.2)");
+        ctx.fillStyle = "#0d0e14"; ctx.fillRect(X0 - 0.9 * ro, cy - 0.95 * ro, 0.9 * ro - 1, 1.9 * ro);
+        ctx.fillStyle = pg; ctx.fillRect(X0 - 0.9 * ro, cy - 0.95 * ro, 0.9 * ro - 1, 1.9 * ro);
+        ctx.fillStyle = glow; ctx.fillRect(X0 - Math.max(2, sx * 0.5), cy - ro, Math.max(2, sx * 0.5), 2 * ro);
       } else {
         const depth = 1.4 * (ro - ri);
         for (const sg of [-1, 1]) {
           const y0 = sg < 0 ? cy - ro : cy + ri;
-          ctx.fillStyle = "#d9d1c0"; ctx.fillRect(X0 - depth - 3, y0 - 3, depth + 3, ro - ri + 6);   // boron nitride walls
           const pg = ctx.createLinearGradient(X0 - depth, 0, X0, 0);
-          pg.addColorStop(0, "rgba(92,77,204,0.5)"); pg.addColorStop(1, "rgba(220,214,255,0.95)");
-          ctx.fillStyle = pg; ctx.fillRect(X0 - depth, y0, depth, ro - ri);
-          ctx.fillStyle = "#e8923e"; ctx.fillRect(X0 - depth - 3, y0, 3, ro - ri);                    // anode
+          pg.addColorStop(0, "rgba(40,60,120,0.4)"); pg.addColorStop(1, glow);
+          ctx.fillStyle = pg; ctx.fillRect(X0 - depth, y0, depth, ro - ri);   // the plasma in the annular channel
         }
       }
+      ctx.restore();
     }
 
     function stats() {
@@ -294,6 +305,7 @@
         if (k === key) return;
         key = k; G = build(r); reset();
         q("grid").textContent = `${NZ}×${NR}`;
+        const [a, b2, c2] = TINT[G.prop] || TINT.Xe; q("lb").style.background = `rgb(${255 * a | 0},${255 * b2 | 0},${255 * c2 | 0})`;
         q("exit").style.left = `${((G.iz0 / NZ) * 100).toFixed(2)}%`;
         resize(); stats(); play();
       },
