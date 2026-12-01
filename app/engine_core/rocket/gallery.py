@@ -63,3 +63,16 @@ SOLID_MOTORS = [
          segments=[dict(kind="bates", outer_diameter=0.0325, length=0.062, core_diameter=0.0127) for _ in range(3)],
          throat_diameter_m=0.009, area_ratio=6.0, published=None),
 ]
+
+
+# Hybrid motors: representative, not specific motors. The large one is sized in the class of the nitrous-oxide/HTPB
+# motor that flew SpaceShipOne (tens of kN for about 80 s at altitude); the small one is a university-scale
+# paraffin motor. Regression constants are representative published values (hybrid.py).
+HYBRID_MOTORS = [
+    dict(id="htpb-large", name="N2O / HTPB, large", vehicle="Suborbital spaceplane class (representative)", propellants="N2O/HTPB",
+         ox_mass_flow_kg_s=27.0, ox_mass_kg=2160.0, port_diameter_m=0.29, grain_outer_diameter_m=0.6, grain_length_m=3.3,
+         ports=1, throat_diameter_m=0.11, area_ratio=20.0, altitude_m=15000.0),
+    dict(id="paraffin-uni", name="N2O / paraffin, university", vehicle="Student sounding rocket (representative)", propellants="N2O/PARAFFIN",
+         ox_mass_flow_kg_s=1.2, ox_mass_kg=8.0, port_diameter_m=0.055, grain_outer_diameter_m=0.11, grain_length_m=0.32,
+         ports=1, throat_diameter_m=0.026, area_ratio=5.0, altitude_m=0.0),
+]

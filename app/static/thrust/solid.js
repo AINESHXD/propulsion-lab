@@ -26,8 +26,11 @@
   function setFamily(f) {
     family = f;
     document.querySelectorAll(".etype[data-family]").forEach((b) => { const on = b.dataset.family === f; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
-    $("liquidControls").hidden = f !== "liquid"; $("liquidResults").hidden = f !== "liquid";
-    $("solidControls").hidden = f !== "solid"; $("solidResults").hidden = f !== "solid";
+    for (const k of ["liquid", "solid", "hybrid", "electric"]) {
+      if ($(`${k}Controls`)) $(`${k}Controls`).hidden = f !== k;
+      if ($(`${k}Results`)) $(`${k}Results`).hidden = f !== k;
+    }
+    window.dispatchEvent(new CustomEvent("thrust:family", { detail: f }));
     if (f === "solid" && !cat) boot();
     else if (f === "solid" && last) draw();
   }

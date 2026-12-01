@@ -274,3 +274,88 @@ def solid_catalogue() -> dict:
 
 def solid_gallery() -> list[dict]:
     return SOLID_MOTORS
+
+
+# ------------------------------------------------------------------ hybrid motors
+
+from app.engine_core.rocket.gallery import HYBRID_MOTORS  # noqa: E402
+from app.engine_core.rocket.hybrid import FUELS as HYBRID_FUELS, hybrid_motor  # noqa: E402
+
+
+class ThrustHybridInput(BaseModel):
+    """A hybrid motor: oxidiser flow and load, fuel grain, nozzle, altitude."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    propellants: Literal["N2O/HTPB", "N2O/PARAFFIN"] = "N2O/PARAFFIN"
+    ox_mass_flow_kg_s: float = Field(..., gt=0.01, le=500.0)
+    ox_mass_kg: float = Field(..., gt=0.05, le=200_000.0)
+    port_diameter_m: float = Field(..., gt=0.003, le=5.0)
+    grain_outer_diameter_m: float = Field(..., gt=0.01, le=6.0)
+    grain_length_m: float = Field(..., gt=0.02, le=30.0)
+    ports: int = Field(1, ge=1, le=7)
+    throat_diameter_m: float = Field(..., gt=0.002, le=3.0)
+    area_ratio: float = Field(5.0, ge=1.5, le=150.0)
+    eta_cstar: float = Field(0.92, ge=0.8, le=1.0)
+    altitude_m: float = Field(0.0, ge=0.0, le=200_000.0)
+
+    @model_validator(mode="after")
+    def _check(self) -> "ThrustHybridInput":
+        if self.port_diameter_m >= self.grain_outer_diameter_m:
+            raise ValueError("The port must be narrower than the grain.")
+        return self
+
+
+class HybridCurvePoint(BaseModel):
+    time_s: float
+    chamber_pressure_Pa: float
+    thrust_N: float
+    mixture_ratio: float
+    port_diameter_m: float
+    ox_flux_kg_m2_s: float
+    regression_rate_m_s: float
+    fuel_mass_flow_kg_s: float
+    isp_s: float
+
+
+class ThrustHybridOutput(BaseModel):
+    pair: str
+    fuel_name: str
+    burn_time_s: float
+    total_impulse_Ns: float
+    total_impulse_vacuum_Ns: float
+    average_thrust_N: float
+    peak_thrust_N: float
+    peak_pressure_Pa: float
+    isp_s: float
+    isp_vacuum_s: float
+    oxidiser_used_kg: float
+    fuel_burned_kg: float
+    average_mixture_ratio: float
+    initial_mixture_ratio: float
+    final_mixture_ratio: float
+    initial_flux_kg_m2_s: float
+    final_port_diameter_m: float
+    burned_through: bool
+    fuel_left_kg: float
+    exit_diameter_m: float
+    ambient_pressure_Pa: float
+    warnings: list[str]
+    curve: list[HybridCurvePoint]
+
+
+def run_hybrid(p: ThrustHybridInput) -> ThrustHybridOutput:
+    pa = ambient_pressure_Pa(p.altitude_m)
+    m = hybrid_motor(p.propellants, p.ox_mass_flow_kg_s, p.ox_mass_kg, p.port_diameter_m, p.grain_outer_diameter_m, p.grain_length_m,
+                     p.throat_diameter_m, p.area_ratio, ports=p.ports, ambient_Pa=pa, eta_cstar=p.eta_cstar)
+    keep = {k: m[k] for k in ThrustHybridOutput.model_fields if k in m}
+    curve = [HybridCurvePoint(**{k: q[k] for k in HybridCurvePoint.model_fields}) for q in m["curve"]]
+    return ThrustHybridOutput(**{**keep, "ambient_pressure_Pa": pa, "curve": curve})
+
+
+def hybrid_catalogue() -> dict:
+    return {"fuels": [{"id": k, "name": v.name, "density_kg_m3": v.density, "a": v.a, "n": v.n, "source": v.source} for k, v in HYBRID_FUELS.items()]}
+
+
+def hybrid_gallery() -> list[dict]:
+    return HYBRID_MOTORS

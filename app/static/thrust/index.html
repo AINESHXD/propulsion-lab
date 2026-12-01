@@ -107,9 +107,9 @@
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="8" y="3" width="8" height="13" rx="1" stroke="currentColor" stroke-width="1"/><path d="M12 6v8M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
                 <span class="etype-name">Solid</span><span class="etype-sub">grain burn-back</span>
               </button>
-              <button class="etype" type="button" disabled>
+              <button class="etype" type="button" aria-pressed="false" data-family="hybrid">
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="2" stroke="currentColor" stroke-width="1"/><rect x="8" y="8" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1"/><path d="M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
-                <span class="etype-name">Hybrid</span><span class="etype-sub">in development</span>
+                <span class="etype-name">Hybrid</span><span class="etype-sub">liquid oxidiser, solid fuel</span>
               </button>
               <button class="etype" type="button" disabled>
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="9" r="5" stroke="currentColor" stroke-width="1"/><path d="M9 16v5M12 16v5M15 16v5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg></span>
@@ -228,6 +228,41 @@
               <div class="field"><label for="sAlt">Altitude <small>km</small> <b id="sAltv"></b></label><input id="sAlt" type="range" min="0" max="100" step="0.5" value="0" /></div>
             </section>
             </div>
+
+            <div id="hybridControls" hidden>
+            <section class="card">
+              <div class="card-head"><h2>Motors</h2><span class="hint">Representative</span></div>
+              <div class="presets" id="hPresets"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Propellants</h2></div>
+              <div class="field"><label for="hPair">Oxidiser / fuel</label><div class="select-wrap"><select id="hPair"></select></div>
+                <span class="field-foot" id="hFoot"></span></div>
+              <div class="field-row">
+                <div class="field"><label for="hMox">Oxidiser flow <small>kg/s</small></label><input id="hMox" type="number" min="0.01" step="any" /></div>
+                <div class="field"><label for="hOx">Oxidiser load <small>kg</small></label><input id="hOx" type="number" min="0.05" step="any" /></div>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Fuel grain</h2></div>
+              <div class="field-row">
+                <div class="field"><label for="hPort">Port diameter <small>mm</small></label><input id="hPort" type="number" min="3" step="any" /></div>
+                <div class="field"><label for="hOD">Outer diameter <small>mm</small></label><input id="hOD" type="number" min="10" step="any" /></div>
+              </div>
+              <div class="field-row">
+                <div class="field"><label for="hL">Length <small>mm</small></label><input id="hL" type="number" min="20" step="any" /></div>
+                <div class="field"><label for="hPorts">Ports</label><input id="hPorts" type="number" min="1" max="7" step="1" /></div>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Nozzle &amp; flight</h2></div>
+              <div class="field-row">
+                <div class="field"><label for="hDt">Throat diameter <small>mm</small></label><input id="hDt" type="number" min="2" step="any" /></div>
+                <div class="field"><label for="hEps">Area ratio <small>Ae/At</small></label><input id="hEps" type="number" min="1.5" max="150" step="any" /></div>
+              </div>
+              <div class="field"><label for="hAlt">Altitude <small>km</small> <b id="hAltv"></b></label><input id="hAlt" type="range" min="0" max="100" step="0.5" value="0" /></div>
+            </section>
+            </div>
           </aside>
 
           <div class="results">
@@ -251,6 +286,29 @@
               <section class="card">
                 <div class="card-head"><h2>Motor</h2><span class="hint" id="sMotorTag">-</span></div>
                 <div class="rows" id="sRows"></div>
+              </section>
+            </div>
+            <div id="hybridResults" hidden>
+              <section class="card">
+                <div class="card-head">
+                  <div class="card-head-left"><h2>Port burn-back</h2><span class="hint" id="hTime">t = 0 s</span></div>
+                  <div class="chart-tabs"><button class="ghost-btn engine-play" type="button" id="hPlay" aria-label="Play">&#9654;</button></div>
+                </div>
+                <svg id="hGrain" class="grain-view" role="img" aria-label="The fuel grain in long section and cross-section, its port opening"></svg>
+                <input id="hScrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time through the burn" style="margin-top:12px" />
+                <p class="plot-note" id="hNote"></p>
+              </section>
+              <div class="limit-banner" id="hWarn"></div>
+              <section class="metrics" id="hMetrics"></section>
+              <section class="card">
+                <div class="card-head"><h2 id="hChartTitle">Thrust and chamber pressure</h2>
+                  <div class="chart-tabs" id="hTabs"><button class="chart-tab is-active" type="button" data-c="f">Thrust</button><button class="chart-tab" type="button" data-c="of">Mixture ratio</button></div></div>
+                <div class="tchart" id="hChart"></div>
+                <p class="plot-note" id="hChartNote"></p>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2>Motor</h2><span class="hint" id="hTag">-</span></div>
+                <div class="rows" id="hRows"></div>
               </section>
             </div>
             <div id="liquidResults">
@@ -340,6 +398,7 @@
 
     <script src="/lab/thrust/cfd.js?v=20261130-hq2" defer></script>
     <script src="/lab/thrust/thrust.js?v=20261201-solid" defer></script>
-    <script src="/lab/thrust/solid.js?v=20261201-solid4" defer></script>
+    <script src="/lab/thrust/solid.js?v=20261201-hyb" defer></script>
+    <script src="/lab/thrust/hybrid.js?v=20261201-hyb" defer></script>
   </body>
 </html>

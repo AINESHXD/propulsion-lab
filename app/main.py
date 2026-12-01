@@ -14,6 +14,11 @@ from fastapi.staticfiles import StaticFiles
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
 from app.schemas_rocket import (
+    ThrustHybridInput,
+    ThrustHybridOutput,
+    run_hybrid,
+    hybrid_catalogue,
+    hybrid_gallery,
     ThrustSolidInput,
     ThrustSolidOutput,
     run_solid,
@@ -471,6 +476,30 @@ def thrust_solid_presets() -> list[dict]:
     """Solid motors: the Shuttle SRB (checked against its published figures) and two hobby-scale motors."""
 
     return solid_gallery()
+
+
+@app.post("/thrust/hybrid", response_model=ThrustHybridOutput, include_in_schema=False)
+def thrust_hybrid(payload: ThrustHybridInput) -> ThrustHybridOutput:
+    """Burn a hybrid motor: port growth, O/F shift, chamber pressure and thrust."""
+
+    try:
+        return run_hybrid(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/thrust/hybrid/fuels", include_in_schema=False)
+def thrust_hybrid_fuels() -> dict:
+    """Hybrid fuels and their regression constants."""
+
+    return hybrid_catalogue()
+
+
+@app.get("/thrust/hybrid/presets", include_in_schema=False)
+def thrust_hybrid_presets() -> list[dict]:
+    """Representative hybrid motors."""
+
+    return hybrid_gallery()
 
 
 @app.get("/thrust/presets", include_in_schema=False)
