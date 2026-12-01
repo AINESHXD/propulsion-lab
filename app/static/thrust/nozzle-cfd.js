@@ -13,10 +13,11 @@
       <div class="cfd-stats" data-k="stats"></div>`;
     const q = (k) => host.querySelector(`[data-k="${k}"]`), canvas = host.querySelector("canvas");
     const cfd = window.ThrustCFD && window.ThrustCFD.create(canvas);
+    host.cfd = cfd;   // for debugging from the console
     if (!cfd) { host.innerHTML = `<p class="plot-note">The live nozzle CFD needs WebGL2 with float render targets, which this browser does not offer.</p>`; return null; }
     let model = null;
     cfd.onStats = (s) => {
-      q("time").textContent = `T+ ${fmt(s.t_ms, 2)} ms`;
+      q("time").textContent = `T+ ${fmt(s.t_ms, 2)} ms${s.settled ? " · settled" : s.done ? " · stopped, still unsteady" : s.drift != null ? ` · settling, drift ${fmt(100 * s.drift, 1)}%` : " · settling"}`;
       q("exit").style.left = `${(s.exitX * 100).toFixed(2)}%`;
       q("disc").hidden = !s.disc;
       if (s.disc) {

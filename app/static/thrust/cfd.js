@@ -302,7 +302,7 @@ void main(){
       const dt = (0.22 * dx) / smax, vref = Math.sqrt(R_AIR * Ta);
       const ie = Math.min(nx - 1, Math.floor((nz.lb - xmin) / dx) - 1);
       const tFlow = Lx / (0.8 * c0 * Math.sqrt(2 / (gam - 1)));
-      S = { nx, ny, dx, xmin, Lx, Rmax, nz, gam, T0, p0, rho0, pa, Ta, rt, Tc: ch.chamber_temperature_K, dt, t: 0, ramp: 0.15 * tFlow, tEnd: 6 * tFlow,
+      S = { nx, ny, dx, xmin, Lx, Rmax, nz, gam, T0, p0, rho0, pa, Ta, rt, Tc: ch.chamber_temperature_K, dt, t: 0, ramp: 0.15 * tFlow, tMin: 8 * tFlow, tWin: 3 * tFlow, tEnd: 60 * tFlow, hist: [], done: false, drift: null,
             buf, cur: 0, mask: mt, wall: wt, NW, tw, ie, vref, steps: 0, spf: 8 };
       canvas.dataset.grid = `${nx}×${ny}`;
       resize();
@@ -376,10 +376,21 @@ void main(){
       const Tk = (tt) => (S.Tc * tt) / S.T0;
       return {
         t_ms: S.t * (S.rt / S.vref) * 1000, thrust_N: F * scaleF, mdot: md * scaleM, isp_s: md > 0 ? (F * scaleF) / (md * scaleM * G0) : 0,
-        exit_mach: M[ie][0], exit_p_Pa: (pe / an) * S.pa, done: S.t >= S.tEnd, grid: `${nx}×${ny}`, gamma: gam,
+        exit_mach: M[ie][0], exit_p_Pa: (pe / an) * S.pa, done: S.done, drift: S.drift, settled: S.done && S.t < S.tEnd, grid: `${nx}×${ny}`, gamma: gam,
         disc: disc && { x: (disc + 0.5) / nx, M1: M[disc - 3][0], M2: M[disc + 3][0], T1: Tk(M[disc - 3][1]), T2: Tk(M[disc + 3][1]) },
         exitX: (ie + 1) / nx,
       };
+    }
+
+    // run until the flow has settled: thrust and throat flow both hold within 0.5% over the last three flow-through
+    // times (and at least eight have passed), or give up at sixty, where some separated bells keep flapping
+    function settle(st) {
+      S.hist.push([S.t, st.thrust_N, st.mdot]);
+      while (S.hist.length > 2 && S.hist[1][0] < S.t - S.tWin) S.hist.shift();
+      if (S.hist[0][0] > S.t - S.tWin) { S.drift = null; return; }
+      const span = (k) => { let lo = Infinity, hi = -Infinity, m = 0; for (const h of S.hist) { lo = Math.min(lo, h[k]); hi = Math.max(hi, h[k]); m += h[k]; } m /= S.hist.length; return m > 0 ? (hi - lo) / m : 1; };
+      S.drift = Math.max(span(1), span(2));
+      if ((S.t >= S.tMin && S.drift < 0.005) || S.t >= S.tEnd) S.done = true;
     }
 
     // as many steps per frame as the GPU keeps up with: grow while frames stay quick, back off when they drag
@@ -389,10 +400,15 @@ void main(){
       if (!S || !running || !visible) return;
       if (lastT) { const ft = now - lastT; if (ft < 22) S.spf = Math.min(S.spf + 2, 96); else if (ft > 40) S.spf = Math.max(4, S.spf - 4); }
       lastT = now;
-      if (S.t < S.tEnd) stepN(S.t < S.ramp ? Math.min(S.spf, 12) : S.spf);
+      stepN(S.t < S.ramp ? Math.min(S.spf, 12) : S.spf);
       draw();
-      if (onStats && (frame++ % 10 === 0 || S.t >= S.tEnd)) onStats(stats());
-      if (S.t >= S.tEnd) { running = false; return; }
+      if (frame++ % 10 === 0) {
+        const st = stats();
+        settle(st);
+        Object.assign(st, { done: S.done, drift: S.drift, settled: S.done && S.t < S.tEnd });
+        if (onStats) onStats(st);
+      }
+      if (S.done) { running = false; return; }
       raf = requestAnimationFrame(loop);
     }
     const play = () => { running = true; lastT = 0; if (!raf) raf = requestAnimationFrame(loop); };
@@ -404,7 +420,7 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, b.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S.nx, S.ny, gl.RGBA, gl.FLOAT, U);
         gl.bindTexture(gl.TEXTURE_2D, b.y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S.nx, S.ny, gl.RGBA, gl.FLOAT, Y);
       }
-      S.t = 0; S.steps = 0; frame = 0; play();
+      S.t = 0; S.steps = 0; S.hist = []; S.done = false; S.drift = null; frame = 0; play();
     };
 
     if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);

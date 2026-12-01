@@ -160,7 +160,7 @@
   function cfdStats(s) {
     if (!cfdRef) return;
     const ch = cfdRef.r.chamber;
-    $("cfdTime").textContent = `T+ ${fmt(s.t_ms, 2)} ms`;
+    $("cfdTime").textContent = `T+ ${fmt(s.t_ms, 2)} ms${s.settled ? " · settled" : s.done ? " · stopped, still unsteady" : s.drift != null ? ` · settling, drift ${fmt(100 * s.drift, 1)}%` : " · settling"}`;
     $("cfdExit").style.left = `${(s.exitX * 100).toFixed(2)}%`;
     const d = s.disc;
     $("cfdDisc").hidden = !d;
@@ -369,7 +369,7 @@
         $("plumeLive").hidden = true;
         cfd.onStats = cfdStats;
         $("cfdRestart").addEventListener("click", () => { cfd.restart(); setPlayBtn(true); });
-        $("cfdPlay").addEventListener("click", () => { if (cfd.isRunning()) { cfd.pause(); setPlayBtn(false); } else { if (cfd.state() && cfd.state().t >= cfd.state().tEnd) cfd.restart(); else cfd.play(); setPlayBtn(true); } });
+        $("cfdPlay").addEventListener("click", () => { if (cfd.isRunning()) { cfd.pause(); setPlayBtn(false); } else { if (cfd.state() && cfd.state().done) cfd.restart(); else cfd.play(); setPlayBtn(true); } });
       }
     }
     const ro = new ResizeObserver(() => { if (cfd) cfd.resize(); if (!last) return; drawPlume($("plume"), last.b, last.r.chamber, last.r.ambient_pressure_Pa, last.b.altitude_m / 1000); drawHero(); drawChart(); });
