@@ -111,9 +111,9 @@
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="2" stroke="currentColor" stroke-width="1"/><rect x="8" y="8" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1"/><path d="M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
                 <span class="etype-name">Hybrid</span><span class="etype-sub">liquid oxidiser, solid fuel</span>
               </button>
-              <button class="etype" type="button" disabled>
+              <button class="etype" type="button" aria-pressed="false" data-family="electric">
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="9" r="5" stroke="currentColor" stroke-width="1"/><path d="M9 16v5M12 16v5M15 16v5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg></span>
-                <span class="etype-name">Electric</span><span class="etype-sub">in development</span>
+                <span class="etype-name">Electric</span><span class="etype-sub">ion and Hall</span>
               </button>
             </div>
 
@@ -263,6 +263,29 @@
               <div class="field"><label for="hAlt">Altitude <small>km</small> <b id="hAltv"></b></label><input id="hAlt" type="range" min="0" max="100" step="0.5" value="0" /></div>
             </section>
             </div>
+
+            <div id="electricControls" hidden>
+            <section class="card">
+              <div class="card-head"><h2>Thrusters</h2><span class="hint">Published operating points</span></div>
+              <div class="presets" id="ePresets"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Thruster</h2></div>
+              <div class="field-row">
+                <div class="field"><label for="eKind">Type</label><div class="select-wrap"><select id="eKind"><option value="ion">Gridded ion</option><option value="hall">Hall effect</option></select></div></div>
+                <div class="field"><label for="eProp">Propellant</label><div class="select-wrap"><select id="eProp"><option value="Xe">Xenon</option><option value="Kr">Krypton</option><option value="Ar">Argon</option></select></div></div>
+              </div>
+              <div class="field"><label for="eV"><span id="eVl">Beam voltage</span> <small>V</small> <b id="eVv"></b></label><input id="eV" type="range" step="5" /></div>
+              <div class="field"><label for="eI"><span id="eIl">Beam current</span> <small>A</small> <b id="eIv"></b></label><input id="eI" type="range" step="0.01" /></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Spacecraft</h2></div>
+              <div class="field-row">
+                <div class="field"><label for="eDry">Dry mass <small>kg</small></label><input id="eDry" type="number" min="1" step="any" value="1000" /></div>
+                <div class="field"><label for="eMp">Propellant <small>kg</small></label><input id="eMp" type="number" min="0.01" step="any" value="400" /></div>
+              </div>
+            </section>
+            </div>
           </aside>
 
           <div class="results">
@@ -309,6 +332,23 @@
               <section class="card">
                 <div class="card-head"><h2>Motor</h2><span class="hint" id="hTag">-</span></div>
                 <div class="rows" id="hRows"></div>
+              </section>
+            </div>
+            <div id="electricResults" hidden>
+              <section class="card">
+                <div class="card-head"><div class="card-head-left"><h2>Thruster, in section</h2><span class="hint" id="eTag">-</span></div></div>
+                <svg id="eView" class="grain-view" role="img" aria-label="The thruster in cross-section with its ion beam"></svg>
+                <p class="plot-note" id="eNote"></p>
+              </section>
+              <section class="metrics" id="eMetrics"></section>
+              <section class="card">
+                <div class="card-head"><h2>Thrust and Isp against voltage</h2><span class="hint">At this current</span></div>
+                <div class="tchart" id="eChart"></div>
+                <p class="plot-note" id="eChartNote"></p>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2>Thruster and mission</h2><span class="hint" id="eVeh">-</span></div>
+                <div class="rows" id="eRows"></div>
               </section>
             </div>
             <div id="liquidResults">
@@ -383,7 +423,10 @@
           <div><h3>Nozzle</h3><p>The throat is where mass flux peaks, so c* = Pc / (ρu) there; the exit follows from continuity at the chosen area ratio. Thrust is jet momentum with a bell divergence factor, plus exit pressure less ambient times exit area. Exit pressure under 40% of ambient flags a separation risk (Summerfield).</p></div>
           <div><h3>Cycle</h3><p>Each turbine delivers what its pumps take. A gas generator's flow comes out of that balance and is dumped at low Isp; closed cycles solve the turbine pressure ratio and say when no ratio works. Turbine gas properties are representative textbook values, not computed chemistry.</p></div>
           <div><h3>Start-up CFD</h3><p>The start-up view solves the 2D axisymmetric Euler equations on your GPU (MUSCL, HLLC, two-stage Runge-Kutta) through the same chamber, throat and bell, fired from a ramped injector face. One gas, with the ratio of specific heats set so the nozzle reproduces the exit pressure above and c* setting the mass flow; no viscosity, so mixing is numerical. A coarse throat passes a few percent less than the ideal flow, and the panel says how much.</p></div>
-          <div><h3>Limits</h3><p>Combustion efficiency is one c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Solid motors, hybrids and electric thrusters are in development.</p></div>
+          <div><h3>Solid motors</h3><p>Every exposed grain surface burns back at r = a&middot;Pc<sup>n</sup> (published burn rates); chamber pressure is where the gas the grain makes equals what the throat passes, so it goes as Kn<sup>1/(1&minus;n)</sup>. The march steps through the web burned; a star port's burn-back is exact, from a distance transform. Quasi-steady: no ignition transient or erosive burning.</p></div>
+          <div><h3>Hybrids</h3><p>The fuel regresses at r = a&middot;G<sub>ox</sub><sup>n</sup> as the oxidiser flows down the port, so the port opens and the mixture ratio drifts over the burn. c* and thrust at each instant come from the same equilibrium tables and nozzle model as the liquid engines. The oxidiser flow is held constant (no tank blowdown).</p></div>
+          <div><h3>Electric</h3><p>Ion speed from the accelerating voltage, &radic;(2eV/m); thrust from the beam current with divergence, power from beam power plus discharge losses. One set of typical efficiencies per thruster type, not fitted per thruster, checked against NSTAR, NEXT, SPT-100 and PPS-5000.</p></div>
+          <div><h3>Limits</h3><p>Combustion efficiency is one c* factor per propellant; no heat-transfer or cooling-jacket model yet; the atmosphere is ISA to 25 km and exponential above. Hybrid and solid regression constants are representative published values.</p></div>
         </div>
       </section>
     </main>
@@ -400,5 +443,6 @@
     <script src="/lab/thrust/thrust.js?v=20261201-solid" defer></script>
     <script src="/lab/thrust/solid.js?v=20261201-hyb" defer></script>
     <script src="/lab/thrust/hybrid.js?v=20261201-hyb" defer></script>
+    <script src="/lab/thrust/electric.js?v=20261201-el2" defer></script>
   </body>
 </html>

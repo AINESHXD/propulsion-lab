@@ -76,3 +76,16 @@ HYBRID_MOTORS = [
          ox_mass_flow_kg_s=1.2, ox_mass_kg=8.0, port_diameter_m=0.055, grain_outer_diameter_m=0.11, grain_length_m=0.32,
          ports=1, throat_diameter_m=0.026, area_ratio=5.0, altitude_m=0.0),
 ]
+
+
+# Electric thrusters at a published operating point, with the published thrust, Isp and input power.
+ELECTRIC_THRUSTERS = [
+    dict(id="nstar", name="NSTAR", vehicle="Deep Space 1, Dawn", kind="ion", propellant="Xe", voltage_V=1100.0, current_A=1.76,
+         published=dict(thrust_N=92.7e-3, isp_s=3120.0, power_W=2325.0), note="Full-power throttle point TH15."),
+    dict(id="next", name="NEXT", vehicle="DART", kind="ion", propellant="Xe", voltage_V=1800.0, current_A=3.52,
+         published=dict(thrust_N=236e-3, isp_s=4190.0, power_W=6900.0), note="Full-power point."),
+    dict(id="spt100", name="SPT-100", vehicle="Geostationary satellites", kind="hall", propellant="Xe", voltage_V=300.0, current_A=4.5,
+         published=dict(thrust_N=83e-3, isp_s=1600.0, power_W=1350.0), note="Nominal point."),
+    dict(id="pps5000", name="PPS-5000", vehicle="All-electric geostationary satellites", kind="hall", propellant="Xe", voltage_V=400.0, current_A=12.5,
+         published=dict(thrust_N=300e-3, isp_s=1800.0, power_W=5000.0), note="Approximate operating point; a newer, more efficient thruster than the typical-efficiency model."),
+]

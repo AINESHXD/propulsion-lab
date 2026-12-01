@@ -359,3 +359,64 @@ def hybrid_catalogue() -> dict:
 
 def hybrid_gallery() -> list[dict]:
     return HYBRID_MOTORS
+
+
+# ------------------------------------------------------------------ electric thrusters
+
+from app.engine_core.rocket.electric import PROPELLANTS as ELECTRIC_PROPELLANTS, mission, thruster  # noqa: E402
+from app.engine_core.rocket.gallery import ELECTRIC_THRUSTERS  # noqa: E402
+
+
+class ThrustElectricInput(BaseModel):
+    """An ion or Hall thruster at a voltage and current, and the spacecraft it pushes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["ion", "hall"] = "ion"
+    propellant: Literal["Xe", "Kr", "Ar"] = "Xe"
+    voltage_V: float = Field(..., ge=100.0, le=5000.0, description="Beam voltage (ion) or discharge voltage (Hall)")
+    current_A: float = Field(..., gt=0.05, le=200.0, description="Beam current (ion) or discharge current (Hall)")
+    dry_mass_kg: float = Field(1000.0, gt=1.0, le=1e6)
+    propellant_mass_kg: float = Field(400.0, gt=0.01, le=1e6)
+
+
+class ElectricSweepPoint(BaseModel):
+    voltage_V: float
+    thrust_N: float
+    isp_s: float
+    power_W: float
+    efficiency: float
+
+
+class ThrustElectricOutput(BaseModel):
+    kind: str
+    propellant: str
+    propellant_name: str
+    thrust_N: float
+    isp_s: float
+    mass_flow_kg_s: float
+    power_W: float
+    efficiency: float
+    ion_velocity_m_s: float
+    thrust_per_power_mN_kW: float
+    delta_v_m_s: float
+    firing_time_s: float
+    initial_acceleration_m_s2: float
+    sweep: list[ElectricSweepPoint]
+
+
+def run_electric(p: ThrustElectricInput) -> ThrustElectricOutput:
+    r = thruster(p.kind, p.propellant, p.voltage_V, p.current_A)
+    mi = mission(r["thrust_N"], r["mass_flow_kg_s"], r["isp_s"], p.dry_mass_kg, p.propellant_mass_kg)
+    lo, hi = (300.0, 3000.0) if p.kind == "ion" else (150.0, 800.0)
+    sweep = []
+    for i in range(25):
+        v = lo + (hi - lo) * i / 24
+        q = thruster(p.kind, p.propellant, v, p.current_A)
+        sweep.append(ElectricSweepPoint(voltage_V=v, thrust_N=q["thrust_N"], isp_s=q["isp_s"], power_W=q["power_W"], efficiency=q["efficiency"]))
+    keep = {k: r[k] for k in ThrustElectricOutput.model_fields if k in r}
+    return ThrustElectricOutput(**keep, **mi, propellant_name=ELECTRIC_PROPELLANTS[p.propellant][0], sweep=sweep)
+
+
+def electric_gallery() -> list[dict]:
+    return ELECTRIC_THRUSTERS

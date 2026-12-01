@@ -105,7 +105,7 @@ def test_console_page_is_served_and_wired():
     for ref in re.findall(r'(?:href|src)="/lab/(thrust/[^"?]+)', html):
         assert (STATIC_PATH / ref).is_file(), ref
     ids = set()
-    for js in ("thrust.js", "solid.js", "hybrid.js"):
+    for js in ("thrust.js", "solid.js", "hybrid.js", "electric.js"):
         ids |= set(re.findall(r'\$\("([A-Za-z0-9]+)"\)', (STATIC_PATH / "thrust" / js).read_text(encoding="utf-8")))
     missing = {i for i in ids if f'id="{i}"' not in html}
     assert not missing, missing

@@ -14,6 +14,10 @@ from fastapi.staticfiles import StaticFiles
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
 from app.schemas_rocket import (
+    ThrustElectricInput,
+    ThrustElectricOutput,
+    run_electric,
+    electric_gallery,
     ThrustHybridInput,
     ThrustHybridOutput,
     run_hybrid,
@@ -500,6 +504,23 @@ def thrust_hybrid_presets() -> list[dict]:
     """Representative hybrid motors."""
 
     return hybrid_gallery()
+
+
+@app.post("/thrust/electric", response_model=ThrustElectricOutput, include_in_schema=False)
+def thrust_electric(payload: ThrustElectricInput) -> ThrustElectricOutput:
+    """Rate an ion or Hall thruster, and the delta-v it gives a spacecraft."""
+
+    try:
+        return run_electric(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/thrust/electric/presets", include_in_schema=False)
+def thrust_electric_presets() -> list[dict]:
+    """Ion and Hall thrusters at published operating points."""
+
+    return electric_gallery()
 
 
 @app.get("/thrust/presets", include_in_schema=False)

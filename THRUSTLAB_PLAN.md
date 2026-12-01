@@ -1,8 +1,8 @@
 # ThrustLab: build plan
 
 > **Status:** living document, updated at the end of each session.
-> **Progress:** Phases 1, 2 and 4 done (liquid core, cycles, API and console); phase 5 (3D) under way for the liquid
-> engines. Next: phase 3, solid, hybrid and electric solvers.
+> **Progress:** Phases 1 to 4 done (liquid core, cycles, solid / hybrid / electric solvers, API and console); phase 5
+> (3D) done for the liquid engines. Next: 3D for solids, hybrids and electric, then launch (phase 6).
 
 ThrustLab is the third DAS LABS lab, beside PropulsionLab (air-breathing) and PistonLab (reciprocating): rocket and
 spacecraft propulsion. Same rules as the other two: every number on screen comes from a solver, every assumption is
@@ -87,3 +87,13 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   gas generator, lines, valves, manifolds, gimbal, actuators, test stand, gas tracers at the solved velocities, and a
   plume that follows the exit-to-ambient pressure ratio. Tests: `tests/test_thrust_3d_page.py`. Still to do for
   phase 5: solid motor, hybrid and ion thruster models (after phase 3).
+- 2026-12-01: **Phase 3 done.** `rocket/solid.py`: grain burn-back (BATES, tube, end-burner, exact star by distance
+  transform), Saint-Robert burn rate, quasi-steady pressure, thrust curve; PBAN, APCP, KNSU. Shuttle RSRM within 2 %
+  on burn time, peak pressure, peak thrust, propellant mass, vacuum impulse and Isp (bores and segment inhibitors
+  fitted within the real layout to burn time and peak pressure; the rest follows). `rocket/hybrid.py`: Marxman
+  regression, port growth, O/F shift (richer for n < 0.5, steady at 0.5), c* and thrust from the liquid tables;
+  N2O/HTPB and N2O/paraffin, representative motors. `rocket/electric.py`: ion and Hall, one set of typical
+  efficiencies per type; NSTAR, NEXT, SPT-100 within 4 %, PPS-5000 11 % low on thrust (a newer, more efficient
+  thruster than the model). Routes `/thrust/solid`, `/thrust/hybrid`, `/thrust/electric` (+ presets); the console's
+  Solid, Hybrid and Electric families with their own views (grain burn-back, port opening, thruster in section).
+  A PistonLab in-cylinder CFD was tried and dropped the same day (2026-11-30 to 12-01).
