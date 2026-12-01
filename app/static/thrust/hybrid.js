@@ -10,7 +10,7 @@
   const mass = (kg) => (kg >= 1e3 ? [fmt(kg / 1e3, 2), "t"] : kg >= 1 ? [fmt(kg, 2), "kg"] : [fmt(kg * 1e3, 0), "g"]);
 
   let ncfd = null;
-  let cat = null, presets = [], presetId = null, last = null, timer = 0, ctl = null, play = false, t = 0, raf = 0, lastNow = 0, mode = "f";
+  let cat = null, presets = [], presetId = null, last = null, timer = 0, ctl = null, t = 0, mode = "f";
 
   async function api(path, body, signal) {
     const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : {});
@@ -105,69 +105,7 @@
     $("hChartTitle").textContent = mode === "f" ? "Thrust and chamber pressure" : "Mixture ratio and oxidiser flux";
   }
 
-  function at(tq) {
-    const c = last.r.curve;
-    if (tq <= 0) return c[0];
-    for (let i = 1; i < c.length; i++) if (c[i].time_s >= tq) { const a = c[i - 1], b = c[i], f = (tq - a.time_s) / (b.time_s - a.time_s || 1); const o = {}; for (const k of Object.keys(a)) o[k] = a[k] + (b[k] - a[k]) * f; return o; }
-    return c[c.length - 1];
-  }
-
-  // long section: injector and oxidiser at the head, the grain with its port, the nozzle; and the cross-section
-  function grain() {
-    const svg = $("hGrain"), W = svg.clientWidth, H = svg.clientHeight;
-    if (!W || !H) return;
-    const b = last.b, r = last.r, st = at(t), burning = t > 0 && t < r.burn_time_s;
-    const R = b.grain_outer_diameter_m / 2, L = b.grain_length_m, rp = st.port_diameter_m / 2;
-    const rt = b.throat_diameter_m / 2, re = rt * Math.sqrt(b.area_ratio), Ln = Math.max(1.2 * re, 2.5 * (re - rt)), pre = 0.35 * R, post = 0.5 * R;
-    const sideW = W * (W > 640 ? 0.64 : 1);
-    const scale = Math.min((sideW - 40) / (pre + L + post + Ln + 0.3 * R), (H - 40) / (2.3 * Math.max(R, re)));
-    const ex = Math.max(1, Math.min(4, ((H - 60) / (2.3 * Math.max(R, re))) / scale));
-    const X = (x) => 20 + x * scale, Y = (y) => H / 2 - y * scale * ex, caseT = Math.max(2, 0.06 * R * scale * ex);
-    const pc = Math.min(1, st.chamber_pressure_Pa / r.peak_pressure_Pa), k0 = 0.3 + 0.7 * pc;
-    const glow = burning ? `rgb(${Math.round(11 + 244 * k0)},${Math.round(11 + (150 + 60 * pc - 11) * k0)},${Math.round(18 + (70 * pc - 18) * k0)})` : "#0b0b12";
-    const x0 = 0.3 * R, xg0 = x0 + pre, xg1 = xg0 + L, xn = xg1 + post;
-    let g = `<defs><linearGradient id="fuel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.propellants.includes("PARAFFIN") ? "#d8cdb0" : "#5d5a55"}"/><stop offset="1" stop-color="${b.propellants.includes("PARAFFIN") ? "#a99d80" : "#3f3c38"}"/></linearGradient></defs>`;
-    g += `<rect x="${X(x0)}" y="${Y(R) - caseT}" width="${(xn - x0) * scale}" height="${2 * R * scale * ex + 2 * caseT}" rx="${caseT}" fill="#2a2c33"/>`;
-    g += `<rect x="${X(x0)}" y="${Y(R)}" width="${(xn - x0) * scale}" height="${2 * R * scale * ex}" fill="${glow}"/>`;
-    // injector plate and the oxidiser feed
-    g += `<rect x="${X(x0) - caseT}" y="${Y(R)}" width="${caseT * 1.5}" height="${2 * R * scale * ex}" fill="#9a9aa3"/>`;
-    g += `<rect x="${X(0)}" y="${Y(0.18 * R)}" width="${(x0) * scale}" height="${0.36 * R * scale * ex}" fill="#7fb4ff" opacity="${burning ? 0.85 : 0.35}"/>`;
-    if (burning) for (let i = 0; i < 3; i++) { const yy = (i - 1) * 0.4 * rp; g += `<line x1="${X(x0 + 0.02 * R)}" x2="${X(xg0 + 0.4 * pre)}" y1="${Y(yy)}" y2="${Y(yy)}" stroke="#bfe0ff" stroke-width="1.2" stroke-dasharray="4 3"/>`; }
-    // the grain: a single port drawn in long section (several ports read as their combined opening)
-    const rpl = Math.min(R, b.ports > 1 ? Math.sqrt(b.ports) * rp : rp);
-    if (rpl < R) {
-      g += `<rect x="${X(xg0)}" y="${Y(R)}" width="${L * scale}" height="${(R - rpl) * scale * ex}" fill="url(#fuel)"/>`;
-      g += `<rect x="${X(xg0)}" y="${Y(-rpl)}" width="${L * scale}" height="${(R - rpl) * scale * ex}" fill="url(#fuel)"/>`;
-    }
-    const conv = 0.6 * (R - rt) * scale * Math.min(ex, 1.5), xe = X(xn) + conv + Ln * scale;
-    g += `<path d="M${X(xn)},${Y(R)} L${X(xn) + conv},${Y(rt)} L${xe},${Y(re)}" fill="none" stroke="#9a9aa3" stroke-width="${Math.max(2, caseT)}" stroke-linejoin="round"/><path d="M${X(xn)},${Y(-R)} L${X(xn) + conv},${Y(-rt)} L${xe},${Y(-re)}" fill="none" stroke="#9a9aa3" stroke-width="${Math.max(2, caseT)}" stroke-linejoin="round"/>`;
-    if (burning) { const pl = Math.min(W - xe - 4, 3 * re * scale); g += `<path d="M${xe},${Y(re * 0.95)} L${xe + pl},${Y(re * 1.4)} L${xe + pl},${Y(-re * 1.4)} L${xe},${Y(-re * 0.95)} Z" fill="${glow}" opacity="0.7"/>`; }
-    if (ex > 1.05) g += `<text x="20" y="${H - 8}" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.45)">LONG SECTION · RADIAL SCALE ×${fmt(ex, 1)}</text>`;
-    if (W > 640) {
-      const ccx = W * 0.82, ccy = H / 2, k = Math.min(W * 0.16, H * 0.42) / R;
-      g += `<circle cx="${ccx}" cy="${ccy}" r="${R * k + caseT}" fill="#2a2c33"/><circle cx="${ccx}" cy="${ccy}" r="${R * k}" fill="url(#fuel)"/>`;
-      const N = b.ports, rmax = N === 1 ? R : R / (1 + 1 / Math.sin(Math.PI / N)), dc = N === 1 ? 0 : R - rmax;
-      for (let i = 0; i < N; i++) { const a = (2 * Math.PI * i) / N - Math.PI / 2; g += `<circle cx="${ccx + dc * k * Math.cos(a)}" cy="${ccy + dc * k * Math.sin(a)}" r="${Math.min(rp, rmax) * k}" fill="${glow}"/>`; }
-      g += `<text x="${ccx}" y="${ccy + R * k + caseT + 16}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.5)">${N === 1 ? "SINGLE PORT" : `${N} PORTS`} · CROSS-SECTION</text>`;
-    }
-    svg.innerHTML = g;
-    $("hTime").textContent = `t = ${fmt(Math.min(t, r.burn_time_s), r.burn_time_s < 10 ? 2 : 1)} s · O/F ${fmt(st.mixture_ratio, 2)} · Pc ${fmt(st.chamber_pressure_Pa / 1e6, 2)} MPa`;
-    $("hNote").textContent = `Oxidiser flux ${fmt(st.ox_flux_kg_m2_s)} kg/m² s through the port; the fuel surface regresses at ${fmt(st.regression_rate_m_s * 1000, 2)} mm/s and feeds ${fmt(st.fuel_mass_flow_kg_s, st.fuel_mass_flow_kg_s < 10 ? 3 : 1)} kg/s of fuel.`;
-    $("hScrub").value = Math.round((Math.min(t, r.burn_time_s) / r.burn_time_s) * 1000);
-  }
-
-  function draw() { if (!last) return; chart(); grain(); }
-  function loop(now) {
-    raf = 0;
-    if (!play || !last) return;
-    const dt = lastNow ? (now - lastNow) / 1000 : 0;
-    lastNow = now;
-    t += (dt * last.r.burn_time_s) / 6;
-    if (t >= last.r.burn_time_s) { t = last.r.burn_time_s; play = false; $("hPlay").innerHTML = "&#9654;"; }
-    draw();
-    if (play) raf = requestAnimationFrame(loop);
-  }
-
+  function draw() { if (!last) return; chart(); }
   async function boot() {
     try {
       [cat, presets] = await Promise.all([api("/thrust/hybrid/fuels"), api("/thrust/hybrid/presets")]);
@@ -180,12 +118,6 @@
     $("hTabs").querySelectorAll(".chart-tab").forEach((b) => b.addEventListener("click", () => {
       mode = b.dataset.c; $("hTabs").querySelectorAll(".chart-tab").forEach((x) => x.classList.toggle("is-active", x === b)); if (last) render();
     }));
-    $("hPlay").addEventListener("click", () => {
-      if (!last) return; play = !play; if (play && t >= last.r.burn_time_s) t = 0;
-      $("hPlay").innerHTML = play ? "&#10074;&#10074;" : "&#9654;"; lastNow = 0; if (play && !raf) raf = requestAnimationFrame(loop);
-    });
-    $("hScrub").addEventListener("input", () => { if (!last) return; play = false; $("hPlay").innerHTML = "&#9654;"; t = (+$("hScrub").value / 1000) * last.r.burn_time_s; draw(); });
-    new ResizeObserver(() => draw()).observe($("hGrain"));
     ncfd = window.NozzleCFD && window.NozzleCFD.mount($("hCfd"));
     $("hCfdAgain").addEventListener("click", () => ncfd && ncfd.again());
     loadPreset(presets.find((p) => p.id === "paraffin-uni") || presets[0]);
