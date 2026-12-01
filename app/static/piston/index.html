@@ -305,18 +305,6 @@
               </p>
             </section>
 
-            <!-- combustion CFD: one combustion event in a 2D slice, solved on the GPU (cfd.js) -->
-            <section class="card" id="cfdCard" hidden>
-              <div class="card-head">
-                <div class="card-head-left"><h2>Combustion, solved live</h2><span class="hint" id="cfdMode">-</span></div>
-                <div class="engine-controls"><button class="ghost-btn" type="button" id="cfdAgain">Fire again</button></div>
-              </div>
-              <div class="plot-wrap" style="position:relative"><canvas id="cfdCanvas" style="width:100%;display:block;border-radius:6px"></canvas>
-                <span class="hint" id="cfdTop" style="position:absolute;left:10px;top:8px"></span></div>
-              <div class="rows" id="cfdRows" style="margin-top:12px"></div>
-              <p class="plot-note">A 2D slice through the cylinder, the compressible Euler equations on a grid that moves with your piston. The burn is steered onto PistonLab&rsquo;s own; end-gas autoignition is calibrated to PistonLab&rsquo;s knock limit. No turbulence, swirl or bowl; flat crown and head.</p>
-            </section>
-
             <!-- limit banner -->
             <div class="limit-banner" id="limitBanner"></div>
 
@@ -509,11 +497,9 @@
     </div>
 
     <script type="module">
-      import { startPiston } from "/lab/piston/piston.js?v=20261130-cfd";
+      import { startPiston } from "/lab/piston/piston.js?v=20261101-3d";
       startPiston();
     </script>
-    <script src="/lab/piston/cfd.js?v=20261130-cfd"></script>
-    <script src="/lab/piston/cfd-ui.js?v=20261130-cfd" defer></script>
     <script src="/lab/piston/piston-tour.js?v=20261011-nodash" defer></script>
   </body>
 </html>
