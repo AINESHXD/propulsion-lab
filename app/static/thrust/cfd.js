@@ -204,7 +204,7 @@ void main(){
       for (let i = 0; i < 80; i++) { const M = 0.5 * (lo + hi); if (ar(M) > eps) hi = M; else lo = M; }
       const M = 0.5 * (lo + hi); return (1 + 0.5 * (g - 1) * M * M) ** (-g / (g - 1));
     };
-    let lo = 1.08, hi = 1.45;
+    let lo = 1.03, hi = 1.45;   // down to two-phase sugar propellants (KNSU, 1.044)
     for (let i = 0; i < 60; i++) { const g = 0.5 * (lo + hi); if (pr(g) > peOverPc) lo = g; else hi = g; }
     return 0.5 * (lo + hi);
   }

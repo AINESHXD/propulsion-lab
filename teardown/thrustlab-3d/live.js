@@ -182,6 +182,11 @@ export function runLive() {
   // ?embed=1: a showcase inside another page's iframe. No controls, one quality tier down, the auto tour runs.
   const embed = new URLSearchParams(location.search).has('embed');
   if (embed) document.body.classList.add('embed');
+  // the embedding page pauses the render while its frame is off screen (same origin only), so the 3D model does not
+  // compete for the GPU with the page's own work
+  addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.data && typeof e.data.hold === 'boolean') st.hold = e.data.hold;
+  });
   let tier = coarse || embed ? 1 : 0;
   const fit = () => st.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, TIERS[tier].pr));
   const applyTier = () => {

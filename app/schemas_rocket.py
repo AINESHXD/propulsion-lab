@@ -217,6 +217,7 @@ class SolidCurvePoint(BaseModel):
     time_s: float
     web_m: float
     burn_rate_m_s: float
+    exit_pressure_Pa: float
     chamber_pressure_Pa: float
     thrust_N: float
     kn: float
@@ -242,6 +243,7 @@ class ThrustSolidOutput(BaseModel):
     exit_diameter_m: float
     cstar_m_s: float
     chamber_temperature_K: float
+    gamma: float
     web_m: float
     impulse_class: str
     ambient_pressure_Pa: float
@@ -316,6 +318,9 @@ class HybridCurvePoint(BaseModel):
     regression_rate_m_s: float
     fuel_mass_flow_kg_s: float
     isp_s: float
+    exit_pressure_Pa: float
+    cstar_m_s: float
+    chamber_temperature_K: float
 
 
 class ThrustHybridOutput(BaseModel):

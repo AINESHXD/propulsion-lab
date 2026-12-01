@@ -250,11 +250,22 @@
   }
 
   // The hero shows the chosen engine at sea level (or in vacuum, for a vacuum-only nozzle).
+  let presetShown = null;
+  // hold the hero's 3D render while the hero is off screen
+  if ("IntersectionObserver" in window) {
+    const fr = $("hero3dFrame");
+    new IntersectionObserver((en) => { try { fr.contentWindow.postMessage({ hold: !en[0].isIntersecting }, location.origin); } catch (e) { /* not loaded yet */ } }).observe(fr);
+    fr.addEventListener("load", () => { const r = fr.getBoundingClientRect(); fr.contentWindow.postMessage({ hold: r.bottom < 0 || r.top > innerHeight }, location.origin); });
+  }
   function drawHero() {
     if (!last) return;
     const { r, b } = last, e = presetId ? presets.find((x) => x.id === presetId) : null;
     const sl = r.isp_sea_level_s > 0 && !(e && e.published_isp_sea_level_s == null);
-    drawPlume($("heroPlume"), b, r.chamber, sl ? 101325 : 0, sl ? 0 : 100);
+    // the hero shows the chosen engine in the 3D viewer (a custom engine keeps the last preset's model)
+    const want = `/thrust/3d/?embed=1#g=${e ? e.id : (presetShown || "merlin1d")}`;
+    if (e) presetShown = e.id;
+    const fr = $("hero3dFrame");
+    if (fr && fr.getAttribute("src") !== want) fr.setAttribute("src", want);
     $("heroName").textContent = e ? e.name : "Custom engine";
     $("hero3d").href = `/thrust/3d/#g=${e ? e.id : "merlin1d"}`;
     $("heroSub").textContent = `${e ? e.vehicle + " · " : ""}${PROP_LABEL(b.propellants)} · ${CYCLE[b.cycle].toLowerCase()} · ${sl ? "sea level" : "vacuum"}`;
@@ -362,7 +373,7 @@
       }
     }
     const ro = new ResizeObserver(() => { if (cfd) cfd.resize(); if (!last) return; drawPlume($("plume"), last.b, last.r.chamber, last.r.ambient_pressure_Pa, last.b.altitude_m / 1000); drawHero(); drawChart(); });
-    ["plume", "heroPlume", "chart", "cfdWrap"].forEach((id) => ro.observe($(id)));
+    ["plume", "chart", "cfdWrap"].forEach((id) => ro.observe($(id)));
     loadPreset(presets.find((e) => e.id === "merlin1d") || presets[0]);
     validation();
   }

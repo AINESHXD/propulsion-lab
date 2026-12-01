@@ -12,6 +12,7 @@
   const isa = (km) => (km <= 11 ? 101325 * (1 - (0.0065 * km * 1000) / 288.15) ** 5.2559 : km <= 25 ? 22632 * Math.exp((-(km - 11) * 1000) / 6341.6) : 2549 * Math.exp(-(km - 25) / 7));
   void isa;
 
+  let ncfd = null;
   let cat = null, presets = [], presetId = null, segs = null, last = null, timer = 0, ctl = null, play = false, t = 0, raf = 0, lastNow = 0;
 
   async function api(path, body, signal) {
@@ -140,6 +141,11 @@
     $("sChartNote").textContent = `This grain is ${prog}. Chamber pressure follows the burning area as (Kn)^(1/(1-n)); thrust follows pressure.`;
     t = Math.min(t, r.burn_time_s);
     draw();
+    // the nozzle CFD at the peak-pressure instant
+    if (ncfd) {
+      const pk = r.curve.reduce((a, q) => (q.chamber_pressure_Pa > a.chamber_pressure_Pa ? q : a), r.curve[0]);
+      ncfd.run({ area_ratio: last.b.area_ratio, chamber_pressure_Pa: pk.chamber_pressure_Pa, exit_pressure_Pa: pk.exit_pressure_Pa, cstar_m_s: r.cstar_m_s, throat_diameter_m: last.b.throat_diameter_m, chamber_temperature_K: r.chamber_temperature_K }, { thrust_N: pk.thrust_N, mdot: pk.mass_flow_kg_s, isp_s: pk.thrust_N / (pk.mass_flow_kg_s * 9.80665), pe: pk.exit_pressure_Pa, ambient_Pa: r.ambient_pressure_Pa }, last.b.altitude_m);
+    }
   }
 
   // a two-axis line chart: thrust on the left, chamber pressure on the right
@@ -285,6 +291,8 @@
     $("sPlay").addEventListener("click", togglePlay);
     $("sScrub").addEventListener("input", () => { if (!last) return; play = false; $("sPlay").innerHTML = "&#9654;"; t = (+$("sScrub").value / 1000) * last.r.burn_time_s; draw(); });
     new ResizeObserver(() => draw()).observe($("sGrain"));
+    ncfd = window.NozzleCFD && window.NozzleCFD.mount($("sCfd"));
+    $("sCfdAgain").addEventListener("click", () => ncfd && ncfd.again());
     loadPreset(presets.find((p) => p.id === "rsrm") || presets[0]);
     $("sPropFoot").textContent = cat.propellants.find((p) => p.id === $("sProp").value)?.source ?? "";
   }

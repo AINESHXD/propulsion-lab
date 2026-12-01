@@ -9,6 +9,7 @@
   const impulse = (I) => (I >= 1e6 ? [fmt(I / 1e6, 2), "MN·s"] : I >= 1e3 ? [fmt(I / 1e3, 1), "kN·s"] : [fmt(I, 0), "N·s"]);
   const mass = (kg) => (kg >= 1e3 ? [fmt(kg / 1e3, 2), "t"] : kg >= 1 ? [fmt(kg, 2), "kg"] : [fmt(kg * 1e3, 0), "g"]);
 
+  let ncfd = null;
   let cat = null, presets = [], presetId = null, last = null, timer = 0, ctl = null, play = false, t = 0, raf = 0, lastNow = 0, mode = "f";
 
   async function api(path, body, signal) {
@@ -75,6 +76,11 @@
       : `The fuel flow goes as the port diameter to the power 1 − 2n = ${fmt(1 - 2 * n, 2)}: ${n < 0.495 ? "it rises as the port opens, so the mixture gets richer" : n > 0.505 ? "it falls as the port opens, so the mixture gets leaner" : "it holds steady, so the mixture ratio stays where it started"}. The oxidiser flux falls throughout.`;
     t = Math.min(t, r.burn_time_s);
     draw();
+    // the nozzle CFD at the peak-pressure instant
+    if (ncfd) {
+      const pk = r.curve.reduce((a, q) => (q.chamber_pressure_Pa > a.chamber_pressure_Pa ? q : a), r.curve[0]);
+      ncfd.run({ area_ratio: last.b.area_ratio, chamber_pressure_Pa: pk.chamber_pressure_Pa, exit_pressure_Pa: pk.exit_pressure_Pa, cstar_m_s: pk.cstar_m_s, throat_diameter_m: last.b.throat_diameter_m, chamber_temperature_K: pk.chamber_temperature_K }, { thrust_N: pk.thrust_N, mdot: last.b.ox_mass_flow_kg_s + pk.fuel_mass_flow_kg_s, isp_s: pk.isp_s, pe: pk.exit_pressure_Pa, ambient_Pa: r.ambient_pressure_Pa }, last.b.altitude_m);
+    }
   }
 
   function chart() {
@@ -180,6 +186,8 @@
     });
     $("hScrub").addEventListener("input", () => { if (!last) return; play = false; $("hPlay").innerHTML = "&#9654;"; t = (+$("hScrub").value / 1000) * last.r.burn_time_s; draw(); });
     new ResizeObserver(() => draw()).observe($("hGrain"));
+    ncfd = window.NozzleCFD && window.NozzleCFD.mount($("hCfd"));
+    $("hCfdAgain").addEventListener("click", () => ncfd && ncfd.again());
     loadPreset(presets.find((p) => p.id === "paraffin-uni") || presets[0]);
   }
 }

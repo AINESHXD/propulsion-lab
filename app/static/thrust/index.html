@@ -9,7 +9,7 @@
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261201-solid" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261201-nc" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
@@ -65,8 +65,8 @@
             <div class="hero-stat"><div class="hero-stat-label">Worst Isp error</div><div class="hero-stat-value" id="worstErr">3<span class="hero-stat-unit">%</span></div></div>
           </div>
         </div>
-        <aside class="hero-engine" aria-label="Nozzle and exhaust plume">
-          <div class="hero-engine-frame plume-frame"><svg id="heroPlume" role="img" aria-label="Engine nozzle and exhaust plume at sea level"></svg></div>
+        <aside class="hero-engine" aria-label="The engine in 3D">
+          <div class="hero-engine-frame"><iframe id="hero3dFrame" src="/thrust/3d/?embed=1#g=merlin1d" title="Live 3D rocket engine" loading="lazy" tabindex="-1"></iframe></div>
           <div class="hero-engine-foot">
             <div>
               <div class="hero-engine-name" id="heroName">Merlin 1D</div>
@@ -299,6 +299,14 @@
                 <input id="sScrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time through the burn" style="margin-top:12px" />
                 <p class="plot-note" id="sGrainNote"></p>
               </section>
+              <section class="card">
+                <div class="card-head">
+                  <div class="card-head-left"><h2>Nozzle flow, solved live</h2><span class="hint">At peak chamber pressure</span></div>
+                  <div class="chart-tabs"><button class="ghost-btn" type="button" id="sCfdAgain">Fire again</button></div>
+                </div>
+                <div id="sCfd"></div>
+                <p class="plot-note">The motor's chamber state at its peak-pressure instant fires this nozzle: the 2D axisymmetric Euler equations on your GPU, as for the liquid engines, with one gas whose ratio of specific heats reproduces the model's exit pressure. The motor model also charges the propellant's two-phase and divergence losses, which a single-gas Euler solve does not, so the CFD's Isp reads a few percent above it, and more for a heavily two-phase propellant like KNSU.</p>
+              </section>
               <div class="limit-banner" id="sWarn"></div>
               <section class="metrics" id="sMetrics"></section>
               <section class="card">
@@ -321,6 +329,14 @@
                 <input id="hScrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time through the burn" style="margin-top:12px" />
                 <p class="plot-note" id="hNote"></p>
               </section>
+              <section class="card">
+                <div class="card-head">
+                  <div class="card-head-left"><h2>Nozzle flow, solved live</h2><span class="hint">At peak chamber pressure</span></div>
+                  <div class="chart-tabs"><button class="ghost-btn" type="button" id="hCfdAgain">Fire again</button></div>
+                </div>
+                <div id="hCfd"></div>
+                <p class="plot-note">The motor's chamber state at its peak-pressure instant fires this nozzle: the 2D axisymmetric Euler equations on your GPU, as for the liquid engines, with one gas whose ratio of specific heats reproduces the model's exit pressure. The motor model also charges the propellant's two-phase and divergence losses, which a single-gas Euler solve does not, so the CFD's Isp reads a few percent above it, and more for a heavily two-phase propellant like KNSU.</p>
+              </section>
               <div class="limit-banner" id="hWarn"></div>
               <section class="metrics" id="hMetrics"></section>
               <section class="card">
@@ -339,6 +355,7 @@
                 <div class="card-head"><div class="card-head-left"><h2>Thruster, in section</h2><span class="hint" id="eTag">-</span></div></div>
                 <svg id="eView" class="grain-view" role="img" aria-label="The thruster in cross-section with its ion beam"></svg>
                 <p class="plot-note" id="eNote"></p>
+                <p class="plot-note">No gas-dynamics CFD here: the beam is a rarefied plasma in which ions almost never collide (the mean free path is metres, the thruster centimetres), so the continuum Euler equations the other families use do not apply.</p>
               </section>
               <section class="metrics" id="eMetrics"></section>
               <section class="card">
@@ -439,10 +456,11 @@
       </div>
     </footer>
 
-    <script src="/lab/thrust/cfd.js?v=20261130-hq2" defer></script>
-    <script src="/lab/thrust/thrust.js?v=20261201-solid" defer></script>
-    <script src="/lab/thrust/solid.js?v=20261201-hyb" defer></script>
-    <script src="/lab/thrust/hybrid.js?v=20261201-hyb" defer></script>
+    <script src="/lab/thrust/cfd.js?v=20261201-nc" defer></script>
+    <script src="/lab/thrust/thrust.js?v=20261201-nc3" defer></script>
+    <script src="/lab/thrust/nozzle-cfd.js?v=20261201-nc" defer></script>
+    <script src="/lab/thrust/solid.js?v=20261201-nc" defer></script>
+    <script src="/lab/thrust/hybrid.js?v=20261201-nc" defer></script>
     <script src="/lab/thrust/electric.js?v=20261201-el2" defer></script>
   </body>
 </html>
