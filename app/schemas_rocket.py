@@ -407,6 +407,10 @@ class ThrustElectricOutput(BaseModel):
     delta_v_m_s: float
     firing_time_s: float
     initial_acceleration_m_s2: float
+    beam_current_A: float
+    ion_mass_flow_kg_s: float
+    thrust_factor: float
+    ion_mass_amu: float
     sweep: list[ElectricSweepPoint]
 
 

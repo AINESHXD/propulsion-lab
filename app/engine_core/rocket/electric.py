@@ -46,6 +46,7 @@ def thruster(kind: str, propellant: str, voltage_V: float, current_A: float, **o
         mdot = mi / k["eta_m"]
         p_core = current_A * voltage_V + k["eps_B"] * current_A
         beam_power = current_A * voltage_V
+        Ib = current_A
     elif kind == "hall":
         k = {**HALL, **over}
         v = math.sqrt(2 * E * k["eta_v"] * voltage_V / m)
@@ -62,7 +63,8 @@ def thruster(kind: str, propellant: str, voltage_V: float, current_A: float, **o
     eta = T * T / (2 * mdot * P)
     return {"kind": kind, "propellant": propellant, "voltage_V": voltage_V, "current_A": current_A, "thrust_N": T,
             "isp_s": isp, "mass_flow_kg_s": mdot, "power_W": P, "efficiency": eta, "ion_velocity_m_s": v,
-            "thrust_per_power_mN_kW": T / P * 1e6, "beam_power_W": beam_power, "exhaust_velocity_m_s": isp * G0}
+            "thrust_per_power_mN_kW": T / P * 1e6, "beam_power_W": beam_power, "exhaust_velocity_m_s": isp * G0,
+            "beam_current_A": Ib, "ion_mass_flow_kg_s": mi, "thrust_factor": k["gamma"], "ion_mass_amu": PROPELLANTS[propellant][1]}
 
 
 def mission(thrust_N: float, mass_flow_kg_s: float, isp_s: float, dry_mass_kg: float, propellant_kg: float) -> dict:

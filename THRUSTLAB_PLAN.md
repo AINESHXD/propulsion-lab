@@ -97,3 +97,8 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   thruster than the model). Routes `/thrust/solid`, `/thrust/hybrid`, `/thrust/electric` (+ presets); the console's
   Solid, Hybrid and Electric families with their own views (grain burn-back, port opening, thruster in section).
   A PistonLab in-cylinder CFD was tried and dropped the same day (2026-11-30 to 12-01).
+- 2026-12-01: Electric plume simulation (`app/static/thrust/plume.js`) replaces the drawn section: hybrid
+  particle-in-cell on an axisymmetric grid, Boltzmann electrons, effusing neutrals, charge exchange (Miller et al.
+  for xenon). Runs until thrust and the charge-exchange population settle. NSTAR: 95 mN vs model 92 mN, 17 deg
+  divergence, 1.3 % charge exchange. SPT-100: 86 vs 83 mN, 45 deg, 4.8 %, 1.4 % backflow. Beam starting angles are
+  typical per type (set so SPT-100 gives its measured ~45 deg); exit sizes from typical current densities.

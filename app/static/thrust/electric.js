@@ -1,16 +1,14 @@
 /* ThrustLab console, electric thrusters: a client on POST /thrust/electric. Every number comes from the server; this
-   file gathers the thruster and spacecraft, and draws the thruster in section with its beam, and the voltage sweep. */
+   file gathers the thruster and spacecraft, runs the live plume simulation (plume.js) and draws the voltage sweep. */
 {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (x, d = 0) => (x == null || !isFinite(x) ? "–" : x.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d }));
   const u = (s) => `<span class="u">${s}</span>`;
   const RANGE = { ion: { V: [300, 3000], I: [0.3, 6], vl: "Beam voltage", il: "Beam current" }, hall: { V: [150, 800], I: [0.5, 40], vl: "Discharge voltage", il: "Discharge current" } };
-  // plasma colours: xenon glows blue, krypton paler, argon violet
-  const GLOW = { Xe: [120, 160, 255], Kr: [170, 200, 255], Ar: [200, 140, 255] };
   const duration = (s) => (s > 86400 * 2 ? `${fmt(s / 86400, 0)} days` : s > 7200 ? `${fmt(s / 3600, 1)} hours` : `${fmt(s / 60, 1)} min`);
 
-  let presets = [], presetId = null, last = null, timer = 0, ctl = null, raf = 0;
+  let presets = [], presetId = null, last = null, timer = 0, ctl = null, plume = null;
 
   async function api(path, body, signal) {
     const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : {});
@@ -20,8 +18,7 @@
   }
 
   window.addEventListener("thrust:family", (e) => {
-    if (e.detail === "electric") { if (!presets.length) boot(); else if (last) { draw(); animate(); } }
-    else stop();
+    if (e.detail === "electric") { if (!presets.length) boot(); else if (last) chart(); }
   });
 
   function setRanges(kind) {
@@ -75,7 +72,8 @@
       ? `Ions made in the discharge chamber are pulled through the grids by ${fmt(last.b.voltage_V)} V and leave at ${fmt(r.ion_velocity_m_s / 1e3, 1)} km/s; the neutraliser outside adds electrons so the spacecraft does not charge up.`
       : `Electrons trapped by the radial magnetic field ionise the propellant in the annular channel; the ions fall through about nine tenths of the ${fmt(last.b.voltage_V)} V and leave at ${fmt(r.ion_velocity_m_s / 1e3, 1)} km/s in a wider plume.`;
     $("eChartNote").textContent = `Higher voltage means faster ions and more Isp, but at a fixed current the thrust only grows as the square root of voltage while the power grows in proportion, so thrust per kilowatt falls. Lighter ions (krypton, argon) give more Isp and less thrust per kilowatt.`;
-    draw(); animate();
+    chart();
+    if (plume) plume.run(r);
   }
 
   function chart() {
@@ -96,71 +94,6 @@
     box.innerHTML = `<svg>${g}</svg>`;
   }
 
-  // the thruster in section, drawn once per solve; ions animate over it
-  let ions = null;
-  function draw() {
-    if (!last) return;
-    chart();
-    const svg = $("eView"), W = svg.clientWidth, H = svg.clientHeight;
-    if (!W || !H) return;
-    const r = last.r, [cr, cg, cb] = GLOW[r.propellant], cy = H / 2 - 6, s = Math.min(H / 3.0, W / 6);
-    const x0 = W * 0.12, x1 = x0 + 1.6 * s;   // thruster body, then the exit plane at x1
-    let g = `<defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="0.65"/><stop offset="1" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="0"/></linearGradient>
-      <radialGradient id="plasma"><stop offset="0" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="0.9"/><stop offset="1" stop-color="rgb(${cr},${cg},${cb})" stop-opacity="0.15"/></radialGradient></defs>`;
-    const reach = W - x1 - 10;
-    if (r.kind === "ion") {
-      // discharge chamber, plasma, two grids, beam, neutraliser
-      g += `<path d="M${x1},${cy - 1.1 * s} L${x0 + 0.3 * s},${cy - 1.1 * s} Q${x0},${cy - 1.1 * s} ${x0},${cy - 0.8 * s} L${x0},${cy + 0.8 * s} Q${x0},${cy + 1.1 * s} ${x0 + 0.3 * s},${cy + 1.1 * s} L${x1},${cy + 1.1 * s}" fill="#1c1d22" stroke="#9a9aa3" stroke-width="3"/>`;
-      g += `<ellipse cx="${(x0 + x1) / 2}" cy="${cy}" rx="${0.7 * s}" ry="${0.9 * s}" fill="url(#plasma)"/>`;
-      for (const dx of [-6, 4]) { let d = ""; for (let k = -9; k <= 9; k++) { const y = cy + (k / 9) * 1.05 * s; d += `<line x1="${x1 + dx}" x2="${x1 + dx}" y1="${y - 0.035 * s}" y2="${y + 0.035 * s}" stroke="#c8c8d0" stroke-width="3"/>`; } g += d; }
-      g += `<path d="M${x1 + 6},${cy - 1.0 * s} L${x1 + reach},${cy - 1.3 * s} L${x1 + reach},${cy + 1.3 * s} L${x1 + 6},${cy + 1.0 * s} Z" fill="url(#beam)"/>`;
-      g += `<rect x="${x1 - 0.2 * s}" y="${cy - 1.55 * s}" width="${0.5 * s}" height="${0.22 * s}" rx="4" fill="#5a5a63"/><text x="${x1 + 0.4 * s}" y="${cy - 1.38 * s}" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.5)">NEUTRALISER</text>`;
-      g += `<text x="${x1 - 2}" y="${cy + 1.35 * s}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.5)">GRIDS · ${fmt(last.b.voltage_V)} V</text>`;
-    } else {
-      // annular channel in section (two slots), magnetic circuit, anode at the back, wider plume
-      for (const sg of [-1, 1]) {
-        const yc = cy + sg * 0.65 * s;
-        g += `<rect x="${x0}" y="${yc - 0.22 * s}" width="${x1 - x0}" height="${0.44 * s}" fill="#d9d1c0"/>`;            // boron nitride walls
-        g += `<rect x="${x0 + 0.1 * s}" y="${yc - 0.12 * s}" width="${x1 - x0 - 0.1 * s}" height="${0.24 * s}" fill="url(#plasma)"/>`;
-        g += `<rect x="${x0 + 0.02 * s}" y="${yc - 0.12 * s}" width="${0.08 * s}" height="${0.24 * s}" fill="#e8923e"/>`; // anode
-        g += `<path d="M${x1 - 0.5 * s},${yc - 0.5 * s * sg * -1} q${0.2 * s},${0.25 * s * sg} 0,${0.5 * s * sg}" fill="none" stroke="rgba(127,180,255,0.5)" stroke-width="1.2"/>`;
-        // each half of the annular plume spreads outward on its outer edge and leans toward the axis on its inner one
-        const yo = yc + sg * 0.12 * s, yi = yc - sg * 0.12 * s;
-        g += `<path d="M${x1},${yo} L${x1 + reach},${yo + sg * 0.9 * s} L${x1 + reach},${yi - sg * 0.5 * s} L${x1},${yi} Z" fill="url(#beam)"/>`;
-      }
-      g += `<rect x="${x0 - 0.05 * s}" y="${cy - 0.3 * s}" width="${x1 - x0 + 0.05 * s}" height="${0.6 * s}" fill="#3a3c44"/>`;   // centre pole
-      g += `<rect x="${x0 - 0.05 * s}" y="${cy - 1.05 * s}" width="${0.12 * s}" height="${2.1 * s}" fill="#3a3c44"/>`;
-      g += `<text x="${(x0 + x1) / 2}" y="${cy + 1.35 * s}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.5)">ANNULAR CHANNEL · ${fmt(last.b.voltage_V)} V</text>`;
-    }
-    g += `<g id="eIons"></g>`;
-    svg.innerHTML = g;
-    // ions: their on-screen speed is proportional to the real ion speed (scaled by a fixed factor)
-    const n = 70, v = r.ion_velocity_m_s / 40000;   // 40 km/s crosses the beam in about one second
-    ions = { x1, cy, s, reach, n, v, kind: r.kind, col: `rgb(${Math.min(255, cr + 60)},${Math.min(255, cg + 60)},${Math.min(255, cb + 40)})` };
-  }
-
-  function frame(now) {
-    raf = 0;
-    if (!ions || $("electricResults").hidden) return;
-    const g = $("eView").querySelector("#eIons");   // made by draw(), inside the svg
-    if (!g) return;
-    const { x1, cy, s, reach, n, v, kind, col } = ions, tt = now / 1000;
-    let h = "";
-    for (let i = 0; i < n; i++) {
-      const ph = (((i * 0.6180339) % 1) + tt * v) % 1, x = x1 + 8 + ph * reach;
-      const h0 = ((i * 0.7548776) % 1) * 2 - 1;
-      const spread = kind === "ion" ? 1.0 + 0.3 * ph : 1.0;
-      let y;
-      if (kind === "ion") y = cy + h0 * spread * s;
-      else { const sg = i % 2 ? 1 : -1, yc = cy + sg * 0.65 * s; y = yc + h0 * 0.1 * s + sg * ph * 0.75 * s * Math.abs(h0); }
-      h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6" fill="${col}" opacity="${(1 - ph).toFixed(2)}"/>`;
-    }
-    g.innerHTML = h;
-    raf = requestAnimationFrame(frame);
-  }
-  const animate = () => { if (!raf) raf = requestAnimationFrame(frame); };
-  const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
-
   async function boot() {
     try { presets = await api("/thrust/electric/presets"); } catch (e) { $("eNote").textContent = "The solver could not be reached."; return; }
     $("ePresets").innerHTML = presets.map((p) => `<button type="button" class="preset" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join("");
@@ -168,7 +101,9 @@
     $("eKind").addEventListener("change", () => { presetId = null; mark(); setRanges($("eKind").value); const g = RANGE[$("eKind").value]; $("eV").value = (g.V[0] + g.V[1]) / 3; $("eI").value = (g.I[0] + g.I[1]) / 6; solve(); });
     ["eProp", "eV", "eI"].forEach((id) => $(id).addEventListener("input", () => { presetId = null; mark(); solve(); }));
     ["eDry", "eMp"].forEach((id) => $(id).addEventListener("input", solve));
-    new ResizeObserver(() => { if (last) draw(); }).observe($("eView"));
+    plume = window.PlumeSim && window.PlumeSim.mount($("ePlume"));
+    $("ePlumeAgain").addEventListener("click", () => plume && plume.again());
+    new ResizeObserver(() => { if (last) chart(); }).observe($("eChart"));
     loadPreset(presets[0]);
   }
 }

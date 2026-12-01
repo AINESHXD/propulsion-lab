@@ -45,3 +45,26 @@ def test_api():
     for g in thrust_electric_presets():
         out = thrust_electric(ThrustElectricInput(kind=g["kind"], propellant=g["propellant"], voltage_V=g["voltage_V"], current_A=g["current_A"]))
         assert out.thrust_N > 0 and len(out.sweep) == 25 and out.delta_v_m_s > 0
+
+
+def test_beam_figures_for_the_plume_simulation():
+    """plume.js starts its beam from these: beam current, ion mass flow, and the neutral flow left over."""
+    from app.engine_core.rocket.electric import AMU, E, thruster
+
+    ion = thruster("ion", "Xe", 1100.0, 1.76)
+    assert ion["beam_current_A"] == 1.76
+    assert abs(ion["ion_mass_flow_kg_s"] - 1.76 * 131.293 * AMU / E) < 1e-12
+    assert ion["mass_flow_kg_s"] > ion["ion_mass_flow_kg_s"]
+    assert abs(ion["thrust_N"] - ion["thrust_factor"] * ion["ion_mass_flow_kg_s"] * ion["ion_velocity_m_s"]) < 1e-9
+    hall = thruster("hall", "Kr", 300.0, 4.5)
+    assert abs(hall["beam_current_A"] - 0.76 * 4.5) < 1e-12
+    assert hall["ion_mass_amu"] == 83.798
+
+
+def test_page_loads_the_plume_simulation():
+    from pathlib import Path
+
+    html = Path("app/static/thrust/index.html").read_text(encoding="utf-8")
+    assert "/lab/thrust/plume.js" in html and 'id="ePlume"' in html
+    js = Path("app/static/thrust/plume.js").read_text(encoding="utf-8")
+    assert "window.PlumeSim" in js

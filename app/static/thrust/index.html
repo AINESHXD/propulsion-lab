@@ -9,7 +9,7 @@
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261201-nc" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261201-pl2" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
@@ -343,10 +343,13 @@
             </div>
             <div id="electricResults" hidden>
               <section class="card">
-                <div class="card-head"><div class="card-head-left"><h2>Thruster, in section</h2><span class="hint" id="eTag">-</span></div></div>
-                <svg id="eView" class="grain-view" role="img" aria-label="The thruster in cross-section with its ion beam"></svg>
+                <div class="card-head">
+                  <div class="card-head-left"><h2>Plume, simulated live</h2><span class="hint" id="eTag">-</span></div>
+                  <div class="chart-tabs"><button class="ghost-btn" type="button" id="ePlumeAgain">Fire again</button></div>
+                </div>
+                <div id="ePlume"></div>
                 <p class="plot-note" id="eNote"></p>
-                <p class="plot-note">No gas-dynamics CFD here: the beam is a rarefied plasma in which ions almost never collide (the mean free path is metres, the thruster centimetres), so the continuum Euler equations the other families use do not apply.</p>
+                <p class="plot-note">The beam is a rarefied plasma in which ions almost never collide, so the Euler equations the other families use do not apply. This is a hybrid particle-in-cell model instead, run in your browser: ions are particles pushed by the plume's own electric field, electrons a fluid that keeps the plasma neutral, and the propellant that leaves un-ionised turns a little of the beam into slow charge-exchange ions, which the field pushes sideways and partly back toward the spacecraft. The beam enters with the model's speed and current at typical starting angles for the thruster type; the simulation finds the rest.</p>
               </section>
               <section class="metrics" id="eMetrics"></section>
               <section class="card">
@@ -452,6 +455,7 @@
     <script src="/lab/thrust/nozzle-cfd.js?v=20261201-st2" defer></script>
     <script src="/lab/thrust/solid.js?v=20261201-nc" defer></script>
     <script src="/lab/thrust/hybrid.js?v=20261201-nogr" defer></script>
-    <script src="/lab/thrust/electric.js?v=20261201-el2" defer></script>
+    <script src="/lab/thrust/plume.js?v=20261201-pl4" defer></script>
+    <script src="/lab/thrust/electric.js?v=20261201-pl" defer></script>
   </body>
 </html>
