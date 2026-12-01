@@ -40,3 +40,26 @@ def ambient_pressure_Pa(altitude_m: float) -> float:
     if altitude_m <= 25_000.0:
         return isa_atmosphere(max(0.0, altitude_m)).pressure_Pa
     return isa_atmosphere(25_000.0).pressure_Pa * math.exp(-(altitude_m - 25_000.0) / 7_000.0)
+
+
+# Solid motors: grain, nozzle and propellant as solver inputs, with the published figures they are checked against.
+# The Shuttle RSRM's propellant, throat, area ratio, case diameter and layout (an 11-point star forward segment and
+# three cylindrical-bore segments) are published; the bore diameters and which segment faces are inhibited were
+# chosen within that layout to match its burn time and peak pressure, so those two are fitted, while its Isp, peak
+# thrust and impulse follow. The two hobby motors are representative, not specific products.
+SOLID_MOTORS = [
+    dict(id="rsrm", name="Shuttle SRB (RSRM)", vehicle="Space Shuttle", propellant="PBAN",
+         segments=[dict(kind="star", outer_diameter=3.71, length=8.3, points=11, star_outer=1.75, star_inner=0.75, inhibit_ends=True),
+                   dict(kind="bates", outer_diameter=3.71, length=8.8, core_diameter=1.4, inhibit_ends=True),
+                   dict(kind="bates", outer_diameter=3.71, length=8.8, core_diameter=1.5, inhibit_ends=True),
+                   dict(kind="bates", outer_diameter=3.71, length=8.8, core_diameter=1.7, inhibit_ends=True)],
+         throat_diameter_m=53.86 * 0.0254, area_ratio=7.72, divergence=0.99,
+         published=dict(burn_time_s=123.6, peak_pressure_Pa=6.30e6, propellant_mass_kg=502_000.0, peak_thrust_N=14.7e6,
+                        isp_vacuum_s=268.6, isp_sea_level_s=242.0, total_impulse_vacuum_Ns=1.32e9)),
+    dict(id="apcp54", name="54 mm APCP, 3 grains", vehicle="High-power hobby rocket (J class)", propellant="APCP",
+         segments=[dict(kind="bates", outer_diameter=0.0485, length=0.072, core_diameter=0.018) for _ in range(3)],
+         throat_diameter_m=0.0105, area_ratio=6.0, published=None),
+    dict(id="knsu38", name="38 mm KNSU, 3 grains", vehicle="Amateur sugar motor (H class)", propellant="KNSU",
+         segments=[dict(kind="bates", outer_diameter=0.0325, length=0.062, core_diameter=0.0127) for _ in range(3)],
+         throat_diameter_m=0.009, area_ratio=6.0, published=None),
+]

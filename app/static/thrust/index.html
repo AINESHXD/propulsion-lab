@@ -9,7 +9,7 @@
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261130-cfd9" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261201-solid" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
@@ -99,13 +99,13 @@
         <div class="workspace">
           <aside class="controls">
             <div class="engine-type four" role="group" aria-label="Engine family">
-              <button class="etype is-active" type="button" aria-pressed="true">
+              <button class="etype is-active" type="button" aria-pressed="true" data-family="liquid">
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 3h6v6l3 4H6l3-4z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M8 13l-2 8h12l-2-8" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
                 <span class="etype-name">Liquid</span><span class="etype-sub">pumped or pressure-fed</span>
               </button>
-              <button class="etype" type="button" disabled>
+              <button class="etype" type="button" aria-pressed="false" data-family="solid">
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="8" y="3" width="8" height="13" rx="1" stroke="currentColor" stroke-width="1"/><path d="M12 6v8M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
-                <span class="etype-name">Solid</span><span class="etype-sub">in development</span>
+                <span class="etype-name">Solid</span><span class="etype-sub">grain burn-back</span>
               </button>
               <button class="etype" type="button" disabled>
                 <span class="etype-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="2" stroke="currentColor" stroke-width="1"/><rect x="8" y="8" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1"/><path d="M9 16l-2 5h10l-2-5" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></span>
@@ -117,6 +117,7 @@
               </button>
             </div>
 
+            <div id="liquidControls">
             <section class="card">
               <div class="card-head"><h2>Presets</h2><span class="hint">Real engines</span></div>
               <div class="presets" id="presets"></div>
@@ -184,9 +185,75 @@
                 <button type="button" class="text-link" id="resetAdv">Reset to defaults</button>
               </div>
             </details>
+            </div>
+
+            <div id="solidControls" hidden>
+            <section class="card">
+              <div class="card-head"><h2>Motors</h2><span class="hint">Real and representative</span></div>
+              <div class="presets" id="sPresets"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Propellant</h2></div>
+              <div class="field"><label for="sProp">Propellant</label><div class="select-wrap"><select id="sProp"></select></div>
+                <span class="field-foot" id="sPropFoot"></span></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Grain</h2><span class="hint" id="sGrainTag">-</span></div>
+              <div class="field"><label for="sKind">Grain shape</label><div class="select-wrap"><select id="sKind">
+                <option value="bates">BATES (core and both ends burn)</option>
+                <option value="tube">Tube (core only)</option>
+                <option value="star">Star port</option>
+                <option value="endburner">End-burner (one face)</option>
+              </select></div></div>
+              <div class="field-row">
+                <div class="field"><label for="sN">Segments</label><input id="sN" type="number" min="1" max="8" step="1" /></div>
+                <div class="field"><label for="sOD">Outer diameter <small>mm</small></label><input id="sOD" type="number" min="5" step="any" /></div>
+              </div>
+              <div class="field-row">
+                <div class="field"><label for="sL">Segment length <small>mm</small></label><input id="sL" type="number" min="5" step="any" /></div>
+                <div class="field" id="sCoreF"><label for="sCore">Core diameter <small>mm</small></label><input id="sCore" type="number" min="1" step="any" /></div>
+              </div>
+              <div class="field-row" id="sStarF" hidden>
+                <div class="field"><label for="sPts">Star points</label><input id="sPts" type="number" min="3" max="16" step="1" /></div>
+                <div class="field"><label for="sTip">Tip / valley radius <small>mm</small></label><div class="num-unit"><input id="sTip" type="number" min="1" step="any" /><input id="sVal" type="number" min="1" step="any" /></div></div>
+              </div>
+              <label class="field" style="display:flex;gap:8px;align-items:center" id="sInhF"><input id="sInh" type="checkbox" style="width:auto;min-height:0" /> <span>Inhibit the segment ends</span></label>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Nozzle &amp; flight</h2></div>
+              <div class="field-row">
+                <div class="field"><label for="sDt">Throat diameter <small>mm</small></label><input id="sDt" type="number" min="1" step="any" /></div>
+                <div class="field"><label for="sEps">Area ratio <small>Ae/At</small></label><input id="sEps" type="number" min="1" max="100" step="any" /></div>
+              </div>
+              <div class="field"><label for="sAlt">Altitude <small>km</small> <b id="sAltv"></b></label><input id="sAlt" type="range" min="0" max="100" step="0.5" value="0" /></div>
+            </section>
+            </div>
           </aside>
 
           <div class="results">
+            <div id="solidResults" hidden>
+              <section class="card">
+                <div class="card-head">
+                  <div class="card-head-left"><h2>Grain burn-back</h2><span class="hint" id="sTime">t = 0 s</span></div>
+                  <div class="chart-tabs"><button class="ghost-btn engine-play" type="button" id="sPlay" aria-label="Play">&#9654;</button></div>
+                </div>
+                <svg id="sGrain" class="grain-view" role="img" aria-label="The grain in long section and cross-section, burning back"></svg>
+                <input id="sScrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time through the burn" style="margin-top:12px" />
+                <p class="plot-note" id="sGrainNote"></p>
+              </section>
+              <div class="limit-banner" id="sWarn"></div>
+              <section class="metrics" id="sMetrics"></section>
+              <section class="card">
+                <div class="card-head"><h2>Thrust and chamber pressure</h2><span class="hint" id="sCurveTag">-</span></div>
+                <div class="tchart" id="sChart"></div>
+                <p class="plot-note" id="sChartNote"></p>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2>Motor</h2><span class="hint" id="sMotorTag">-</span></div>
+                <div class="rows" id="sRows"></div>
+              </section>
+            </div>
+            <div id="liquidResults">
             <section class="card">
               <div class="card-head">
                 <div class="card-head-left"><h2>Start-up, solved live</h2><span class="hint" id="flowTag">–</span></div>
@@ -232,6 +299,7 @@
               <p class="note" id="cycleNote"></p>
               <div class="state-wrap"><table class="state-table" id="cycleTbl"></table></div>
             </section>
+            </div>
           </div>
         </div>
       </section>
@@ -271,6 +339,7 @@
     </footer>
 
     <script src="/lab/thrust/cfd.js?v=20261130-hq2" defer></script>
-    <script src="/lab/thrust/thrust.js?v=20261130-3d" defer></script>
+    <script src="/lab/thrust/thrust.js?v=20261201-solid" defer></script>
+    <script src="/lab/thrust/solid.js?v=20261201-solid4" defer></script>
   </body>
 </html>

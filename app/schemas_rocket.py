@@ -160,3 +160,117 @@ def propellant_catalogue() -> dict:
 
 def gallery() -> list[dict]:
     return ENGINES
+
+
+# ------------------------------------------------------------------ solid rocket motors
+
+from app.engine_core.rocket.gallery import SOLID_MOTORS  # noqa: E402
+from app.engine_core.rocket.solid import PROPELLANTS as SOLID_PROPELLANTS, Segment, solid_motor  # noqa: E402
+
+
+class SolidSegmentInput(BaseModel):
+    """One grain segment. BATES: a cylinder with a round core (ends burn unless inhibited); tube: core only;
+    end-burner: burns from one face; star: an n-pointed port."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["bates", "tube", "endburner", "star"] = "bates"
+    outer_diameter: float = Field(..., gt=0.005, le=6.0, description="Propellant outer diameter, m")
+    length: float = Field(..., gt=0.005, le=60.0, description="m")
+    core_diameter: float = Field(0.0, ge=0.0, description="m (bates, tube)")
+    inhibit_ends: bool = False
+    points: int = Field(6, ge=3, le=16)
+    star_outer: float = Field(0.0, ge=0.0, description="m, radius to the star tips")
+    star_inner: float = Field(0.0, ge=0.0, description="m, radius to the valleys")
+
+    @model_validator(mode="after")
+    def _check(self) -> "SolidSegmentInput":
+        R = self.outer_diameter / 2
+        if self.kind in ("bates", "tube") and not 0 < self.core_diameter < self.outer_diameter:
+            raise ValueError("A core grain needs a core diameter between zero and the outer diameter.")
+        if self.kind == "star" and not 0 < self.star_inner < self.star_outer < R:
+            raise ValueError("A star needs 0 < valley radius < tip radius < outer radius.")
+        return self
+
+
+class ThrustSolidInput(BaseModel):
+    """A solid motor: propellant, grain, nozzle, and the altitude it fires at."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    propellant: Literal["PBAN", "APCP", "KNSU"] = "APCP"
+    segments: list[SolidSegmentInput] = Field(..., min_length=1, max_length=8)
+    throat_diameter_m: float = Field(..., gt=0.001, le=3.0)
+    area_ratio: float = Field(6.0, ge=1.0, le=100.0)
+    divergence: float | None = Field(None, ge=0.9, le=1.0, description="Contoured nozzle's divergence factor")
+    half_angle_deg: float = Field(15.0, ge=5.0, le=30.0, description="Conical nozzle half-angle")
+    altitude_m: float = Field(0.0, ge=0.0, le=200_000.0)
+
+    @model_validator(mode="after")
+    def _check(self) -> "ThrustSolidInput":
+        if self.throat_diameter_m >= min(s.outer_diameter for s in self.segments):
+            raise ValueError("The throat must be smaller than the grain.")
+        return self
+
+
+class SolidCurvePoint(BaseModel):
+    time_s: float
+    web_m: float
+    burn_rate_m_s: float
+    chamber_pressure_Pa: float
+    thrust_N: float
+    kn: float
+    burning_area_m2: float
+    mass_flow_kg_s: float
+
+
+class ThrustSolidOutput(BaseModel):
+    propellant: str
+    propellant_name: str
+    burn_time_s: float
+    total_impulse_Ns: float
+    total_impulse_vacuum_Ns: float
+    average_thrust_N: float
+    peak_thrust_N: float
+    peak_pressure_Pa: float
+    average_pressure_Pa: float
+    propellant_mass_kg: float
+    isp_s: float
+    isp_vacuum_s: float
+    kn_initial: float
+    kn_max: float
+    exit_diameter_m: float
+    cstar_m_s: float
+    chamber_temperature_K: float
+    web_m: float
+    impulse_class: str
+    ambient_pressure_Pa: float
+    warnings: list[str]
+    curve: list[SolidCurvePoint]
+
+
+def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
+    pa = ambient_pressure_Pa(p.altitude_m)
+    segs = [Segment(**s.model_dump()) for s in p.segments]
+    m = solid_motor(p.propellant, segs, p.throat_diameter_m, p.area_ratio, ambient_Pa=pa, half_angle_deg=p.half_angle_deg,
+                    divergence=p.divergence)
+    warn = []
+    if m["peak_pressure_Pa"] > 15e6:
+        warn.append(f"Peak chamber pressure {m['peak_pressure_Pa'] / 1e6:.1f} MPa: beyond most cases. Open the throat or cut the burning area.")
+    if m["peak_pressure_Pa"] < 1e6:
+        warn.append("Chamber pressure under 1 MPa: many propellants burn erratically or chuff this low. Close the throat.")
+    if m["kn_max"] > 1.3 * m["kn_initial"]:
+        warn.append("Strongly progressive: the burning area grows a lot as the grain burns, so pressure and thrust climb.")
+    keep = {k: m[k] for k in ThrustSolidOutput.model_fields if k in m}
+    curve = [SolidCurvePoint(**{k: q[k] for k in SolidCurvePoint.model_fields}) for q in m["curve"]]
+    return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve})
+
+
+def solid_catalogue() -> dict:
+    return {"propellants": [{"id": k, "name": v.name, "density_kg_m3": v.density, "burn_rate_ref_m_s": v.r_ref, "p_ref_Pa": v.p_ref,
+                             "n": v.n, "cstar_m_s": v.cstar, "chamber_temperature_K": v.T_c, "source": v.source}
+                            for k, v in SOLID_PROPELLANTS.items()]}
+
+
+def solid_gallery() -> list[dict]:
+    return SOLID_MOTORS

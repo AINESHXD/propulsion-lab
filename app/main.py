@@ -14,6 +14,11 @@ from fastapi.staticfiles import StaticFiles
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
 from app.schemas_rocket import (
+    ThrustSolidInput,
+    ThrustSolidOutput,
+    run_solid,
+    solid_catalogue,
+    solid_gallery,
     ThrustSimulateInput,
     ThrustSimulateOutput,
     ThrustSweepInput,
@@ -442,6 +447,30 @@ def thrust_propellants() -> dict:
     """The propellant pairs ThrustLab's chemistry tables cover, and their ranges."""
 
     return propellant_catalogue()
+
+
+@app.post("/thrust/solid", response_model=ThrustSolidOutput, include_in_schema=False)
+def thrust_solid(payload: ThrustSolidInput) -> ThrustSolidOutput:
+    """Burn a solid motor: grain burn-back, chamber pressure and thrust from ignition to burnout."""
+
+    try:
+        return run_solid(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/thrust/solid/propellants", include_in_schema=False)
+def thrust_solid_propellants() -> dict:
+    """The solid propellants and their published burn-rate and performance parameters."""
+
+    return solid_catalogue()
+
+
+@app.get("/thrust/solid/presets", include_in_schema=False)
+def thrust_solid_presets() -> list[dict]:
+    """Solid motors: the Shuttle SRB (checked against its published figures) and two hobby-scale motors."""
+
+    return solid_gallery()
 
 
 @app.get("/thrust/presets", include_in_schema=False)
