@@ -13,7 +13,7 @@
   void isa;
 
   let ncfd = null;
-  let cat = null, presets = [], presetId = null, segs = null, last = null, timer = 0, ctl = null, play = false, t = 0, raf = 0, lastNow = 0;
+  let cat = null, presets = [], presetId = null, segs = null, last = null, timer = 0, ctl = null, t = 0;
 
   async function api(path, body, signal) {
     const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : {});
@@ -169,114 +169,7 @@
     box.innerHTML = `<svg>${g}</svg>`;
   }
 
-  // the state at time t, from the curve
-  function at(tq) {
-    const c = last.r.curve;
-    if (tq <= 0) return c[0];
-    for (let i = 1; i < c.length; i++) if (c[i].time_s >= tq) {
-      const a = c[i - 1], b = c[i], f = (tq - a.time_s) / (b.time_s - a.time_s || 1);
-      const o = {}; for (const k of Object.keys(a)) o[k] = a[k] + (b[k] - a[k]) * f; return o;
-    }
-    return c[c.length - 1];
-  }
-
-  // the grain in long section (the whole stack, head end left, nozzle right) and one segment in cross-section
-  function grain() {
-    const svg = $("sGrain"), W = svg.clientWidth, H = svg.clientHeight;
-    if (!W || !H) return;
-    const b = last.b, r = last.r, st = at(t), w = t >= r.burn_time_s ? 1e9 : st.web_m;
-    const S = b.segments, R = Math.max(...S.map((s) => s.outer_diameter)) / 2;
-    const gap = 0.012 * S.reduce((a, s) => a + s.length, 0) / S.length;
-    const Ltot = S.reduce((a, s) => a + s.length, 0) + gap * (S.length - 1);
-    const rt = b.throat_diameter_m / 2, re = rt * Math.sqrt(b.area_ratio), Ln = Math.max(1.2 * re, 2.5 * (re - rt));
-    const sideW = W * (W > 640 ? 0.64 : 1), scale = Math.min((sideW - 40) / (Ltot + 0.12 * R + Ln), (H - 40) / (2.3 * Math.max(R, re)));
-    // a long, slender motor (the SRB is ten diameters long) gets its radial scale stretched so the grain reads
-    const ex = Math.max(1, Math.min(4, ((H - 60) / (2.3 * Math.max(R, re))) / scale));
-    const cx0 = 20, cy = H / 2, X = (x) => cx0 + x * scale, Y = (y) => cy - y * scale * ex;
-    const pcFrac = Math.min(1, st.chamber_pressure_Pa / r.peak_pressure_Pa);
-    // opaque, so a port drawn as fill plus stroke does not double up where they overlap
-    const k0 = 0.3 + 0.7 * pcFrac, glow = `rgb(${Math.round(11 + 244 * k0)},${Math.round(11 + (150 + 60 * pcFrac - 11) * k0)},${Math.round(18 + (70 * pcFrac - 18) * k0)})`;
-    let g = `<defs><linearGradient id="prop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a7a6a"/><stop offset="1" stop-color="#5e544b"/></linearGradient></defs>`;
-    // case
-    const caseT = Math.max(2, 0.06 * R * scale * ex);
-    g += `<rect x="${X(-0.06 * R)}" y="${Y(R) - caseT}" width="${(Ltot + 0.06 * R) * scale}" height="${2 * R * scale * ex + 2 * caseT}" rx="${caseT}" fill="#2a2c33"/>`;
-    g += `<rect x="${X(-0.02 * R)}" y="${Y(R)}" width="${(Ltot + 0.02 * R) * scale}" height="${2 * R * scale * ex}" fill="${t > 0 && t < r.burn_time_s ? glow : "#0b0b12"}"/>`;
-    if (ex > 1.05) g += `<text x="${X(0)}" y="${H - 8}" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.45)">LONG SECTION · RADIAL SCALE ×${fmt(ex, 1)}</text>`;
-    // segments
-    let x = 0;
-    for (const s of S) {
-      const Rs = s.outer_diameter / 2, ends = !s.inhibit_ends && s.kind !== "tube" && s.kind !== "endburner";
-      let rin, x0 = x, x1 = x + s.length;
-      if (s.kind === "endburner") { rin = 0; x1 = Math.max(x0, x1 - w); }
-      else if (s.kind === "star") {
-        // the port's mean radius at first, moving to the valley radius plus the web once the points have burned out
-        const d = s.star_outer - s.star_inner;
-        rin = Math.min(Rs, s.star_inner + w + 0.5 * d * Math.max(0, 1 - w / d));
-      }
-      else rin = Math.min(Rs, s.core_diameter / 2 + w);
-      if (ends) { x0 += w; x1 -= w; }
-      if (x1 > x0 && rin < Rs) {
-        g += `<rect x="${X(x0)}" y="${Y(Rs)}" width="${(x1 - x0) * scale}" height="${(Rs - rin) * scale * ex}" fill="url(#prop)"/>`;
-        g += `<rect x="${X(x0)}" y="${Y(-rin)}" width="${(x1 - x0) * scale}" height="${(Rs - rin) * scale * ex}" fill="url(#prop)"/>`;
-        if (s.inhibit_ends || s.kind === "tube") for (const xe of [x0, x1]) g += `<line x1="${X(xe)}" x2="${X(xe)}" y1="${Y(Rs)}" y2="${Y(rin)}" stroke="#c9b28a" stroke-width="1.5"/><line x1="${X(xe)}" x2="${X(xe)}" y1="${Y(-rin)}" y2="${Y(-Rs)}" stroke="#c9b28a" stroke-width="1.5"/>`;
-      }
-      x += s.length + gap;
-    }
-    // nozzle at the aft end
-    const xn = X(Ltot + 0.02 * R), conv = 0.6 * (R - rt) * scale * Math.min(ex, 1.5);
-    const top = `M${xn},${Y(R)} L${xn + conv},${Y(rt)} L${xn + conv + Ln * scale},${Y(re)}`, bot = `M${xn},${Y(-R)} L${xn + conv},${Y(-rt)} L${xn + conv + Ln * scale},${Y(-re)}`;
-    g += `<path d="${top}" fill="none" stroke="#9a9aa3" stroke-width="${Math.max(2, caseT)}" stroke-linejoin="round"/><path d="${bot}" fill="none" stroke="#9a9aa3" stroke-width="${Math.max(2, caseT)}" stroke-linejoin="round"/>`;
-    if (t > 0 && t < r.burn_time_s) {
-      const pl = Math.min(W - (xn + conv + Ln * scale) - 4, 3 * re * scale);
-      g += `<path d="M${xn + conv + Ln * scale},${Y(re * 0.95)} L${xn + conv + Ln * scale + pl},${Y(re * 1.4)} L${xn + conv + Ln * scale + pl},${Y(-re * 1.4)} L${xn + conv + Ln * scale},${Y(-re * 0.95)} Z" fill="${glow}" opacity="0.7"/>`;
-    }
-    // cross-section of the first star segment, else the first segment
-    if (W > 640) {
-      const s = S.find((q) => q.kind === "star") ?? S[0], Rs = s.outer_diameter / 2;
-      const ccx = W * 0.82, ccy = H / 2, k = Math.min(W * 0.16, H * 0.42) / Rs;
-      g += `<defs><clipPath id="cc"><circle cx="${ccx}" cy="${ccy}" r="${Rs * k}"/></clipPath></defs>`;
-      g += `<circle cx="${ccx}" cy="${ccy}" r="${Rs * k + caseT}" fill="#2a2c33"/><circle cx="${ccx}" cy="${ccy}" r="${Rs * k}" fill="url(#prop)"/>`;
-      const port = t >= r.burn_time_s ? null : s.kind === "star" ? (() => {
-        let d = "";
-        for (let i = 0; i < 2 * s.points; i++) {
-          const rr = (i % 2 === 0 ? s.star_outer : s.star_inner) * k, a = (Math.PI * i) / s.points;
-          d += `${i ? "L" : "M"}${(ccx + rr * Math.cos(a)).toFixed(1)},${(ccy + rr * Math.sin(a)).toFixed(1)}`;
-        }
-        return d + "Z";
-      })() : null;
-      if (t >= r.burn_time_s) g += `<circle cx="${ccx}" cy="${ccy}" r="${Rs * k}" fill="${t > 0 ? "#0b0b12" : "#0b0b12"}"/>`;
-      else if (s.kind === "endburner") g += `<text x="${ccx}" y="${ccy + 4}" text-anchor="middle" fill="#fff" font-size="11" font-family="JetBrains Mono, monospace">BURNS FROM ONE FACE</text>`;
-      else if (port) g += `<g clip-path="url(#cc)"><path d="${port}" fill="${t > 0 ? glow : "#0b0b12"}" stroke="${t > 0 ? glow : "#0b0b12"}" stroke-width="${2 * w * k}" stroke-linejoin="round"/></g>`;
-      else g += `<circle cx="${ccx}" cy="${ccy}" r="${Math.min(Rs, s.core_diameter / 2 + w) * k}" fill="${t > 0 ? glow : "#0b0b12"}" clip-path="url(#cc)"/>`;
-      g += `<text x="${ccx}" y="${ccy + Rs * k + caseT + 16}" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="rgba(244,244,245,0.5)">${s.kind.toUpperCase()} · CROSS-SECTION</text>`;
-    }
-    svg.innerHTML = g;
-    $("sTime").textContent = `t = ${fmt(Math.min(t, r.burn_time_s), r.burn_time_s < 10 ? 2 : 1)} s · Pc ${fmt(st.chamber_pressure_Pa / 1e6, 2)} MPa`;
-    $("sGrainNote").textContent = `Every exposed surface burns back at ${fmt(st.burn_rate_m_s * 1000, 2)} mm/s here (web ${fmt(Math.min(st.web_m, r.web_m) * 1000, 1)} of ${fmt(r.web_m * 1000, 1)} mm). Light lines are inhibited faces.`;
-    $("sScrub").value = Math.round((Math.min(t, r.burn_time_s) / r.burn_time_s) * 1000);
-  }
-
-  function draw() { if (!last) return; chart(); grain(); }
-
-  // play the burn in about six seconds, whatever its real length
-  function loop(now) {
-    raf = 0;
-    if (!play || !last) return;
-    const dt = lastNow ? (now - lastNow) / 1000 : 0;
-    lastNow = now;
-    t += (dt * last.r.burn_time_s) / 6;
-    if (t >= last.r.burn_time_s) { t = last.r.burn_time_s; play = false; $("sPlay").innerHTML = "&#9654;"; }
-    draw();
-    if (play) raf = requestAnimationFrame(loop);
-  }
-  function togglePlay() {
-    if (!last) return;
-    play = !play;
-    if (play && t >= last.r.burn_time_s) t = 0;
-    $("sPlay").innerHTML = play ? "&#10074;&#10074;" : "&#9654;";
-    lastNow = 0;
-    if (play && !raf) raf = requestAnimationFrame(loop);
-  }
+  function draw() { if (!last) return; chart(); }
 
   async function boot() {
     try {
@@ -288,9 +181,7 @@
     ["sKind", "sN", "sOD", "sL", "sCore", "sPts", "sTip", "sVal", "sInh"].forEach((id) => $(id).addEventListener("input", edited));
     ["sDt", "sEps", "sAlt", "sProp"].forEach((id) => $(id).addEventListener("input", nozzleEdited));
     $("sProp").addEventListener("change", () => { $("sPropFoot").textContent = cat.propellants.find((p) => p.id === $("sProp").value)?.source ?? ""; });
-    $("sPlay").addEventListener("click", togglePlay);
-    $("sScrub").addEventListener("input", () => { if (!last) return; play = false; $("sPlay").innerHTML = "&#9654;"; t = (+$("sScrub").value / 1000) * last.r.burn_time_s; draw(); });
-    new ResizeObserver(() => draw()).observe($("sGrain"));
+    new ResizeObserver(() => draw()).observe($("sChart"));
     ncfd = window.NozzleCFD && window.NozzleCFD.mount($("sCfd"));
     $("sCfdAgain").addEventListener("click", () => ncfd && ncfd.again());
     loadPreset(presets.find((p) => p.id === "rsrm") || presets[0]);
