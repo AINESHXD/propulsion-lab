@@ -75,7 +75,7 @@ export function runLive() {
     <a class="brand" href="/" aria-label="DAS LABS home">
       <img class="brand-mark" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='<b class=&quot;brand-txt&quot;>DAS LABS</b>'">
       <span class="brand-dot"></span>
-      <img class="brand-product" src="/lab/assets/thrustlab_wordmark.png?v=20261130" alt="ThrustLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>ThrustLab</span>'">
+      <img class="brand-product" src="/lab/assets/thrustlab_wordmark.png?v=20261202h" alt="ThrustLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>ThrustLab</span>'">
       <span class="pill">3D</span>
     </a>
     <div class="pl-title"><b id="t-name">Engine</b><span id="t-sub"></span></div>
