@@ -257,6 +257,10 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
     m = solid_motor(p.propellant, segs, p.throat_diameter_m, p.area_ratio, ambient_Pa=pa, half_angle_deg=p.half_angle_deg,
                     divergence=p.divergence)
     warn = []
+    if m.get("separated_steps"):
+        warn.append("Exit pressure falls under 40% of ambient during the burn (Summerfield): the flow may separate from the "
+                    "nozzle wall, and the attached-flow thrust shown for those instants is not reliable. Where it came out "
+                    "negative it is shown as zero.")
     if m["peak_pressure_Pa"] > 15e6:
         warn.append(f"Peak chamber pressure {m['peak_pressure_Pa'] / 1e6:.1f} MPa: beyond most cases. Open the throat or cut the burning area.")
     if m["peak_pressure_Pa"] < 1e6:
@@ -346,6 +350,8 @@ class ThrustHybridOutput(BaseModel):
     exit_diameter_m: float
     ambient_pressure_Pa: float
     warnings: list[str]
+    valid: bool = True
+    invalid_reason: str | None = None
     curve: list[HybridCurvePoint]
 
 

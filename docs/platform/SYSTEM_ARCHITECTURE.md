@@ -1,6 +1,7 @@
 # System architecture
 
-Current state, and the target the roadmap builds towards. Measured from the repository on 2026-12-17.
+Current state, and the target the roadmap builds towards, for all three divisions: PropulsionLab, PistonLab and
+ThrustLab share one server, one physics package and one set of rules. Measured from the repository on 2026-12-17.
 
 ## Current
 
@@ -8,7 +9,7 @@ Current state, and the target the roadmap builds towards. Measured from the repo
 browser (buildless JS)                        FastAPI (app/main.py, ~2160 lines)            engine_core (pure Python)
   /lab/app.js  ── POST /simulate/... ──────▶  routes + Pydantic schemas (schemas*.py) ──▶  turbojet, turbofan, ...
   /piston/      ── POST /piston/...                                                          piston/*
-  /thrust/      ── POST /rocket/...                                                          rocket/*
+  /thrust/      ── POST /thrust/...                                                          rocket/*
   thrust/cfd.js, plume.js (WebGL2 / canvas, run entirely client-side)                        thermo/  (new, Level 1)
 ```
 
@@ -23,6 +24,24 @@ browser (buildless JS)                        FastAPI (app/main.py, ~2160 lines)
 - **Client-side solvers** (Euler CFD, PIC plume) are independent of the server and verified against the server's
   1D models.
 - **No persistence.** No database, no user accounts, no stored runs.
+- **ThrustLab already uses the target data pattern.** Chemistry is computed offline with Cantera
+  (`scripts/build_rocket_tables.py`) into a compact table that the runtime interpolates, with no Cantera in
+  production. PropulsionLab's Level 1 follows the same pattern (`scripts/build_nasa7_species.py`). Level 2
+  equilibrium for gas turbines should reuse ThrustLab's table builder rather than start a second one.
+
+## Shared across divisions
+
+| Concern | PropulsionLab | ThrustLab | PistonLab |
+|---|---|---|---|
+| Thermochemistry | `thermo/` NASA-7 mixtures | `rocket/thermo.py` equilibrium tables (shifting + frozen) | `piston/thermo.py` |
+| Offline data build | `build_nasa7_species.py` | `build_rocket_tables.py` | none yet |
+| Result envelope (target) | `valid`, `residuals`, `diagnostics` (Level 1 has it) | `valid`/`invalid_reason` (hybrid has it) | to add |
+| Verification tests | `test_thermo_l1.py` | `test_rocket_verification.py` | to add after P0-1 |
+| Client-side solvers | none | Euler CFD, PIC plume | none |
+| 3D viewer | `/jet/3d/` | `/thrust/3d/` (liquids; solid/hybrid/electric pending) | `/piston/3d/` |
+
+The target is one property interface (`thermo/`) that all three call: NASA-7 frozen mixtures, equilibrium tables
+(ThrustLab's, generalised), and a constant-cp degenerate case for Level 0.
 
 ## Target (dependency order)
 

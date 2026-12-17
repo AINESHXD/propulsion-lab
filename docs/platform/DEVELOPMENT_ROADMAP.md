@@ -1,51 +1,75 @@
 # Development roadmap
 
-In dependency order. Sizes: S hours, M days, L weeks. Nothing is shown to users as complete until its verification items
-pass and its limitations are written beside it.
+The master plan for all three DAS LABS divisions, in dependency order. PropulsionLab, PistonLab and ThrustLab have
+equal priority. Each phase has an item for each division, and a phase closes only when all three are done. Sizes:
+S hours, M days, L weeks. Nothing is shown to users as complete until its verification items pass and its limitations
+are written beside it. Existing working capabilities are kept.
 
-## Done in this change (2026-12-17)
+## Done
 
-| Item | Files | Evidence |
-|---|---|---|
-| Engineering audit, physics gaps, architecture, V&V plan, this roadmap | `docs/platform/*.md` | n/a |
-| Level 1 property library (NASA-7, frozen mixtures, inversions, range-checked) | `app/engine_core/thermo/properties.py`, `thermo/data/nasa7_species.json`, `scripts/build_nasa7_species.py` | V-P-1 to V-P-4 |
-| Level 1 turbojet design point with conservation residuals and diagnostics | `app/engine_core/thermo/cycle_l1.py` | V-L1-1 to V-L1-5 |
-| `POST /simulate/turbojet/fidelity-compare` (Level 0 and 1 side by side) | `app/main.py` | endpoint test |
-| A2: "Real-gas" option relabelled as what it is (variable-cp temperatures, ideal gas; performance not recomputed; unavailable without Cantera) | `index.html`, `app.js` | n/a |
-| C1: stale cycle responses discarded (generation counter, bumped on engine switch) | `app.js` | manual: see the summary |
-| C2: validation docstring matches the code | `engine_core/validation.py` | n/a |
-
-## Phase 1: correctness (remaining)
-
-| ID | Item | Size | Depends on |
+| Date | Division | Item | Evidence |
 |---|---|---|---|
-| P1-1 | Static-condition efficiencies returned as `null` with a reason, not 0 (B3); UI shows "undefined at M = 0" | S | none |
-| P1-2 | Warn when the synthetic turbine map efficiency is clamped (B4) | S | none |
-| P1-3 | Transient: report skipped steady-state samples (B5); label as quasi-steady first-order lag (B6) | S | none |
-| P1-4 | Restate the off-design continuity residual as a consistency check, not an independent check (B2) | S | none |
-| P1-5 | Result envelope (`diagnostics` block) on every design-point route | M | none |
+| 2026-12-17 | all | Audit, physics gaps, architecture, V&V plan, this roadmap (`docs/platform/`) | n/a |
+| 2026-12-17 | PropulsionLab | Level 1 property library (NASA-7, McBride, Gordon and Reno 1993) and Level 1 turbojet with conservation residuals and diagnostics; `POST /simulate/turbojet/fidelity-compare` | V-P-1..4, V-L1-1..5 |
+| 2026-12-17 | PropulsionLab | "Real-gas" toggle relabelled honestly; stale cycle responses discarded; validation docstring corrected | n/a |
+| 2026-12-17 | ThrustLab | Frozen-composition expansion added to the chemistry tables and runtime; console shows the frozen-to-shifting range per engine and in the validation table | V-R-3, V-R-4 |
+| 2026-12-17 | ThrustLab | Table interpolation and expansion-grid error measured against direct Cantera (<= 0.10 %, <= 0.08 %) | V-R-1, V-R-2 |
+| 2026-12-17 | ThrustLab | Hybrid: out-of-table O/F marked invalid, chamber-pressure iteration converges or raises. Solid: separation warning | V-R-5..7 |
+| 2026-12-17 | ThrustLab | Hero and footer copy covers all four families | n/a |
+
+## Phase 0: audit parity
+
+| ID | Division | Item | Size |
+|---|---|---|---|
+| P0-1 | PistonLab | Full physics and numerical audit at the depth of sections A to D and T of ENGINEERING_AUDIT.md: classify each module, settle the single-zone/two-zone and constant/variable-cp contradictions, check BSFC and power against cited dyno data | M |
+
+## Phase 1: correctness
+
+| ID | Division | Item | Size |
+|---|---|---|---|
+| P1-1 | PropulsionLab | Static efficiencies as `null` with a reason (B3); clamped turbine efficiency warned (B4); skipped transient samples reported and transients labelled quasi-steady (B5, B6); off-design continuity residual restated (B2) | S |
+| P1-2 | ThrustLab | Cite or replace each eta_c* default and turbine-gas value (T7); separate calibration from prediction in the console's validation table (T5) | M |
+| P1-3 | PistonLab | Fixes from P0-1 | ? |
+| P1-4 | all | Result envelope (`valid`, `invalid_reason`, `residuals`, `diagnostics`) on every route; UI shows fidelity level and validity beside headline numbers | M |
 
 ## Phase 2: foundations
 
-| ID | Item | Size | Depends on |
+| ID | Division | Item | Size | Depends on |
+|---|---|---|---|---|
+| P2-1 | PropulsionLab | Turbofan at Level 1; re-run VAL-1 and record old and new figures | M | done |
+| P2-2 | PropulsionLab | Level 1 components shared by turbojet and turbofan; cooling and bleed | M | P2-1 |
+| P2-3 | PropulsionLab | Nonlinear off-design matching on maps, explicit failure | L | P2-2 |
+| P2-4 | ThrustLab | Turbine gas from preburner/gas-generator equilibrium in the same tables instead of representative values | M | P1-2 |
+| P2-5 | ThrustLab | Level 2 nozzle: finite-rate estimate between the bounds (sudden freezing), computed divergence and boundary-layer losses with cited correlations | L | done |
+| P2-6 | ThrustLab | Solids: chamber filling ODE (ignition and tail-off), erosive burning, variable gamma from tables where the chemistry allows | M | none |
+| P2-7 | PistonLab | Property and combustion-model upgrades from P0-1, on the shared `thermo/` interface | M | P0-1 |
+| P2-8 | all | One property interface (`thermo/`): NASA-7 mixtures, equilibrium tables (generalised from ThrustLab's builder), constant-cp Level 0 | M | P2-2 |
+
+## Phase 3: analysis capabilities (same capability, each domain's own variables)
+
+| Capability | PropulsionLab | ThrustLab | PistonLab |
 |---|---|---|---|
-| P2-1 | Port the turbofan to Level 1 and run VAL-1 at Level 1; record old and new figures | M | done items |
-| P2-2 | Split Level 1 into components (inlet, compressor, combustor, turbine, mixer, nozzle); turbojet and turbofan share them | M | P2-1 |
-| P2-3 | Level 1 cooling air and bleed | M | P2-2 |
-| P2-4 | Level 0 as a constant-cp `Mixture`, so one interface serves both levels | S | P2-2 |
-| P2-5 | Nonlinear off-design matching on maps (Newton, explicit failure, residual history) | L | P2-2 |
-| P2-6 | UI: fidelity selector with the Level 0/1 comparison and residuals shown | M | P2-1 |
-| P2-7 | Level 2: equilibrium products from offline tables (no Cantera at runtime) | L | P2-4 |
+| Uncertainty propagation | Monte Carlo over the 26-engine assumption set | Over eta_c*, divergence, turbine gas, a and n of solids and hybrids | Over Wiebe and heat-transfer constants |
+| Sensitivity / maps | Compressor and turbine maps, sensitivity tab (exists) | Isp/thrust maps over O/F x Pc x area ratio; throttle maps | Torque and BSFC maps over speed x load |
+| Optimisation | NSGA-II (exists) on Level 1 | Area ratio and O/F for a trajectory-averaged Isp; cycle Pc limits | Compression ratio, timing, boost |
+| Thermal | Turbine cooling | Regenerative cooling: Bartz-type wall heat flux, coolant temperature rise, expander power ceiling from heat transfer | Wall heat transfer (Woschni, exists) |
+| Mission | Mission tab (exists) | Stage Delta-v and burn-out with gravity and drag losses; electric spiral transfers | Drive-cycle fuel use |
+| Transients | Rotor dynamics | Start-up sequence (CFD exists, inviscid); chamber filling | Speed transients |
+| Second law | Exergy by station | Exergy destruction in combustion and nozzle | Exergy of the cycle |
 
-## Later phases (each needs its own audit before starting)
+## Phase 4: V&V centre and presentation
 
-Exergy (needs station h, s: available at Level 1), uncertainty propagation (Monte Carlo over the assumption set,
-using the result envelope), user-supplied maps with provenance, MDO on Level 1, rotor-dynamics transients,
-PistonLab two-zone model, V&V centre page that renders VALIDATION_PLAN.md from test results, research deliverables
-(REFERENCES.bib and the rest) written only from sources that have been read.
+- A V&V page per division rendering VALIDATION_PLAN.md from test results, with calibration and validation separated.
+- ThrustLab launch (THRUSTLAB_PLAN.md phase 6), and 3D models for solid, hybrid and electric at the standard the
+  liquid, jet and piston viewers set.
+- Research deliverables (REFERENCES.bib, LITERATURE_REVIEW.md, MODEL_EQUATIONS.md, MODEL_REGISTRY.json,
+  ASSUMPTIONS_REGISTER.md, DATASET_PROVENANCE.md, VERIFICATION_MATRIX.md, VALIDATION_REPORT.md,
+  SCIENTIFIC_LIMITATIONS.md, THIRD_PARTY_LICENSES.md) covering all three divisions, written only from sources that have
+  been read.
 
 ## Not doing
 
 - Claiming compliance with or certification to any standard.
 - Tuning any assumption to reduce a validation error.
-- Removing Level 0: it stays as the transparent textbook model and the baseline Level 1 is compared with.
+- Removing Level 0 or any working feature to simplify development.
+- Launching an unfinished division or module as if it were complete.

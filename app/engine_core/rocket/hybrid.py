@@ -82,21 +82,27 @@ def hybrid_motor(
     t, I, I_vac, m_fuel = 0.0, 0.0, 0.0, 0.0
     curve, warnings = [], set()
     pc = 3e6
+    clamped_time = 0.0
     while t <= t_burn_ox + 1e-9 and rp < r_max:
         G = mox_port / (math.pi * rp * rp)
         r = F.a * G ** F.n
         mf = F.density * r * 2 * math.pi * rp * grain_length_m * ports
         of = ox_mass_flow_kg_s / mf
         if of < of_lo or of > of_hi:
-            warnings.add(f"O/F reaches {of:.1f}, outside the chemistry tables' {of_lo:g} to {of_hi:g}; the performance is held at the edge.")
+            warnings.add(f"O/F reaches {of:.1f}, outside the chemistry tables' {of_lo:g} to {of_hi:g}. Performance there was "
+                         "evaluated at the table edge, so this result is outside the model's range and marked invalid.")
+            clamped_time += dt
         of_c = min(of_hi, max(of_lo, of))
         mdot = ox_mass_flow_kg_s + mf
-        for _ in range(5):
+        # fixed point Pc = mdot c*(O/F, Pc) / At; c* depends weakly on Pc, so this contracts quickly
+        for _ in range(60):
             pc_new = mdot * eta_cstar * cstar_ideal(pair, of_c, min(35e6, max(0.5e6, pc))) / At
-            if abs(pc_new - pc) < 1e3:
-                pc = pc_new
-                break
+            done = abs(pc_new - pc) <= 1e-7 * pc_new
             pc = pc_new
+            if done:
+                break
+        else:
+            raise ValueError(f"Chamber pressure did not converge at t = {t:.2f} s.")
         if not 0.5e6 <= pc <= 35e6:
             raise ValueError(f"Chamber pressure {pc / 1e6:.2f} MPa is outside the 0.5 to 35 MPa the chemistry covers; change the throat or the flow.")
         try:
@@ -135,4 +141,7 @@ def hybrid_motor(
         "initial_flux_kg_m2_s": G0_flux, "final_port_diameter_m": 2 * rp, "burned_through": burned_through,
         "fuel_left_kg": F.density * grain_length_m * math.pi * (R * R - ports * rp * rp) if not burned_through else 0.0,
         "exit_diameter_m": throat_diameter_m * math.sqrt(area_ratio), "warnings": sorted(warnings), "curve": curve,
+        "valid": clamped_time == 0.0,
+        "invalid_reason": None if clamped_time == 0.0 else
+            f"O/F left the chemistry tables for {min(clamped_time, burn):.1f} s of the {burn:.1f} s burn.",
     }

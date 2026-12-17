@@ -138,6 +138,20 @@ def liquid_performance(
     F_vac = f_vac_per_At * At
     F = lambda pa: F_vac - pa * Ae  # noqa: E731
 
+    # Frozen-chemistry limit at the same nozzle, efficiencies and sizing: the true performance lies between this and
+    # the shifting-equilibrium figures above (finite-rate recombination is not modelled), so both are reported.
+    ef = expansion(pair, of, pc_Pa, frozen=True)
+    xtf, Gtf = _throat(ef)
+    xsf, ysf = _supersonic(ef, xtf, Gtf)
+    if ye > ysf[-1]:
+        isp_vac_frozen = None
+    else:
+        xef = float(np.interp(ye, ysf, xsf))
+        _, _, dhf = _at(ef, xef)
+        uef = math.sqrt(2.0 * dhf)
+        cf_vac_f = (lam * uef + math.exp(xef) * pc_Pa / (_density(ef, xef) * uef)) * Gtf / pc_Pa
+        isp_vac_frozen = eta_cstar * (pc_Pa / Gtf) * cf_vac_f / G0
+
     ox, fu = (tables()["pairs"][pair][k] for k in ("ox", "fuel"))
     rho_ox, rho_fu = reactant(ox)["rho"], reactant(fu)["rho"]
     try:
@@ -172,6 +186,8 @@ def liquid_performance(
         "thrust_ambient_N": F(ambient_Pa),
         "ambient_pressure_Pa": ambient_Pa,
         "isp_vacuum_s": F_vac / mdot / G0,
+        "isp_vacuum_frozen_s": isp_vac_frozen,
+        "chemistry_model": "shifting equilibrium (upper limit); frozen-composition figure given as the lower limit",
         "isp_sea_level_s": F(P_SEA_LEVEL) / mdot / G0,
         "isp_ambient_s": F(ambient_Pa) / mdot / G0,
         "cf_vacuum": F_vac / (pc_Pa * At),

@@ -1,6 +1,8 @@
 # ThrustLab: build plan
 
 > **Status:** living document, updated at the end of each session.
+> **Platform programme:** ThrustLab is one of three divisions with equal priority in the DAS LABS research-platform
+> plan (`docs/platform/`). Its audit is ENGINEERING_AUDIT.md section T; its later phases are in DEVELOPMENT_ROADMAP.md.
 > **Progress:** Phases 1 to 4 done (liquid core, cycles, solid / hybrid / electric solvers, API and console); phase 5
 > (3D) done for the liquid engines. Next: 3D for solids, hybrids and electric, then launch (phase 6).
 
@@ -102,3 +104,10 @@ Pages: `/thrust/` console (like `/piston/`), `/thrust/3d/` viewer, a portal card
   for xenon). Runs until thrust and the charge-exchange population settle. NSTAR: 95 mN vs model 92 mN, 17 deg
   divergence, 1.3 % charge exchange. SPT-100: 86 vs 83 mN, 45 deg, 4.8 %, 1.4 % backflow. Beam starting angles are
   typical per type (set so SPT-100 gives its measured ~45 deg); exit sizes from typical current densities.
+- 2026-12-17: **Platform audit (ENGINEERING_AUDIT.md, section T).** Frozen-composition expansion added to
+  `build_rocket_tables.py` and the tables (shifting data byte-identical, 212 KB). `liquid_performance` reports
+  `isp_vacuum_frozen_s`; the console shows the frozen-to-shifting range as a metric and a validation column, and says
+  in words that this bracket (3.8 to 6.1 % ideal) is wider than the errors in the table. Verified table interpolation
+  (<= 0.10 %) and the expansion grid (<= 0.08 %) against direct Cantera (`tests/test_rocket_verification.py`).
+  Hybrid: O/F outside the tables now marks the result invalid ("Outside model range"), and chamber pressure converges
+  to 1e-7 or raises. Solid: Summerfield separation warning. Hero and footer copy name all four families.

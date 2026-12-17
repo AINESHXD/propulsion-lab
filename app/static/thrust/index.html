@@ -53,15 +53,15 @@
           <p class="eyebrow"><span class="num">01</span> ThrustLab · rocket engines</p>
           <h1 class="hero-title">Rocket engines, <br /><span class="accent">propellant to plume.</span></h1>
           <p class="hero-sub">
-            A liquid rocket engine solver. Pick the propellants, chamber pressure and nozzle, and read thrust and
-            specific impulse from sea level to vacuum. The chamber is burned in chemical equilibrium, the gas expands
-            in shifting equilibrium through the bell, and the turbopumps are balanced for the cycle you choose, with
-            what each cycle costs. Every assumption is stated.
+            Liquid, solid, hybrid and electric rocket engines. Pick the propellants, chamber pressure and nozzle, and
+            read thrust and specific impulse from sea level to vacuum. The chamber is burned in chemical equilibrium,
+            the gas expands through the bell with the frozen and shifting-equilibrium limits both shown, and the
+            turbopumps are balanced for the cycle you choose. Every assumption is stated.
           </p>
           <div class="hero-stats" aria-label="Capability summary">
             <div class="hero-stat"><div class="hero-stat-label">Propellant pairs</div><div class="hero-stat-value">7</div></div>
             <div class="hero-stat"><div class="hero-stat-label">Engine cycles</div><div class="hero-stat-value">6</div></div>
-            <div class="hero-stat"><div class="hero-stat-label">Real engines checked</div><div class="hero-stat-value">7</div></div>
+            <div class="hero-stat"><div class="hero-stat-label">Liquid engines checked</div><div class="hero-stat-value">7</div></div>
             <div class="hero-stat"><div class="hero-stat-label">Worst Isp error</div><div class="hero-stat-value" id="worstErr">3<span class="hero-stat-unit">%</span></div></div>
           </div>
         </div>
@@ -408,7 +408,7 @@
         <div class="section-header">
           <p class="eyebrow"><span class="num">03</span> Validation <span class="rule"></span> Published engines</p>
           <h2 class="section-title" id="valHeading">Checked against real engines.</h2>
-          <p class="section-sub">Each engine run through its own cycle at its published operating point, computed live by the same solver. Select a row to load it.</p>
+          <p class="section-sub">Each engine run through its own cycle at its published operating point, computed live by the same solver. The chemistry range shows how much the answer depends on the nozzle chemistry alone: frozen composition gives 4 to 6% less vacuum Isp than shifting equilibrium, more than the errors in this table, and the default c* efficiencies are typical values, not measured per engine. Select a row to load it.</p>
         </div>
         <div class="card">
           <div class="state-wrap"><table class="state-table" id="valTbl"><tbody><tr><td class="l">Computing…</td></tr></tbody></table></div>
@@ -435,17 +435,17 @@
 
     <footer class="mission-footer">
       <div class="mission-footer-grid">
-        <div class="footer-block"><strong>DAS LABS</strong>ThrustLab, a liquid rocket engine simulator. Reduced-order, educational physics with every assumption stated. In development.</div>
+        <div class="footer-block"><strong>DAS LABS</strong>ThrustLab, a rocket engine simulator: liquid, solid, hybrid and electric. Reduced-order, educational physics with every assumption stated. In development.</div>
         <div class="footer-block"><strong>Labs</strong><a href="/lab/">PropulsionLab</a><br /><a href="/piston/">PistonLab</a><br /><a href="/">DAS LABS</a></div>
         <div class="footer-block"><strong>This page</strong><a href="#validation">Validation</a><br /><a href="#methodology">Methodology</a><br /><a href="/lab/privacy.html">Privacy</a></div>
       </div>
     </footer>
 
     <script src="/lab/thrust/cfd.js?v=20261201-st" defer></script>
-    <script src="/lab/thrust/thrust.js?v=20261201-st" defer></script>
+    <script src="/lab/thrust/thrust.js?v=20261217-frz" defer></script>
     <script src="/lab/thrust/nozzle-cfd.js?v=20261201-st2" defer></script>
     <script src="/lab/thrust/solid.js?v=20261202-nogr" defer></script>
-    <script src="/lab/thrust/hybrid.js?v=20261201-nogr" defer></script>
+    <script src="/lab/thrust/hybrid.js?v=20261217-val" defer></script>
     <script src="/lab/thrust/plume.js?v=20261201-gl3" defer></script>
     <script src="/lab/thrust/electric.js?v=20261201-pl" defer></script>
   </body>

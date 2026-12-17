@@ -196,6 +196,7 @@ def solid_motor(
     cstar = P.cstar * P.eta_cstar
     # a conical nozzle loses (1 - cos a) / 2 of its axial momentum; a contoured (bell) nozzle gives its own factor
     lam = divergence if divergence is not None else 0.5 * (1 + math.cos(math.radians(half_angle_deg)))
+    separated_steps = 0
     wmax = max(s.web() for s in segments)
     K = P.density * P.r_ref * P.p_ref ** (-P.n) * cstar / At
     t = 0.0
@@ -223,7 +224,10 @@ def solid_motor(
         cf, pr = thrust_coefficient(P.gamma, area_ratio, pc, ambient_Pa)
         cf_vac, _ = thrust_coefficient(P.gamma, area_ratio, pc, 0.0)
         eff = lam * P.eta_cf
-        F = max(0.0, eff * cf * pc * At)
+        F_raw = eff * cf * pc * At
+        if pr * pc < 0.4 * ambient_Pa:
+            separated_steps += 1
+        F = max(0.0, F_raw)
         mdot = P.density * r * Ab
         if prev is not None:
             dt = (w - prev["web_m"]) / (0.5 * (r + prev["burn_rate_m_s"]))
@@ -250,6 +254,7 @@ def solid_motor(
         "throat_diameter_m": throat_diameter_m, "area_ratio": area_ratio, "exit_diameter_m": throat_diameter_m * math.sqrt(area_ratio),
         "cstar_m_s": cstar, "gamma": P.gamma, "chamber_temperature_K": P.T_c, "web_m": wmax,
         "impulse_class": impulse_class(I), "curve": curve,
+        "separated_steps": separated_steps,
     }
 
 

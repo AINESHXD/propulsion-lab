@@ -69,8 +69,10 @@ def _bracket(xs: list[float], x: float, what: str) -> tuple[int, float]:
     return i, (x - xs[i]) / (xs[i + 1] - xs[i])
 
 
-def expansion(pair: str, of: float, pc_Pa: float) -> Expansion:
-    """Interpolated chamber and expansion for a propellant pair at mixture ratio ``of`` and chamber pressure."""
+def expansion(pair: str, of: float, pc_Pa: float, frozen: bool = False) -> Expansion:
+    """Interpolated chamber and expansion for a propellant pair at mixture ratio ``of`` and chamber pressure.
+
+    ``frozen=True`` gives the frozen-composition expansion (the lower chemistry limit) instead of shifting equilibrium."""
 
     t = tables()
     if pair not in t["pairs"]:
@@ -83,7 +85,14 @@ def expansion(pair: str, of: float, pc_Pa: float) -> Expansion:
     def corner(a: int, b: int) -> tuple[np.ndarray, np.ndarray]:
         c = p["grid"][a][b]
         ch = c["chamber"]
-        return np.array([ch["T"], ch["M"], ch["gamma"]]), np.array(c["exp"], dtype=float)
+        if frozen:
+            if "frz" not in c:
+                raise CycleCalculationError("These propellant tables have no frozen expansion; rebuild them.")
+            f = np.array(c["frz"], dtype=float)
+            ex = np.column_stack([f[:, 0], np.full(len(f), ch["M"]), f[:, 1]])
+        else:
+            ex = np.array(c["exp"], dtype=float)
+        return np.array([ch["T"], ch["M"], ch["gamma"]]), ex
 
     (c00, e00), (c01, e01), (c10, e10), (c11, e11) = corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)
     w = [(1 - u) * (1 - v), (1 - u) * v, u * (1 - v), u * v]

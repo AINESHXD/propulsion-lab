@@ -6,7 +6,8 @@ For each propellant pair, mixture ratio (O/F) and chamber pressure, the chamber 
 constant-pressure equilibrium from the reactants as stored (cryogens and storables at their liquid enthalpy of
 formation), then expanded isentropically in shifting equilibrium through a list of pressure ratios. Each expansion
 point keeps the temperature, mean molar mass and enthalpy drop, which is all the runtime solver needs: velocity from
-the enthalpy drop, density from the ideal-gas law, and area ratio from continuity.
+the enthalpy drop, density from the ideal-gas law, and area ratio from continuity. A second, frozen expansion (chamber
+composition held fixed) is stored beside it as the other chemistry limit.
 
 Writes app/engine_core/rocket/data/liquid_tables.json.gz.
 """
@@ -79,6 +80,7 @@ def chamber_and_expansion(g: ct.Solution, ox: dict, fu: dict, of: float, pc: flo
     g.HP = h_reac, pc
     g.equilibrate("HP")
     h0, s0 = g.enthalpy_mass, g.entropy_mass
+    Tc, Yc = g.T, g.Y.copy()
     cham = dict(T=round(g.T, 1), M=round(g.mean_molecular_weight, 4), gamma=round(g.cp / g.cv, 4))
     pts = []
     for r in PR:
@@ -86,7 +88,15 @@ def chamber_and_expansion(g: ct.Solution, ox: dict, fu: dict, of: float, pc: flo
             g.SP = s0, pc * r
             g.equilibrate("SP")
         pts.append([round(g.T, 1), round(g.mean_molecular_weight, 4), round(max(0.0, h0 - g.enthalpy_mass))])
-    return dict(chamber=cham, exp=pts)
+    # Frozen limit: chamber composition held fixed through the nozzle (no recombination). Real nozzles lie between
+    # this and the shifting-equilibrium expansion above, so the two bracket the chemistry. Molar mass is constant.
+    frz = []
+    for r in PR:
+        g.TPY = Tc, pc, Yc
+        if r < 1.0:
+            g.SP = s0, pc * r
+        frz.append([round(g.T, 1), round(max(0.0, h0 - g.enthalpy_mass))])
+    return dict(chamber=cham, exp=pts, frz=frz)
 
 
 def main() -> None:

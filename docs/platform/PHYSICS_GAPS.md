@@ -1,5 +1,23 @@
 # Physics gaps
 
+Covers all three divisions. Each has the same fidelity ladder, so that "Level 1" means a comparable step in every
+lab, not a label that suits whichever lab is being worked on.
+
+## Fidelity ladder
+
+| Level | PropulsionLab (gas turbines) | ThrustLab (rockets) | PistonLab (reciprocating) |
+|---|---|---|---|
+| 0 | Constant cp, two gases (current default) | Ideal-gas, constant gamma nozzle relations (current for solids) | Air-standard Otto/Diesel |
+| 1 | Variable-property ideal gas, frozen complete-combustion products (**turbojet done**) | Tabulated equilibrium chamber; frozen **and** shifting expansion as bounds (**liquids and hybrids done**) | Crank-angle first-law march, Wiebe heat release, variable properties |
+| 2 | Equilibrium products from offline tables | Finite-rate estimate (sudden-freezing point), boundary-layer and divergence losses computed rather than assumed | Two-zone combustion with burned/unburned properties |
+| 3 | Component maps from user data with provenance, cooled turbines | Axisymmetric method of characteristics / Euler with real-gas exit, regenerative cooling heat flux | Quasi-dimensional with in-cylinder flow and knock chemistry |
+
+Where PistonLab sits on this ladder is not settled. `piston/cycle.py`'s docstring says "single zone" and "constant
+specific heats", while `cycle.py`, `thermo.py` and `limits.py` also refer to a two-zone treatment, and the home page
+advertises two-zone combustion. The P0-1 audit will settle it from the code, and the copy will be corrected to match.
+
+## PropulsionLab
+
 What the solvers do not model, ranked by how much it changes the answers a user is shown. "Effect" is measured where
 a measurement exists in this repository; otherwise it says "not quantified" and names the check that would quantify it.
 No literature magnitudes are quoted that have not been checked against a source.
@@ -18,8 +36,6 @@ No literature magnitudes are quoted that have not been checked against a source.
 | 10 | Station states hold T and p only | `types.py` | No exergy, no species check, no property propagation in Level 0 | n/a | Level 1 station state (done) |
 | 11 | No Reynolds-number or tip-clearance effects | component efficiencies | Altitude performance at fixed efficiency | not quantified | Map scaling, Level 2+ |
 | 12 | Emissions calibrated to the quantity they are compared with | `emissions.py` | The EINOx band agreement cannot count as validation | n/a | Separate calibration and validation sets |
-| 13 | PistonLab: single-zone combustion, no knock chemistry | `piston/cycle.py` | Knock is flagged by limit checks, not predicted | n/a | Two-zone model; ignition-delay correlation with a cited source |
-| 14 | ThrustLab CFD: inviscid, frozen gamma | `cfd.js` | No boundary layer or separation; overexpanded separation is not captured | partially (thrust within about 6 % of the 1D model on test cases) | Documented limitation; not planned for the browser solver |
 
 ## The two measured points (gap 1 and 2)
 
@@ -43,3 +59,24 @@ so the turbine drops less temperature for the same work and leaves more enthalpy
 These are differences between two models, not errors against an engine. They indicate (do not prove) that part of the
 +19 % TSFC bias in the 26-engine comparison comes from the property model; that can be tested only once the turbofan
 runs at Level 1 (roadmap item P2-1).
+
+## ThrustLab
+
+| # | Gap | Where | Effect on reported results | Measured? | Fix (level) |
+|---|---|---|---|---|---|
+| R1 | Real nozzle chemistry lies between frozen and shifting; only shifting was shown | `liquid.py` | Ideal vacuum Isp moves 3.8 to 6.1 % across the gallery (ENGINEERING_AUDIT T1) | yes | Both limits now shown (Level 1); finite-rate estimate (Level 2) |
+| R2 | c* efficiency and divergence are assumed, not computed | `liquid.py` ETA_CSTAR, bell 0.985 | Isp scales directly with eta_c*: one point of efficiency is one point of Isp | by construction | UQ over eta_c*; Level 2 loss models with cited correlations |
+| R3 | Turbine gas properties representative | `cycles.py` | Gas-generator flow and the closed-cycle Pc ceilings depend on them | not quantified; check: sensitivity of GG flow to turbine cp and gamma | Compute from the same tables (fuel- or oxygen-rich preburner equilibrium) |
+| R4 | Solids at constant gamma, no erosive burning, quasi-steady | `solid.py` | Start and tail-off instantaneous; high-Kn motors with narrow ports under-predict early pressure | not quantified | Erosive burning (Lenoir-Robillard form, with its cited constants), chamber filling ODE |
+| R5 | No two-phase flow losses computed for aluminised solids | `solid.py` eta_cf | Folded into an assumed nozzle efficiency | n/a | Particle-lag loss estimate at Level 2 |
+| R6 | Hybrid regression constants representative; no scale effects | `hybrid.py` | Regression rate error propagates to O/F shift and Isp | not quantified | UQ over a and n; validation against a published firing with its source |
+| R7 | No regenerative cooling or wall heat flux | none | Coolant temperature rise and expander power ceiling are not computed from heat transfer | n/a | Bartz-type convective coefficient along the nozzle, coolant energy balance (Level 3) |
+| R8 | No combustion stability, no transients | none | Start-up shown only in the Euler CFD (inviscid) | n/a | Out of scope for now; stated |
+| R9 | Electric: one efficiency set per type, plume divergence calibrated | `electric.py`, `plume.js` | NSTAR/NEXT agreement partly a fit; SPT-100 divergence a fit | yes (stated) | Separate calibration and validation thrusters |
+| R10 | Euler CFD inviscid, one effective gamma, single grid | `cfd.js` | No boundary layer or separation physics beyond what inviscid flow shows | partially | Grid-convergence study (V-NUM-1); limitation stated |
+
+## PistonLab
+
+Not yet audited in this depth (ENGINEERING_AUDIT.md, status table). The gaps listed earlier for PistonLab (single-zone
+combustion, knock flagged rather than predicted) come from the code's own descriptions and still need checking
+against the code in the P0-1 audit.

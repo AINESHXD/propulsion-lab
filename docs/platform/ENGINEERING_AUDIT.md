@@ -1,6 +1,15 @@
 # Engineering audit: PropulsionLab, PistonLab, ThrustLab
 
-Physics and numerical audit, 2026-12-17, against commit `9625215`. It complements `docs/AUDIT.md` (2026-10-02),
+Scope: all three DAS LABS divisions, with equal priority. PropulsionLab (gas turbines and ramjets), PistonLab
+(reciprocating engines), ThrustLab (rocket and spacecraft propulsion: liquid, solid, hybrid, electric).
+
+| Division | Audit status |
+|---|---|
+| PropulsionLab | Done (sections A to D below) |
+| ThrustLab | Done (section T below), 2026-12-17 |
+| PistonLab | **Not yet done in this depth.** Only the classification row below has been checked. It is the next audit item (roadmap P0-1), with the same depth as the other two |
+
+Physics and numerical audit, 2026-12-17, against commit `9625215` (PropulsionLab) and `7dd78ad` (ThrustLab). It complements `docs/AUDIT.md` (2026-10-02),
 which covered performance, accessibility and deployment and deliberately left the physics out of scope.
 
 Every finding cites the code it rests on. Findings are ranked by scientific significance first, then severity.
@@ -148,3 +157,92 @@ measured flow fields, and the pages say so.
 - Map look-ups outside the grid set `converged = false` and add a warning (`map_matching.py:241-252`) rather than
   reporting a clamped point as matched. That is the behaviour the brief asks for.
 - Input bounds are enforced by Pydantic before any physics runs.
+
+
+## T. ThrustLab
+
+Inspected: `app/engine_core/rocket/*.py`, `scripts/build_rocket_tables.py`, `app/schemas_rocket.py`,
+`app/static/thrust/*.js`, `THRUSTLAB_PLAN.md`. The direction in THRUSTLAB_PLAN.md is kept: chemistry offline in
+tables, solvers online, every figure from a solver, real engines as the validation gallery.
+
+### What is physics and what is assumption
+
+| Module | Classification | Basis |
+|---|---|---|
+| `thermo.py` + `liquid_tables.json.gz` | Physical model, tabulated | Cantera HP equilibrium chamber; isentropic expansion in shifting equilibrium **and now frozen composition**, 7 pairs x O/F x 7 Pc, bilinear interpolation (O/F, ln Pc) |
+| `liquid.py` | Physical model with typical efficiencies | Throat from the mass-flux maximum, area ratio from continuity, c* and Cf; eta_c* defaults per propellant pair are typical values, not per engine |
+| `cycles.py` | Physical model with representative gas data | Turbopump shaft power balance per cycle; turbine gas cp and gamma are representative values per propellant and side |
+| `solid.py` | Physical model, published propellant data, constant gamma | Saint-Robert burn law, exact grain geometry (distance transform for stars), quasi-steady Pc, ideal Cf at a two-phase effective gamma |
+| `hybrid.py` | Empirical regression, physical chemistry | Marxman-form r = a G^n with representative a, n; c* and Cf from the liquid tables |
+| `electric.py` | Physical relations, typical efficiencies | Electrostatic acceleration; one efficiency set per thruster type |
+| `cfd.js` | Physical model, verified against the 1D solver only | 2D axisymmetric Euler (MUSCL/HLLC/RK2), single effective gamma |
+| `plume.js` | Physical model, partly calibrated | Hybrid PIC; Hall beam starting angle set so SPT-100 reproduces its ~45 deg divergence |
+
+### Findings
+
+**T1. The frozen/shifting chemistry bracket is wider than the reported validation agreement.** Rank 1 for ThrustLab.
+Significance high, severity high (credibility), complexity M. Validation: none needed for the statement, which is
+a measurement. Ideal vacuum Isp at each gallery engine's own conditions, from direct Cantera solves:
+
+| Engine | Shifting | Frozen | Frozen vs shifting | Published |
+|---|---|---|---|---|
+| RS-25 | 462.8 | 445.4 | -3.8 % | 452.3 |
+| RD-180 | 358.5 | 336.4 | -6.1 % | 338.0 |
+| Raptor 2 | 367.9 | 346.1 | -5.9 % | 347.0 |
+| RL10B-2 | 481.4 | 452.8 | -5.9 % | 465.5 |
+| Merlin 1D | 336.6 | 321.4 | -4.5 % | 311.0 |
+| F-1 | 334.4 | 319.9 | -4.3 % | 304.0 |
+| Vulcain 2 | 459.1 | 438.6 | -4.5 % | 431.0 |
+
+(ideal: no c* efficiency, no divergence loss, no cycle). The console reported "all seven within 3 %" using shifting
+equilibrium with typical eta_c* defaults. That agreement is real but conditional: the chemistry assumption alone moves
+the answer by more than the error. Real nozzles lie between the two limits (finite-rate recombination).
+**Status: frozen expansion added to the tables, runtime and console ("Chemistry range" column and metric); the
+validation section now says this in words.** Next: a finite-rate (Bray sudden-freezing) estimate, Level 2.
+
+**T2. The hybrid solver clamped O/F to the table edge and still returned a normal result.** Rank 2. Severity high
+(brief rule), complexity S. `hybrid.py:92`: when O/F left the tables, performance was evaluated at the edge with
+only a warning. **Status: fixed. The result now carries `valid: false` and the time spent outside the tables, and
+the console shows "Outside model range".**
+
+**T3. The hybrid chamber-pressure iteration had no convergence check.** Rank 3. Severity medium, complexity S.
+`hybrid.py:94`: five fixed-point passes, then on regardless. **Status: fixed. Up to 60 passes to a 1e-7 relative
+tolerance; raises if not converged.**
+
+**T4. Solid motors had no separation check, and negative thrust was clamped to zero.** Rank 4. Severity medium,
+complexity S. `solid.py:226`. **Status: fixed. A Summerfield warning is raised when it applies, and it says that
+negative attached-flow thrust is shown as zero.**
+
+**T5. Calibrated figures sit beside predicted ones in validation tables.** Rank 5. Severity medium, complexity S.
+RSRM burn time and peak pressure were fitted (stated in `gallery.py`). The Hall plume divergence was set to match
+SPT-100. Ion efficiencies sit close to NSTAR's and NEXT's own. None of these can count as validation. The code
+comments say so; VALIDATION_PLAN.md now separates them.
+
+**T6. Table interpolation and the pressure-ratio grid were never verified.** Rank 6. Complexity S. **Status:
+done. Interpolation against direct Cantera at each engine's off-grid O/F and Pc: <= 0.10 % on c* and Isp. 28-point
+grid against 170 points: <= 0.08 % on Isp.** Both are far below T1. Tests in `tests/test_rocket_verification.py`.
+
+**T7. Turbine gas properties and eta_c* defaults are representative values without a traceable table.** Rank 7.
+Complexity M (finding and reading the sources). Until then they are labelled as typical values, and the uncertainty
+analysis (roadmap) must vary them.
+
+**T8. Solid ballistics are Level 0: constant gamma, no erosive burning, no ignition transient or tail-off
+dynamics, quasi-steady Pc.** Rank 8. Complexity M to L.
+
+**T9. ThrustLab CFD has no grid-convergence study.** Rank 9. Complexity M. It is checked against the 1D model at
+one grid only.
+
+**T10. No regenerative cooling or wall heat flux model.** Rank 10 (the domain equivalent of PropulsionLab's
+turbine cooling and PistonLab's wall heat transfer). Complexity L. The 3D model draws cooling channels; no number
+behind them is computed yet.
+
+**T11. Hero copy is stale:** "A liquid rocket engine solver", while the console also does solid, hybrid and
+electric. Complexity S. **Status: fixed (hero, hero stat label "Liquid engines checked", footer). The page stays
+noindex and marked in development until phase 6.**
+
+### Not found in ThrustLab
+
+- Electric thruster relations match their stated equations; `mission()` is the ideal rocket equation and says so.
+- Out-of-range O/F, Pc and area ratio in the liquid solver already raise (`thermo._bracket`) rather than
+  extrapolating.
+- Separation in the liquid solver is flagged and shown in the console.

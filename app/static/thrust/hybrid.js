@@ -47,7 +47,8 @@
     try {
       const b = body(), r = await api("/thrust/hybrid", b, ctl.signal);
       last = { r, b };
-      $("hWarn").innerHTML = r.warnings.map((w) => `<div class="limit"><b>Note</b><span>${esc(w)}</span></div>`).join("");
+      $("hWarn").innerHTML = (r.valid === false ? `<div class="limit warning"><b>Outside model range</b><span>${esc(r.invalid_reason)} Treat the figures below as indicative only.</span></div>` : "") +
+        r.warnings.map((w) => `<div class="limit"><b>Note</b><span>${esc(w)}</span></div>`).join("");
       render();
     } catch (e) {
       if (e.name === "AbortError") return;
