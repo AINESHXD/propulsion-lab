@@ -743,6 +743,23 @@ def simulate_turbojet(inputs: TurbojetInput) -> TurbojetOutput:
     return run_turbojet_simulation(inputs)
 
 
+@app.post("/simulate/turbojet/fidelity-compare")
+def simulate_turbojet_fidelity_compare(inputs: TurbojetInput) -> dict[str, Any]:
+    """Level 0 (constant cp) and Level 1 (NASA-polynomial variable properties) for the same inputs.
+
+    Level 1 needs no Cantera, so it runs the same on the hosted site as locally. It refuses features it does not
+    model yet (afterburner, bleed, cooling, inlet-area mass flow) with a 400 rather than ignoring them."""
+
+    from app.engine_core.thermo.cycle_l1 import compare_levels
+
+    try:
+        return compare_levels(inputs.to_cycle_inputs())
+    except CycleCalculationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/simulate/turbojet/sweep", response_model=TurbojetSweepOutput)
 def simulate_turbojet_sweep(inputs: TurbojetSweepInput) -> TurbojetSweepOutput:
     """Run a one-parameter sweep for the v1 educational turbojet cycle."""

@@ -605,9 +605,9 @@
                   <input name="use_inlet_area_mass_flow" type="checkbox" />
                   Estimate ṁ from inlet area
                 </label>
-                <label class="checkbox-line" title="Recompute compressor, turbine and nozzle temperatures with temperature-dependent (Cantera) gas properties, alongside the constant-cp deck.">
+                <label class="checkbox-line" title="Recompute compressor, turbine and nozzle temperatures with temperature-dependent ideal-gas properties (Cantera), alongside the constant-cp deck. Thrust and TSFC still come from the constant-cp cycle.">
                   <input name="real_gas" type="checkbox" />
-                  Real-gas cycle (variable cp)
+                  Variable-cp temperatures (ideal gas)
                 </label>
                 <button type="submit" class="primary-button" id="runSimulationButton">Run cycle</button>
               </div>
@@ -1744,7 +1744,7 @@
       </div>
     </footer>
 
-    <script src="/lab/app.js?v=20261012-canvas"></script>
+    <script src="/lab/app.js?v=20261217-seq"></script>
     <script src="/lab/tour.js?v=20261103-jet3d"></script>
     <script src="/lab/help.js?v=20260603-trans"></script>
     <script src="/lab/casestudies.js?v=20260603-dedash"></script>

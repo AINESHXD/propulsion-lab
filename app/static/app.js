@@ -2175,6 +2175,10 @@ function renderAdvancedDetail(result) {
   }
 }
 
+/* Generation counter for cycle runs. Each run and each engine switch bumps it, so a response that lands after
+ * a newer request (or after the user moved to another engine) is discarded instead of overwriting the display. */
+let cycleRunSeq = 0;
+
 async function runAdvancedSimulation() {
   const config = advancedEngineConfigs[selectedEngine];
   const inputs = readAdvancedInput();
@@ -2183,7 +2187,10 @@ async function runAdvancedSimulation() {
     updateAdvancedWarnings(errors);
     return undefined;
   }
+  const seq = ++cycleRunSeq;
   const result = await postJson(config.route, inputs);
+  // A newer run, or an engine switch, happened while this one was in flight: drop the stale result.
+  if (seq !== cycleRunSeq) return undefined;
   lastResult = result;
   updateAdvancedMetrics(result);
   updateAdvancedWarnings([...cautions, ...(result.warnings || [])]);
@@ -2201,6 +2208,7 @@ async function runAdvancedSimulation() {
 
 function selectEngine(engineType) {
   const previousEngine = selectedEngine;
+  if (previousEngine !== engineType) cycleRunSeq++;
   selectedEngine = engineType;
   $("#engineModeLabel").textContent = engineLabels[engineType];
   if ($("#appTitle")) $("#appTitle").textContent = `${engineLabels[engineType]} cycle`;
@@ -2237,7 +2245,9 @@ async function runSimulation() {
     updateWarnings(errors);
     return undefined;
   }
+  const seq = ++cycleRunSeq;
   const result = await postJson("/simulate/turbojet", inputs);
+  if (seq !== cycleRunSeq) return undefined;
   lastResult = result;
   updateMetrics(result);
   updateWarnings([...cautions, ...(result.warnings || [])]);
@@ -2294,14 +2304,14 @@ function updateRealGasPanel(result) {
       <thead><tr>
         <th>Stn</th><th>Station</th>
         <th>Const-c<sub>p</sub> [${u}]</th>
-        <th>Real-gas [${u}]</th>
+        <th>Variable-c<sub>p</sub> [${u}]</th>
         <th>Δ [${u}]</th><th>Δ%</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
   const src = rg.source === "cantera"
     ? "Variable-cₚ properties from Cantera (frozen burned-gas composition through the hot section)."
-    : "Cantera not installed, so values fell back to the constant-cₚ model, so the columns match.";
+    : "Cantera is not installed on this server, so the values fell back to the constant-cₚ model and the columns match. Variable-cₚ temperatures are not available here.";
   const cpMean = rg.compressor_cp_mean_J_per_kg_K;
   const cpTxt = Number.isFinite(cpMean)
     ? ` Mean compressor cₚ ≈ ${numberFormat(cpMean, 0)} J/kg·K.`
@@ -2309,7 +2319,8 @@ function updateRealGasPanel(result) {
   if (note) {
     note.textContent =
       `${src}${cpTxt} The core station table above is unchanged; this is an additive, ` +
-      `side-by-side correction for the same component work and pressure ratios.`;
+      `side-by-side correction for the same component work and pressure ratios. Thrust and TSFC are not recomputed; ` +
+      `this is an ideal gas with temperature-dependent cₚ, not a real-gas (compressibility) model.`;
   }
 }
 

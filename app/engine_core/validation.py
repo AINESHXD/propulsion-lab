@@ -22,9 +22,10 @@ identically to all 26 engines**. Nothing is fitted per engine. A model that
 only matches after per-engine tuning has demonstrated nothing, so the numbers
 this module reports include whatever systematic error that costs.
 
-Because one fixed turbine temperature is applied to engines spanning the 1960s
-to the 2010s — a period over which real turbine inlet temperatures rose by
-several hundred kelvin — a systematic offset is expected. The point of the
+Turbine inlet temperature is not published either. It is set by one fixed
+rule tied to published pressure ratio (``turbine_inlet_temperature_for``),
+which cannot capture how far individual engines depart from the trend over
+1968 to 2016, so a systematic offset is expected. The point of the
 exercise is the *trend*: whether the solver tracks certified TSFC across a
 sixteen-fold range of bypass ratio and a fourfold range of pressure ratio.
 """

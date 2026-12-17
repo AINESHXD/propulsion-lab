@@ -1,0 +1,150 @@
+# Engineering audit: PropulsionLab, PistonLab, ThrustLab
+
+Physics and numerical audit, 2026-12-17, against commit `9625215`. It complements `docs/AUDIT.md` (2026-10-02),
+which covered performance, accessibility and deployment and deliberately left the physics out of scope.
+
+Every finding cites the code it rests on. Findings are ranked by scientific significance first, then severity.
+Complexity is S (hours), M (days), L (weeks). "Validation" says what evidence a fix needs before release.
+
+## Baseline (measured)
+
+| Quantity | Value | How measured |
+|---|---|---|
+| Test suite | 938 passing | `.venv/Scripts/python -m pytest -q` |
+| 26-engine TSFC library, mean signed error | +19.2 % (95 % bootstrap interval +16.9 to +21.3) | `engine_core.validation.summarise(run_all())` |
+| Same, worst absolute error | 29.4 % | as above |
+| Same, Spearman rank correlation | 0.86 (0.61 to 0.97) | as above |
+| Full 26-engine run time | 0.12 s | wall clock, one process |
+| Cantera on the deployed site | not installed | `requirements-prod.txt` |
+
+## What is genuine physics and what is assumption
+
+| Module | Classification | Basis |
+|---|---|---|
+| `turbojet.py`, `turbofan.py`, `turboprop.py`, `ramjet.py`, `scramjet.py` | Physical model, constant properties | Station-by-station 1D cycle, two fixed gases (cold 1004 J/kg K, gamma 1.4; hot 1150 J/kg K, gamma 1.33) |
+| `real_gas.py`, `gas_service.py` | Physical model, optional | Variable-cp ideal gas through Cantera; post-hoc comparison only (A2) |
+| `combustor_equilibrium.py` | Physical model, optional | Cantera adiabatic equilibrium; needs Cantera |
+| `off_design.py` | Reduced-order physical model | Constant turbine temperature and pressure ratio (choked turbine and nozzle), calibrated from the design point |
+| `compressor_maps.py`, `turbine_maps.py` | Synthetic | Generated map shapes scaled to the design point, not measured maps (labelled "synthetic" in code) |
+| `transient.py`, `turbofan_transient.py` | Empirical reduced-order | First-order lag of spool speed toward a steady-state line, fixed time constant (A6) |
+| `emissions.py` | Calibrated physical model | Two-zone Cantera reactor network; primary-zone equivalence ratio tuned to the ICAO EINOx band; correlation fallback without Cantera |
+| `optimization.py` | Algorithm | NSGA-II (Deb et al. 2002) over the turbojet cycle |
+| `validation.py` (engine_core) | Comparison against certified data | ICAO databank TSFC, one fixed assumption set |
+| `piston/thermo.py`, `piston/cycle.py` | Physical model | Crank-angle march with temperature-dependent cp, Wiebe heat release, Woschni heat transfer |
+| `rocket/*` | Physical model | Cantera-built shifting-equilibrium tables (offline), Saint-Robert and Marxman regression, electrostatic thruster relations |
+| ThrustLab `cfd.js`, `plume.js` | Physical model, verified only against the 1D model | 2D axisymmetric Euler (GPU); hybrid PIC plume |
+
+## Findings
+
+### A. Thermodynamic foundations
+
+**A1. The primary cycle is constant-cp, two-gas.** Rank 1. Significance high, severity high, complexity M,
+validation: verification against an independent property evaluation, then re-run of the 26-engine comparison.
+`app/engine_core/constants.py:8-13`. Every thrust, TSFC and efficiency the site reports comes from this
+model. The error is not uniform: cp of air rises from about 1005 J/kg K at 300 K to about 1100 J/kg K at 900 K,
+so high-pressure-ratio compressors, the ones the validation library leans on, are where it costs most.
+**Status: addressed by the Level 1 kernel (`app/engine_core/thermo/`, see DEVELOPMENT_ROADMAP.md).**
+
+**A2. The "real gas" option is a post-hoc temperature comparison, and it is not a real-gas model.** Rank 2.
+Significance high (it is the site's claim to higher fidelity), severity high, complexity S for the wording, M to
+make it propagate. Validation: none for the wording.
+- `turbojet.py:265-353`: it recomputes three station temperatures for the same work and pressure ratios. Thrust,
+  fuel flow and TSFC are unchanged.
+- `schemas.py:80`, `app.js:2296`: it is labelled "real gas", but it is an ideal gas with temperature-dependent
+  cp. Real-gas behaviour (compressibility, departure functions) is not modelled anywhere.
+- `requirements-prod.txt`: Cantera is not installed on the live site, so the option always falls back to
+  constant cp and shows two identical columns. The note says so, but the feature does nothing in production.
+- Turbojet variant only.
+**Status: wording fixed in this change; superseded by the Level 1 cycle, which needs no Cantera.**
+
+**A3. The constant-cp combustor mixes two specific heats on absolute temperatures.** Rank 3. Significance medium,
+severity medium, complexity S once A1 exists. `combustor.py:33-41`:
+f = (cp_gas Tt4 - cp_air Tt3) / (eta_b LHV - cp_gas Tt4). This is the textbook Level 0 form, but writing
+cp_gas Tt4 - cp_air Tt3 as an enthalpy difference assumes both gases share a 0 K datum with constant cp. That is
+not true, and the fuel's own enthalpy is not in the balance. Against the Level 1 sensible-enthalpy balance the
+Level 0 fuel-air ratio is 1.0 to 5.6 % high at the two measured points (PHYSICS_GAPS.md). **Status: Level 1 uses a
+sensible-enthalpy balance with the fuel at 298.15 K.**
+
+**A4. The equilibrium combustor applies combustion efficiency to temperature, not to heat release.** Rank 9.
+Significance low to medium, severity low, complexity S. `combustor_equilibrium.py`:
+T = T3 + eta_b (T_ad - T3). This is a different definition of eta_b from the constant-cp combustor's (eta_b on
+LHV), so the two fidelity paths are not comparing like with like.
+
+**A5. Station states carry temperature and pressure only.** Rank 4. Significance high for the roadmap, severity
+medium, complexity M. `types.py:16-32`: no enthalpy, entropy, composition, cp, gamma or R per station. Without
+them there is no consistent second-law analysis (exergy), no species conservation check, and no way to
+propagate a property model through the cycle. **Status: the Level 1 station state carries all of them.**
+
+### B. Numerical integrity
+
+**B1. Design-point cycles report no conservation residuals.** Rank 5. Significance high, severity medium,
+complexity S to M. Mass, energy and shaft-power balances are satisfied by construction in the station march,
+but nothing checks or reports them. The brief's acceptance criterion 2 requires them. **Status: the Level 1
+cycle reports normalised mass, energy and shaft residuals and fails when they exceed tolerance.**
+
+**B2. The off-design "mass continuity residual" is identically zero by construction.** Rank 6. Significance
+medium, severity medium (it reads as an independent check and is not one), complexity S to restate, L to
+replace. `off_design.py:230-240` admits this in a comment. Nozzle continuity cannot fail while pi_t and tau_t
+are held constant. The real limitation is that off-design is not a coupled map-matching problem (no compressor
+flow-speed-pressure-ratio balance on a map, no turbine flow capacity on a map). Roadmap phase 2.
+
+**B3. Undefined quantities are reported as zero.** Rank 7. Significance medium, severity medium, complexity S.
+`performance.py:79-93`: at a static condition propulsive and overall efficiency are returned as 0.0 "by
+definition". They are undefined (zero over zero), not zero. The brief requires missing values to be shown as
+unavailable.
+
+**B4. A turbine efficiency is silently clamped.** Rank 10. Significance low, severity low, complexity S.
+`map_matching.py:107`: eta_t = min(max(eta_t, 0.5), 0.999) when the synthetic turbine map is built. No warning
+is raised.
+
+**B5. Transient steady-state samples that fail are dropped silently.** Rank 11. Significance low, severity low,
+complexity S. `transient.py:151`, `turbofan_transient.py:129`: a failed off-design point is skipped and the
+interpolation grid closes over the gap without telling anyone.
+
+**B6. The transient model is a first-order lag, not rotor dynamics.** Rank 8. Significance medium, severity
+low (it is described as reduced-order in code), complexity L. `transient.py:220-226`:
+dn/dt = (n_target² - n²) / tau0, with thrust read off the steady-state line at the current speed. There is no
+rotor inertia, no torque balance and no gas-path volume. The UI should say "quasi-steady, illustrative".
+
+**B7. Solver outputs carry no diagnostics block.** Rank 12. Significance medium, severity low, complexity M. No
+solver version, fidelity level, execution time, tolerance or iteration count travels with a design-point
+result.
+
+### C. Frontend and API consistency
+
+**C1. Out-of-order responses can overwrite a newer result.** Rank 13. Severity medium, complexity S.
+`app.js:2186, 2240`: `runSimulation` and `runAdvancedSimulation` await `postJson` with no request token or
+cancellation. If a second run (or an engine switch) happens while the first is in flight, whichever response
+lands last wins. Switching engine clears `lastResult` (`app.js:2223`), but a late response from the previous
+engine then repopulates it with the wrong architecture. **Status: fixed in this change (request generation
+counter).**
+
+**C2. The validation module's docstring contradicts its code.** Rank 14. Severity low, complexity S.
+`engine_core/validation.py:24-27` says "one fixed turbine temperature", but `turbine_inlet_temperature_for`
+(`:95`) ties it to pressure ratio (1000 + 16 OPR). The function's own docstring is correct. **Status: fixed.**
+
+**C3. The Rust/WASM core is not connected to the live site.** Recorded in `docs/review/ARCHITECTURE.md` §6. Not a
+defect; any future client-side solve must be justified by a benchmark.
+
+### D. Validation and credibility
+
+**D1. The 26-engine comparison is honest but narrow.** It validates sea-level-static TSFC only, with one fixed
+assumption set (good). It says nothing about internal temperatures, maps, transients, cooling flows or flight
+performance, and the UI should say so beside the figure. The +19 % one-sided bias is largely attributable to
+assumed turbine temperature, efficiencies and the constant-cp model; A1 will show how much of it the property
+model accounts for. Nothing may be tuned to close it.
+
+**D2. Emissions are calibrated, not validated.** `emissions.py`: phi_primary is tuned so EINOx lands in the
+ICAO band. A comparison against those same bands is calibration and must be shown as such.
+
+**D3. ThrustLab CFD and plume are verified against ThrustLab's own 1D model only.** They are independent solvers
+(Euler, PIC) checked against an independent model, which is the right direction. They have no comparison with
+measured flow fields, and the pages say so.
+
+## Not found
+
+- No unit-conversion errors in TSFC (kg/(N s) to kg/(kN h), x 3.6e6), BSFC (kg/(s W) to g/kWh, x 3.6e9) or the
+  US-unit factor (0.009807 lb/(lbf h) per kg/(kN h)).
+- Map look-ups outside the grid set `converged = false` and add a warning (`map_matching.py:241-252`) rather than
+  reporting a clamped point as matched. That is the behaviour the brief asks for.
+- Input bounds are enforced by Pydantic before any physics runs.
