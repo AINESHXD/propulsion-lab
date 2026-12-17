@@ -200,7 +200,7 @@ def temperature_from_internal_energy(internal_energy_J_per_kg_: float,
         t = min(max(t, VALID_MIN_K), VALID_MAX_K)
         if abs(step) < tolerance_K:
             return t
-    return t
+    return _bound_or_raise(t, "temperature_from_internal_energy")
 
 
 def entropy_function_J_per_kg_K(temperature_K: float,
@@ -262,7 +262,24 @@ def isentropic_temperature_K(from_temperature_K: float,
         t = min(max(t, VALID_MIN_K), VALID_MAX_K)
         if abs(step) < tolerance_K:
             return t
-    return t
+    return _bound_or_raise(t, "isentropic_temperature_K")
+
+
+def at_range_limit(temperature_K: float) -> bool:
+    """True when a temperature sits on the edge of the fitted window.
+
+    The property routines hold their iterates inside VALID_MIN_K..VALID_MAX_K. A
+    result on that edge means the true state lies outside the fit, so the value
+    is a bound, not a solution. Callers must report it, never pass it off as
+    solved (docs/platform/ENGINEERING_AUDIT.md, P3)."""
+
+    return temperature_K >= VALID_MAX_K - 1e-6 or temperature_K <= VALID_MIN_K + 1e-6
+
+
+def _bound_or_raise(t: float, where: str) -> float:
+    if at_range_limit(t):
+        return t           # the root is outside the fit; the caller flags it
+    raise ArithmeticError(f"{where} did not converge inside the fitted range.")
 
 
 #: Below this burned fraction the burned zone is too small to carry a
@@ -279,7 +296,9 @@ def two_zone_state(volume_m3: float,
                    unburned_reference_pressure_Pa: float,
                    pressure_guess_Pa: float,
                    tolerance: float = 1e-8,
-                   max_iterations: int = 12) -> tuple[float, float, float]:
+                   max_iterations: int = 12,
+                   burned_composition: float = 1.0,
+                   diagnostics: dict | None = None) -> tuple[float, float, float]:
     """Split the cylinder into burned and unburned zones at a common pressure.
 
     A flame front does not raise the whole cylinder to one temperature. Behind
@@ -301,11 +320,19 @@ def two_zone_state(volume_m3: float,
     rises monotonically with pressure here, so a secant iteration on the
     pressure recovers the state that matches the energy the march has arrived
     at. Returns ``(pressure_Pa, unburned_temperature_K, burned_temperature_K)``.
+
+    ``burned_composition`` is the products' share of the burned gas by mass: 1 for
+    a stoichiometric charge, less for a lean one, whose burned gas still carries its
+    excess air. If ``diagnostics`` is given it receives ``converged``, the relative
+    energy ``residual`` and ``at_limit`` (a zone temperature on the fit's edge), so
+    the caller can report a split that did not close instead of using it silently.
     """
 
     x = _clamp_fraction(burned_fraction)
     m_u = (1.0 - x) * mass_kg
     m_b = x * mass_kg
+    comp_b = _clamp_fraction(burned_composition)
+    r_b = mixture_gas_constant(comp_b)
 
     def energy_at(pressure: float) -> tuple[float, float, float]:
         t_u = isentropic_temperature_K(
@@ -318,9 +345,9 @@ def two_zone_state(volume_m3: float,
             # The unburned zone alone would fill the cylinder; hold a sliver for
             # the burned gas so the solve stays finite.
             v_b = 1.0e-12 * volume_m3
-        t_b = pressure * v_b / (m_b * R_PRODUCT)
+        t_b = pressure * v_b / (m_b * r_b)
         t_b = min(max(t_b, VALID_MIN_K), VALID_MAX_K)
-        total = m_u * internal_energy_J_per_kg(t_u, 0.0) + m_b * internal_energy_J_per_kg(t_b, 1.0)
+        total = m_u * internal_energy_J_per_kg(t_u, 0.0) + m_b * internal_energy_J_per_kg(t_b, comp_b)
         return total, t_u, t_b
 
     p0 = max(pressure_guess_Pa, 1.0)
@@ -328,7 +355,11 @@ def two_zone_state(volume_m3: float,
     p1 = p0 * 1.02
     f1, _, _ = energy_at(p1)
 
+    scale = max(1.0, abs(internal_energy_J))
+    converged = abs(f1 - internal_energy_J) <= tolerance * scale
     for _ in range(max_iterations):
+        if converged:
+            break
         denom = f1 - f0
         if abs(denom) < 1e-30:
             break
@@ -338,9 +369,12 @@ def two_zone_state(volume_m3: float,
         p0, f0 = p1, f1
         p1 = p2
         f1, t_u, t_b = energy_at(p1)
-        if abs(f1 - internal_energy_J) <= tolerance * max(1.0, abs(internal_energy_J)):
-            break
+        converged = abs(f1 - internal_energy_J) <= tolerance * scale
 
+    if diagnostics is not None:
+        diagnostics["converged"] = converged
+        diagnostics["residual"] = abs(f1 - internal_energy_J) / scale
+        diagnostics["at_limit"] = at_range_limit(t_b) or at_range_limit(t_u)
     return p1, t_u, t_b
 
 

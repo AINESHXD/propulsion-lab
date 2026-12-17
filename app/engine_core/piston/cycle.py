@@ -6,7 +6,7 @@ in-cylinder gas, crank-angle step by crank-angle step, over the closed part of
 the cycle (intake-valve-close -> exhaust-valve-open, i.e. compression +
 combustion + expansion)::
 
-    dU = dQ_combustion - p dV          (single zone, valves closed)
+    dU = dQ_combustion - dQ_wall - p dV          (valves closed)
 
 with the cylinder volume ``V(theta)`` from the true slider-crank kinematics and
 the heat release ``dQ`` from the Wiebe burn law. Internal energy and pressure
@@ -16,8 +16,13 @@ What this module reports are *indicated* quantities (work done on the piston by
 the gas). Friction, pumping and the resulting *brake* numbers arrive in later
 modules; nothing here is a brake or dyno figure.
 
-Constant specific heats are used for now (variable c_p / dissociation are a
-later upgrade, mirroring PropulsionLab's real-gas path).
+Gas properties are either constant (``variable_specific_heats=False``) or
+temperature- and composition-dependent (:mod:`thermo`, frozen composition, no
+dissociation). With ``two_zone_combustion`` the charge is split into burned and
+unburned zones at a shared pressure, and that pressure is the one the work is
+integrated with, so the drawn p-V loop and the indicated work agree. Wall heat
+(Woschni), friction (Chen-Flynn), pumping and aspiration are added around the
+closed cycle in this module and its siblings.
 """
 
 from __future__ import annotations
@@ -294,6 +299,10 @@ class PistonCycleResult:
     mean_gamma: float | None = None          # cycle-average ratio of specific heats
     peak_unburned_temperature_K: float | None = None   # the end-gas that knocks
     peak_burned_temperature_K: float | None = None     # behind the flame front
+    burned_gas_product_share: float | None = None      # products' mass share of burned gas (1 = stoich)
+    two_zone_max_energy_residual: float | None = None  # worst relative closure of the zone split
+    property_range_exceeded: bool = False              # a temperature hit the property fit's edge
+    residual_iterations: int | None = None             # passes to converge the residual-gas state
 
     # --- Builder extras. None when no valvetrain / layout was supplied, so a
     # plain call reports exactly what it always did. ---
@@ -356,6 +365,10 @@ class PistonCycleResult:
             "mean_gamma": self.mean_gamma,
             "peak_unburned_temperature_K": self.peak_unburned_temperature_K,
             "peak_burned_temperature_K": self.peak_burned_temperature_K,
+            "burned_gas_product_share": self.burned_gas_product_share,
+            "two_zone_max_energy_residual": self.two_zone_max_energy_residual,
+            "property_range_exceeded": self.property_range_exceeded,
+            "residual_iterations": self.residual_iterations,
             "fuel": self.fuel,
             "equivalence_ratio": self.equivalence_ratio,
             "lambda_air": self.lambda_air,
@@ -383,20 +396,32 @@ def simulate_piston_cycle(inputs: PistonCycleInputs,
                           trace_points: int = 240) -> PistonCycleResult:
     """Solve one operating point, accounting for residual gas.
 
-    Residual mass depends on the exhaust state, which is an output of the
-    solve, so a cam-equipped engine is solved twice: once to learn the
-    exhaust temperature, then again with the residual that implies. The
-    mixing itself closes algebraically, so two passes is exact rather than
-    the first step of an iteration.
+    Residual mass and temperature depend on the exhaust state, which is an
+    output of the solve, so a cam-equipped engine is a fixed point: solve,
+    read the exhaust temperature, re-solve with the residual it implies, until
+    the exhaust temperature stops moving. The map contracts fast (about a
+    factor of 15 per pass in testing), so this takes three or four passes.
+    It raises if it does not settle rather than returning an unconverged state.
     """
 
     if inputs.valve_timing is None or inputs.residual_reference_temperature_K is not None:
         return _solve_cycle(inputs, trace_points)
-    probe = _solve_cycle(replace(inputs, residual_reference_temperature_K=0.0), 4)
-    return _solve_cycle(
-        replace(inputs, residual_reference_temperature_K=probe.exhaust_temperature_K),
-        trace_points,
-    )
+    t_ref = _solve_cycle(replace(inputs, residual_reference_temperature_K=0.0), 4).exhaust_temperature_K
+    for i in range(1, RESIDUAL_MAX_PASSES + 1):
+        r = _solve_cycle(replace(inputs, residual_reference_temperature_K=t_ref), 4)
+        if abs(r.exhaust_temperature_K - t_ref) <= RESIDUAL_TOL_K:
+            final = _solve_cycle(replace(inputs, residual_reference_temperature_K=t_ref), trace_points)
+            return replace(final, residual_iterations=i + 1)
+        t_ref = r.exhaust_temperature_K
+    raise ValueError("The residual-gas state did not converge; check valve timing and boost.")
+
+
+RESIDUAL_TOL_K = 0.05
+#: Burned mass fraction below which the burned-zone temperature is too
+#: ill-conditioned to report as a peak (flame kernel); the zone split itself is
+#: still solved and closes.
+KERNEL_FRACTION = 0.01
+RESIDUAL_MAX_PASSES = 25
 
 
 def _solve_cycle(inputs: PistonCycleInputs,
@@ -426,21 +451,27 @@ def _solve_cycle(inputs: PistonCycleInputs,
     R = inputs.gas_constant_J_per_kg_K
     cv = R / (gamma - 1.0)
 
+    # Share of the burned gas that is combustion products, by mass. A lean charge
+    # burns to products plus its unused air, so its burned gas is lighter on CO2
+    # and H2O than the stoichiometric products the property fit describes. Set
+    # once the fuelling is known, below; the closures read it at call time.
+    product_share = 1.0
+
     if inputs.variable_specific_heats:
         def cv_at(temp: float, burned: float) -> float:
-            return thermo.cv_J_per_kg_K(temp, burned)
+            return thermo.cv_J_per_kg_K(temp, burned * product_share)
 
         def R_at(burned: float) -> float:
-            return thermo.mixture_gas_constant(burned)
+            return thermo.mixture_gas_constant(burned * product_share)
 
         def u_at(temp: float, burned: float) -> float:
-            return thermo.internal_energy_J_per_kg(temp, burned)
+            return thermo.internal_energy_J_per_kg(temp, burned * product_share)
 
         def T_at(energy: float, burned: float, guess: float) -> float:
-            return thermo.temperature_from_internal_energy(energy, burned, guess_K=guess)
+            return thermo.temperature_from_internal_energy(energy, burned * product_share, guess_K=guess)
 
         def gamma_at(temp: float, burned: float) -> float:
-            return thermo.gamma(temp, burned)
+            return thermo.gamma(temp, burned * product_share)
     else:
         def cv_at(temp: float, burned: float) -> float:
             return cv
@@ -552,6 +583,15 @@ def _solve_cycle(inputs: PistonCycleInputs,
     # dilute cylinder releases less heat for the same volume.
     q_total = mass_fresh * q_per_kg                       # J of fuel energy
 
+    # Lean burned gas = stoichiometric products + excess air. Per kg of air with
+    # fuel-air ratio f = phi f_st, phi kg of air and f kg of fuel react to products
+    # and (1 - phi) kg of air pass through, so products are
+    # phi (1 + f_st) / (1 + phi f_st) of the burned mass. Rich mixtures (CO, H2 in
+    # the products) are outside the frozen model and keep the stoichiometric fit.
+    if inputs.variable_specific_heats and inputs.fuel is not None and phi < 1.0:
+        f_st = fuel_air_ratio(inputs.fuel, 1.0)
+        product_share = phi * (1.0 + f_st) / (1.0 + phi * f_st)
+
     burn = lambda th: wiebe_burn_fraction(                 # noqa: E731
         th, inputs.combustion_start_deg, inputs.burn_duration_deg,
         inputs.wiebe_a, inputs.wiebe_m,
@@ -600,6 +640,21 @@ def _solve_cycle(inputs: PistonCycleInputs,
 
     n_steps = max(1, int(round((end - theta) / dth)))
     every = max(1, n_steps // trace_points)
+
+    # Numerical health of the march, reported with the result rather than hidden.
+    tz_diag: dict[str, Any] = {}
+    health = {"tz_max_residual": 0.0, "tz_unconverged": 0, "at_limit": 0}
+
+    def _note_two_zone(d: dict[str, Any], burned: float) -> None:
+        health["tz_max_residual"] = max(health["tz_max_residual"], d.get("residual", 0.0))
+        if not d.get("converged", True):
+            health["tz_unconverged"] += 1
+        # In the first per cent of the burn the burned volume is the small
+        # difference of two near-equal volumes, so the burned-zone temperature is
+        # ill-conditioned (it can touch the fit's edge for a step or two while the
+        # pressure still closes to 1e-8). It is not a physical peak; see KERNEL_FRACTION.
+        if d.get("at_limit") and burned >= KERNEL_FRACTION:
+            health["at_limit"] += 1
 
     def _entropy(temp: float, vol: float, burned: float = 0.0) -> float:
         # Specific entropy of the ideal-gas charge to an arbitrary datum
@@ -653,6 +708,20 @@ def _solve_cycle(inputs: PistonCycleInputs,
             raise ValueError("Integration produced non-positive temperature; "
                              "check heat release and step size.")
         p_mid = mass * R_at(x_mid) * T_mid / V_mid
+        if two_zone and thermo.TWO_ZONE_MIN_FRACTION < x_mid < 1.0 - thermo.TWO_ZONE_MIN_FRACTION:
+            # The work must use the same pressure the loop is drawn with: the
+            # two-zone split, not the bulk single-zone estimate (they differ by a
+            # few percent at peak because u(T) is nonlinear).
+            p_mid, _, _ = thermo.two_zone_state(
+                volume_m3=V_mid, internal_energy_J=U_mid, mass_kg=mass,
+                burned_fraction=x_mid,
+                unburned_reference_temperature_K=ivc_T,
+                unburned_reference_pressure_Pa=ivc_p,
+                pressure_guess_Pa=p_mid,
+                burned_composition=product_share,
+                diagnostics=tz_diag,
+            )
+            _note_two_zone(tz_diag, x_mid)
 
         # Corrector: full step with the mid-step pressure (used for both dU and
         # the work tally, so energy closes exactly).
@@ -679,7 +748,10 @@ def _solve_cycle(inputs: PistonCycleInputs,
                     unburned_reference_temperature_K=ivc_T,
                     unburned_reference_pressure_Pa=ivc_p,
                     pressure_guess_Pa=p,
+                    burned_composition=product_share,
+                    diagnostics=tz_diag,
                 )
+                _note_two_zone(tz_diag, x_burn)
                 v_unburned = (1.0 - x_burn) * mass * thermo.R_AIR * T_unburned / p
                 burned_volume_fraction = min(1.0, max(0.0, 1.0 - v_unburned / V))
             elif x_burn <= thermo.TWO_ZONE_MIN_FRACTION:
@@ -693,13 +765,16 @@ def _solve_cycle(inputs: PistonCycleInputs,
                 burned_volume_fraction = 1.0
             if x_burn < 1.0 - thermo.TWO_ZONE_MIN_FRACTION:
                 peak_unburned_T = max(peak_unburned_T, T_unburned)
-            peak_burned_T = max(peak_burned_T, T_burned)
+            if x_burn >= KERNEL_FRACTION:
+                peak_burned_T = max(peak_burned_T, T_burned)
 
         gamma_sum += gamma_at(T, x_burn)
         gamma_count += 1
         theta = theta_next
         x_prev = x_next
 
+        if inputs.variable_specific_heats and thermo.at_range_limit(T):
+            health["at_limit"] += 1
         if p > peak_p:
             peak_p = p
         if T > peak_T:
@@ -836,6 +911,21 @@ def _solve_cycle(inputs: PistonCycleInputs,
             measured_end_gas_temperature_K=peak_unburned_T if two_zone else None,
         )
     ]
+    if health["at_limit"]:
+        op_warnings.append({
+            "kind": "model_range", "severity": "warning",
+            "message": (f"A gas temperature reached the {thermo.VALID_MAX_K:.0f} K edge of the property fit "
+                        f"at {health['at_limit']} steps. The value shown there is a bound, not a solution; "
+                        "the frozen-composition model also omits dissociation, which would lower the real "
+                        "temperature. Treat peak temperatures and pressures at this point as indicative."),
+        })
+    if health["tz_unconverged"]:
+        op_warnings.append({
+            "kind": "solver", "severity": "warning",
+            "message": (f"The two-zone pressure split did not close at {health['tz_unconverged']} steps "
+                        f"(largest energy residual {health['tz_max_residual']:.1e}). Results at this point "
+                        "are not reliable."),
+        })
 
     return PistonCycleResult(
         indicated_work_J=work,
@@ -879,6 +969,9 @@ def _solve_cycle(inputs: PistonCycleInputs,
         mean_gamma=(gamma_sum / gamma_count) if inputs.variable_specific_heats else None,
         peak_unburned_temperature_K=peak_unburned_T if two_zone else None,
         peak_burned_temperature_K=peak_burned_T if two_zone else None,
+        burned_gas_product_share=product_share if inputs.variable_specific_heats else None,
+        two_zone_max_energy_residual=health["tz_max_residual"] if two_zone else None,
+        property_range_exceeded=bool(health["at_limit"]),
         fuel=fuel_label,
         equivalence_ratio=phi,
         lambda_air=lam,

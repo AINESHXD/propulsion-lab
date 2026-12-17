@@ -393,6 +393,10 @@ class PistonSimulateOutput(BaseModel):
     mean_gamma: float | None = None
     peak_unburned_temperature_K: float | None = None
     peak_burned_temperature_K: float | None = None
+    burned_gas_product_share: float | None = None
+    two_zone_max_energy_residual: float | None = None
+    property_range_exceeded: bool = False
+    residual_iterations: int | None = None
     # Fuelling
     fuel: str
     equivalence_ratio: float

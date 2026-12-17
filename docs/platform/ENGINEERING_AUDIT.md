@@ -7,7 +7,7 @@ Scope: all three DAS LABS divisions, with equal priority. PropulsionLab (gas tur
 |---|---|
 | PropulsionLab | Done (sections A to D below) |
 | ThrustLab | Done (section T below), 2026-12-17 |
-| PistonLab | **Not yet done in this depth.** Only the classification row below has been checked. It is the next audit item (roadmap P0-1), with the same depth as the other two |
+| PistonLab | Done (section P below), 2026-12-17 |
 
 Physics and numerical audit, 2026-12-17, against commit `9625215` (PropulsionLab) and `7dd78ad` (ThrustLab). It complements `docs/AUDIT.md` (2026-10-02),
 which covered performance, accessibility and deployment and deliberately left the physics out of scope.
@@ -246,3 +246,110 @@ noindex and marked in development until phase 6.**
 - Out-of-range O/F, Pc and area ratio in the liquid solver already raise (`thermo._bracket`) rather than
   extrapolating.
 - Separation in the liquid solver is flagged and shown in the console.
+
+
+## P. PistonLab
+
+Inspected: `app/engine_core/piston/*.py` (cycle, thermo, heat_transfer, friction, fuel, limits, aspiration,
+valvetrain, layout, wiebe, geometry), `app/schemas_piston.py`, `app/static/piston/piston.js` and `index.html`,
+`PISTONLAB_PLAN.md`. Every figure below was measured on the console's four presets unless stated.
+
+### The contradiction, settled
+
+`cycle.py`'s module docstring said "single zone" and "constant specific heats". That was stale: PISTONLAB_PLAN.md
+(2026-07-26) and the code agree that variable specific heats (`thermo.py`, polynomial fits to Cantera GRI-Mech 3.0)
+and two-zone combustion were added later, and the API turns both on by default. **Status: docstring corrected.**
+PistonLab therefore sits at Level 1 on the shared ladder (PHYSICS_GAPS.md).
+
+### What is physics and what is assumption
+
+| Module | Classification | Basis |
+|---|---|---|
+| `cycle.py` | Physical model | Crank-angle first-law march of internal energy, midpoint rule; two-zone split at a shared pressure |
+| `thermo.py` | Physical model, fitted data | cp(T) polynomials for air and stoichiometric C8H16 products, fitted to Cantera; frozen composition |
+| `wiebe.py` | Empirical | Wiebe burn law; a and m are typical values |
+| `heat_transfer.py` | Empirical correlation | Woschni, constants as stated in the module |
+| `friction.py` | Empirical correlation, tuned | Chen-Flynn form; coefficients "tuned to a passenger-car SI band", stated as model parameters |
+| `fuel.py` | Reference data | Surrogate formulae, LHV and density as reference values (not individually cited) |
+| `limits.py` | **Heuristic** | Knock threshold: 1050 K at RON 95, 6 K per RON, 35 K per e-fold of peak pressure, with no source; smoke and lean limits are phi thresholds |
+| `aspiration.py` | Physical model | Turbo shaft-power balance, supercharger drive power |
+| `valvetrain.py` | Reduced-order correlation | Taylor inlet Mach index for breathing; residual gas from clearance volume and overlap |
+| `layout.py` | Exact kinematics | Firing intervals and reciprocating balance from crank geometry |
+
+### Findings
+
+**P1. With two zones on (the default), the work and the drawn loop used different pressures.** Rank 1. Significance
+high, severity high, complexity S. The march integrated work with the bulk single-zone pressure; the trace, the
+p-V loop and the reported peak pressure came from the two-zone split, which is 3.5 to 4.4 % lower at peak because
+u(T) is nonlinear. The loop enclosed 1.0 to 1.7 % less work than the reported indicated work, at any step size
+(0.5 and 0.1 deg give the same gap), so it was a model inconsistency, not discretisation. Constant-cp and
+single-zone runs closed to 0.001 %. **Status: fixed. The predictor now uses the two-zone pressure, so dU, the work
+tally and the trace share one pressure. Loop and work agree to 0.001 % on all four presets.**
+
+**P2. Burned gas was always stoichiometric gasoline products, whatever the fuel and mixture.** Rank 2.
+Significance high for diesel, complexity S. Against independent NASA-7 data (`thermo/properties.py`, C12H23
+surrogate), burned-gas cp was 4.1 to 5.0 % too high at the diesel preset's phi 0.65, and 6.8 to 8.3 % at phi 0.4.
+**Status: fixed for lean mixtures. Burned gas is products plus excess air, products' mass share
+phi(1 + f_st)/(1 + phi f_st). Now within 1.5 % of the NASA data at phi 0.65 (test). Rich mixtures keep the
+stoichiometric fit and are a stated limitation (no CO or H2).**
+
+**P3. Temperatures beyond the property fit were held at 3500 K and returned as if solved.** Rank 3. Severity high
+(brief rule), complexity S. The inversions clamped their iterates to 250 to 3500 K and returned the bound after
+running out of iterations; the two-zone burned temperature was clamped the same way; and the zone split returned
+after 12 secant passes whether or not it had closed. **Status: fixed. Inversions return a bound only when the root
+lies outside the fit (the caller flags it), and raise otherwise. The zone split reports convergence and residual.
+A point that reaches the fit's edge carries `property_range_exceeded` and a "model range" warning, and a split that
+does not close carries a "solver" warning.** The audit also found that the turbo petrol preset touched 3500 K for
+two steps at flame ignition (0.1 to 0.25 % burned), where the burned volume is the difference of two near-equal
+volumes and its temperature is ill-conditioned while the pressure still closes to 1e-8. The first 1 % of the burn
+is now left out of the peak burned temperature and the range check (`KERNEL_FRACTION`); documented in code.
+
+**P4. The residual-gas state was not converged.** Rank 4. Severity low for performance, medium for honesty,
+complexity S. The docstring said two passes were "exact". They were not: on a throttled cam engine the residual
+fraction came out 8.14 % against a fixed point of 8.35 % (IMEP within 0.06 %). **Status: fixed. Iterates to
+0.05 K on exhaust temperature (3 to 4 passes; contraction about 15 per pass), reports `residual_iterations`,
+raises if it does not settle.**
+
+**P5. The knock threshold has no source.** Rank 5. Severity medium (the console leans on knock flags), complexity
+M. The end-gas temperature is computed properly, but the autoignition temperature it is compared with is a rule of
+thumb. **Status: methodology note now says so ("an illustrative rule of thumb, not a calibrated knock model").**
+Fix: an ignition-delay correlation with a cited source, integrated over the end-gas history (Livengood-Wu form).
+
+**P6. PistonLab has never been compared with a measured engine.** Rank 6. Significance high, complexity M. The four
+presets are generic, not real engines. No BSFC, power or pressure figure has been checked against data. **Status:
+methodology note now says so.** VAL-4 needs published dyno or indicated data with a citable source. Until then,
+calibrated-looking numbers (for example 24.7 bar BMEP and 39 % brake efficiency on the turbo petrol preset) are
+model outputs only.
+
+**P7. Residual gas is given air's properties.** Rank 7. Severity low, complexity S. The residual is mixed in as
+mass and temperature, but the property blend starts at burned fraction zero, so its CO2 and H2O are treated as air.
+
+**P8. The sweep returns BSFC -1 where BSFC is undefined** (zero or negative brake power) rather than null. Rank 8.
+Severity low, complexity S. `schemas_piston.py:476`.
+
+**P9. Two-zone combustion is applied to diesel as well as petrol.** Rank 9. A burned/unburned split is used in CI
+models too, but the end gas has no knock meaning in a diesel. The diesel smoke limit is a phi threshold, not a soot
+model. Stated limitation.
+
+**P10. The energy residual closes by construction.** As in PropulsionLab B1, `energy_residual_J` cannot fail. The
+independent checks are the motored-cycle return to start (existing tests), the loop-against-work check (P1, new)
+and the convergence ladder (`run_piston_convergence`, existing).
+
+### Not found in PistonLab
+
+- The constant-cp path closes energy to about 1e-12 J and its loop agrees with its work to 0.001 %.
+- Unit conversions for BSFC (x 3.6e9 from kg/J to g/kWh) and MEP are correct.
+- Input validation raises on non-physical inputs; operating limits are flagged, not fatal, as documented.
+- Solve time is unchanged by the fixes: 63 to 68 ms per two-zone point.
+
+### Old against new, console presets (two zones, variable cp)
+
+| Preset | IMEP | Peak p | Indicated eff. | Brake eff. | BSFC |
+|---|---|---|---|---|---|
+| NA petrol I4 | -0.68 % | +0.23 % | 0.4189 to 0.4160 | 0.3818 to 0.3790 | 222.7 to 224.3 g/kWh |
+| Turbo petrol | -0.66 % | +0.22 % | 0.4071 to 0.4044 | 0.3939 to 0.3913 | 215.8 to 217.3 |
+| Car diesel | +1.70 % | +2.05 % | 0.4605 to 0.4683 | 0.4411 to 0.4488 | 195.9 to 192.5 |
+| E85 turbo | -0.69 % | +0.24 % | 0.4286 to 0.4257 | 0.4163 to 0.4133 | 331.5 to 333.9 |
+
+Petrol moves through P1 (work now on the lower two-zone pressure). Diesel moves mostly through P2 (lean burned
+gas has lower cp, so it runs hotter and does more work).

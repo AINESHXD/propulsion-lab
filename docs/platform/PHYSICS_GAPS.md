@@ -8,13 +8,12 @@ lab, not a label that suits whichever lab is being worked on.
 | Level | PropulsionLab (gas turbines) | ThrustLab (rockets) | PistonLab (reciprocating) |
 |---|---|---|---|
 | 0 | Constant cp, two gases (current default) | Ideal-gas, constant gamma nozzle relations (current for solids) | Air-standard Otto/Diesel |
-| 1 | Variable-property ideal gas, frozen complete-combustion products (**turbojet done**) | Tabulated equilibrium chamber; frozen **and** shifting expansion as bounds (**liquids and hybrids done**) | Crank-angle first-law march, Wiebe heat release, variable properties |
-| 2 | Equilibrium products from offline tables | Finite-rate estimate (sudden-freezing point), boundary-layer and divergence losses computed rather than assumed | Two-zone combustion with burned/unburned properties |
+| 1 | Variable-property ideal gas, frozen complete-combustion products (**turbojet done**) | Tabulated equilibrium chamber; frozen **and** shifting expansion as bounds (**liquids and hybrids done**) | Crank-angle first-law march, Wiebe heat release, variable properties, two zones, lean burned gas with excess air (**current**) |
+| 2 | Equilibrium products from offline tables | Finite-rate estimate (sudden-freezing point), boundary-layer and divergence losses computed rather than assumed | Equilibrium (dissociating) burned zone from tables; cited ignition-delay knock integral |
 | 3 | Component maps from user data with provenance, cooled turbines | Axisymmetric method of characteristics / Euler with real-gas exit, regenerative cooling heat flux | Quasi-dimensional with in-cylinder flow and knock chemistry |
 
-Where PistonLab sits on this ladder is not settled. `piston/cycle.py`'s docstring says "single zone" and "constant
-specific heats", while `cycle.py`, `thermo.py` and `limits.py` also refer to a two-zone treatment, and the home page
-advertises two-zone combustion. The P0-1 audit will settle it from the code, and the copy will be corrected to match.
+PistonLab sits at Level 1: variable properties and two-zone combustion, on by default. (`cycle.py`'s old "single
+zone, constant specific heats" docstring was stale and has been corrected; ENGINEERING_AUDIT P.)
 
 ## PropulsionLab
 
@@ -77,6 +76,14 @@ runs at Level 1 (roadmap item P2-1).
 
 ## PistonLab
 
-Not yet audited in this depth (ENGINEERING_AUDIT.md, status table). The gaps listed earlier for PistonLab (single-zone
-combustion, knock flagged rather than predicted) come from the code's own descriptions and still need checking
-against the code in the P0-1 audit.
+| # | Gap | Where | Effect on reported results | Measured? | Fix (level) |
+|---|---|---|---|---|---|
+| E1 | No dissociation (frozen composition) | `thermo.py` | Burned-zone temperatures read high (about 3070 to 3100 K on the petrol presets); pressure and work less affected | not quantified; check: equilibrium burned zone against frozen on the presets | Level 2, equilibrium tables shared with ThrustLab |
+| E2 | Rich mixtures use stoichiometric products | `cycle.py` | No CO or H2 in the burned gas at phi > 1 | no | Level 2 |
+| E3 | Knock threshold is a rule of thumb | `limits.py` | Knock flags are trends, not predictions | n/a | Livengood-Wu integral of a cited ignition-delay correlation |
+| E4 | Wiebe constants typical, not fitted to any engine | `wiebe.py` | Burn rate drives peak pressure and efficiency directly | not quantified | UQ over a, m and duration; fit to cited pressure traces when VAL-4 has data |
+| E5 | Friction coefficients tuned to a band | `friction.py` | Brake figures depend on them; 1.2 to 1.5 bar FMEP on the presets | n/a | UQ; cited coefficients |
+| E6 | Residual gas has air's properties | `cycle.py` | Small; residual fractions are a few per cent unthrottled | no | Blend residual as burned gas |
+| E7 | No soot or NOx | none | Diesel smoke limit is a phi threshold | n/a | Out of scope until a cited model is chosen |
+| E8 | Quasi-steady breathing (Taylor Mach index) | `valvetrain.py` | No wave tuning, so no torque-curve shape from intake or exhaust dynamics | n/a | 1D gas dynamics is out of scope; stated |
+| E9 | No comparison with any measured engine | none | All absolute figures are unvalidated | n/a | VAL-4 |

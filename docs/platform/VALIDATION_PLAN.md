@@ -29,7 +29,13 @@ failing item stays failing. Nothing is tuned to pass.
 | V-R-6 | Hybrid chamber pressure converges or raises | rule | rel. 1e-7 | pass |
 | V-R-7 | Solid separation warned | Summerfield criterion | as stated | pass |
 | V-R-8 | ThrustLab CFD grid convergence | Richardson, 3 grids | as V-NUM-1 | not started |
-| V-P0-1 | PistonLab verification set | to be defined by the P0-1 audit | | not started |
+| V-E-1 | PistonLab: drawn p-V loop encloses the reported indicated work (two zones) | self, independent route (trace quadrature) | rel. 1e-4 on all four presets | pass (measured 0.001 %; was 1.0 to 1.7 %) |
+| V-E-2 | PistonLab: lean burned-gas cp against NASA-7 lean products | `thermo/properties.py` (independent data) | rel. 1.5 % at phi 0.65, 2000 K | pass (was +5.0 %) |
+| V-E-3 | PistonLab: residual gas is a converged fixed point | re-solve at the returned exhaust temperature | residual fraction rel. 1e-3 | pass (was 2.5 % off) |
+| V-E-4 | PistonLab: temperatures past the property fit flagged; presets inside it | rule | as stated | pass |
+| V-E-5 | PistonLab: property fits against Cantera | Cantera GRI-Mech 3.0 | 0.5 % (existing `test_piston_thermo.py`) | pass |
+| V-E-6 | PistonLab: step-size convergence ladder | Richardson-style halving | 0.1 % (existing `run_piston_convergence`) | pass (existing) |
+| V-E-7 | PistonLab: motored cycle returns to its start state | thermodynamics | existing tests | pass (existing) |
 
 ## Validation
 
@@ -41,7 +47,7 @@ failing item stays failing. Nothing is tuned to pass.
 | VAL-2c | ThrustLab electric: SPT-100 and PPS-5000 predicted; NSTAR and NEXT partly calibration | published operating points | Reported separately | existing |
 | VAL-2d | ThrustLab hybrids | none yet: the gallery motors are representative | Needs one published firing with its source | blocked |
 | VAL-3 | Emissions EINOx | ICAO databank | **Cannot count as validation**: phi_primary was tuned to this band. A held-out subset is needed | blocked |
-| VAL-4 | PistonLab BSFC and power | to be chosen; only published dyno data with a citable source | Reported, with the source | not started |
+| VAL-4 | PistonLab BSFC, power and cylinder pressure | to be chosen; only published dyno or indicated data with a citable source. The console's four presets are generic, not real engines, so they cannot serve | Reported, with the source; Wiebe and friction constants fixed before comparison | not started; the methodology note says no comparison has been made |
 
 ## Rules
 

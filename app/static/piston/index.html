@@ -444,10 +444,13 @@
                 limits are flagged. Specific heats follow temperature and composition
                 (fitted to <strong>Cantera</strong>), and combustion is resolved into
                 <strong>burned and unburned zones</strong>, so the end-gas temperature
-                that drives knock is computed rather than estimated. Composition is
-                frozen, so dissociation is not modelled and burned-zone temperatures
-                still read high. Brake numbers remain model estimates with stated
-                assumptions, not measurements.
+                that drives knock is computed rather than estimated. The autoignition
+                threshold it is compared with is an illustrative rule of thumb, not a
+                calibrated knock model, so read knock flags as a trend. Lean burned gas
+                carries its excess air. Composition is frozen, so dissociation is not
+                modelled and burned-zone temperatures still read high. PistonLab has not
+                yet been compared with measured engines: brake numbers are
+                model estimates with stated assumptions, not measurements.
               </p>
             </section>
           </div>
@@ -497,7 +500,7 @@
     </div>
 
     <script type="module">
-      import { startPiston } from "/lab/piston/piston.js?v=20261101-3d";
+      import { startPiston } from "/lab/piston/piston.js?v=20261217-audit";
       startPiston();
     </script>
     <script src="/lab/piston/piston-tour.js?v=20261011-nodash" defer></script>

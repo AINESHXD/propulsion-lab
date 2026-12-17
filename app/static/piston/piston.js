@@ -497,6 +497,7 @@ function renderSummary(r) {
   if (warns.some((w) => w.kind === "knock")) line += `⚠ It is <b>knocking</b>: too much compression or boost for this fuel. Back it off or run higher octane.`;
   else if (warns.some((w) => w.kind === "smoke")) line += `⚠ It is over-fuelled into <b>smoke</b>. Lean out the fuelling.`;
   else if (warns.some((w) => w.kind === "lean_misfire")) line += `⚠ The mixture is too lean to fire cleanly.`;
+  else if (warns.some((w) => w.kind === "model_range" || w.kind === "solver")) line += `⚠ This point is outside what the gas model covers, so read the figures as indicative.`;
   else line += `No knock or smoke flags: a healthy operating point.`;
   el.innerHTML = line;
 }

@@ -33,10 +33,10 @@ browser (buildless JS)                        FastAPI (app/main.py, ~2160 lines)
 
 | Concern | PropulsionLab | ThrustLab | PistonLab |
 |---|---|---|---|
-| Thermochemistry | `thermo/` NASA-7 mixtures | `rocket/thermo.py` equilibrium tables (shifting + frozen) | `piston/thermo.py` |
+| Thermochemistry | `thermo/` NASA-7 mixtures | `rocket/thermo.py` equilibrium tables (shifting + frozen) | `piston/thermo.py` polynomial fits (air, stoichiometric products), blended for lean burned gas |
 | Offline data build | `build_nasa7_species.py` | `build_rocket_tables.py` | none yet |
-| Result envelope (target) | `valid`, `residuals`, `diagnostics` (Level 1 has it) | `valid`/`invalid_reason` (hybrid has it) | to add |
-| Verification tests | `test_thermo_l1.py` | `test_rocket_verification.py` | to add after P0-1 |
+| Result envelope (target) | `valid`, `residuals`, `diagnostics` (Level 1 has it) | `valid`/`invalid_reason` (hybrid has it) | `property_range_exceeded`, `two_zone_max_energy_residual`, `residual_iterations` plus warnings |
+| Verification tests | `test_thermo_l1.py` | `test_rocket_verification.py` | `test_piston_audit.py`, `test_piston_numerics.py`, `test_piston_thermo.py` |
 | Client-side solvers | none | Euler CFD, PIC plume | none |
 | 3D viewer | `/jet/3d/` | `/thrust/3d/` (liquids; solid/hybrid/electric pending) | `/piston/3d/` |
 

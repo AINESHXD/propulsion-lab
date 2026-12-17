@@ -8,6 +8,14 @@
 > 2026-06-08) has expired, so `fly deploy` needs `fly auth login` first. Until
 > that runs, daslabs.uk still serves the pre-launch build.
 >
+> **Platform audit (2026-12-17).** PistonLab is one of three divisions with equal priority in the DAS LABS
+> research-platform plan (`docs/platform/`); its audit is ENGINEERING_AUDIT.md section P. Fixed: with two zones the
+> work was integrated on the bulk pressure while the loop showed the two-zone pressure (1.0 to 1.7 % apart, any
+> step size), now one pressure (0.001 %); lean burned gas now carries its excess air (diesel cp was 4 to 5 % high);
+> temperatures past the 3500 K fit and unclosed zone splits are flagged instead of returned as solved; the residual
+> gas is iterated to a fixed point (two passes were 2.5 % off). Presets moved: petrol IMEP -0.7 %, diesel +1.7 %.
+> Still open: knock threshold uncited, no comparison with a measured engine yet (both now said on the page).
+>
 > **Status:** Living document. Update at the end of each day.
 > **Progress: Week 1 complete + Days 6-9 + console rebuild.** Python crank-angle
 > first-law solver in `app/engine_core/piston/`: `geometry`, `wiebe`, `cycle`

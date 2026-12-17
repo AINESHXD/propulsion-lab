@@ -16,12 +16,11 @@ are written beside it. Existing working capabilities are kept.
 | 2026-12-17 | ThrustLab | Table interpolation and expansion-grid error measured against direct Cantera (<= 0.10 %, <= 0.08 %) | V-R-1, V-R-2 |
 | 2026-12-17 | ThrustLab | Hybrid: out-of-table O/F marked invalid, chamber-pressure iteration converges or raises. Solid: separation warning | V-R-5..7 |
 | 2026-12-17 | ThrustLab | Hero and footer copy covers all four families | n/a |
+| 2026-12-17 | PistonLab | Audit (ENGINEERING_AUDIT section P): two-zone work now on the two-zone pressure; lean burned gas carries excess air; out-of-fit temperatures and unclosed zone splits flagged; residual gas converged; stale docstring corrected; knock and validation caveats in the methodology note | V-E-1..4 |
 
 ## Phase 0: audit parity
 
-| ID | Division | Item | Size |
-|---|---|---|---|
-| P0-1 | PistonLab | Full physics and numerical audit at the depth of sections A to D and T of ENGINEERING_AUDIT.md: classify each module, settle the single-zone/two-zone and constant/variable-cp contradictions, check BSFC and power against cited dyno data | M |
+Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections A to D, T and P).
 
 ## Phase 1: correctness
 
@@ -29,7 +28,7 @@ are written beside it. Existing working capabilities are kept.
 |---|---|---|---|
 | P1-1 | PropulsionLab | Static efficiencies as `null` with a reason (B3); clamped turbine efficiency warned (B4); skipped transient samples reported and transients labelled quasi-steady (B5, B6); off-design continuity residual restated (B2) | S |
 | P1-2 | ThrustLab | Cite or replace each eta_c* default and turbine-gas value (T7); separate calibration from prediction in the console's validation table (T5) | M |
-| P1-3 | PistonLab | Fixes from P0-1 | ? |
+| P1-3 | PistonLab | BSFC null instead of -1 in sweeps (P8); residual gas blended as burned gas (P7); cite or replace the LHV, density and Woschni constants with read sources | S |
 | P1-4 | all | Result envelope (`valid`, `invalid_reason`, `residuals`, `diagnostics`) on every route; UI shows fidelity level and validity beside headline numbers | M |
 
 ## Phase 2: foundations
@@ -42,7 +41,9 @@ are written beside it. Existing working capabilities are kept.
 | P2-4 | ThrustLab | Turbine gas from preburner/gas-generator equilibrium in the same tables instead of representative values | M | P1-2 |
 | P2-5 | ThrustLab | Level 2 nozzle: finite-rate estimate between the bounds (sudden freezing), computed divergence and boundary-layer losses with cited correlations | L | done |
 | P2-6 | ThrustLab | Solids: chamber filling ODE (ignition and tail-off), erosive burning, variable gamma from tables where the chemistry allows | M | none |
-| P2-7 | PistonLab | Property and combustion-model upgrades from P0-1, on the shared `thermo/` interface | M | P0-1 |
+| P2-7 | PistonLab | Knock from a cited ignition-delay correlation integrated over the end-gas history (P5) | M | none |
+| P2-9 | PistonLab | VAL-4: one or more published engines with citable dyno or pressure data, constants fixed before comparison | M | none |
+| P2-10 | PistonLab | Burned zone on the shared `thermo/` interface; equilibrium (dissociating) burned gas at Level 2 | M | P2-8 |
 | P2-8 | all | One property interface (`thermo/`): NASA-7 mixtures, equilibrium tables (generalised from ThrustLab's builder), constant-cp Level 0 | M | P2-2 |
 
 ## Phase 3: analysis capabilities (same capability, each domain's own variables)
