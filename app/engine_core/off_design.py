@@ -231,8 +231,11 @@ def solve_turbojet_off_design(
     # nozzle throat area is fixed and the nozzle stays choked, so its
     # corrected-flow constant K_n = m_dot * sqrt(Tt5) / Pt5 must equal the
     # design-point value. With Tt5 = tau_t*Tt4 and Pt5 = pi_t*Pt4 both held
-    # constant, this is satisfied identically — the residual confirms the
-    # choked-turbine and choked-nozzle continuity statements agree.
+    # constant, this is satisfied identically. It is a consistency check on the
+    # two choked-flow statements, NOT an independent convergence test: it cannot
+    # fail while pi_t and tau_t are fixed. The off-design model is a
+    # constant-component-ratio match, not a map-matched balance (that is
+    # map_matching.py). Reported as such in "mass_residual_note".
     nozzle_flow_constant = mass_flow_turbine * math.sqrt(Tt5) / Pt5
     mass_residual_relative = abs(
         nozzle_flow_constant - reference.nozzle_flow_constant
@@ -295,6 +298,8 @@ def solve_turbojet_off_design(
             "work_residual": work_residual,
             "work_residual_relative": work_residual_relative,
             "mass_residual_relative": mass_residual_relative,
+            "mass_residual_note": ("Zero by construction while the turbine ratios are held constant; "
+                                   "a consistency check, not an independent convergence test."),
             "turbine_temp_ratio": tau_t,
             "turbine_pressure_ratio": reference.turbine_pressure_ratio,
         },

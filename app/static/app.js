@@ -306,6 +306,13 @@ const thermoReference = {
  *  4. UTILITIES                                                 *
  * ------------------------------------------------------------ */
 
+/* An efficiency the solver marks as undefined (for example propulsive
+ * efficiency at zero flight speed) is shown as "n/a", never as a 0 %. */
+function effPct(result, key) {
+  const why = (result.unavailable_quantities || {})[key];
+  return why ? "n/a" : `${numberFormat(result[key] * 100, 1)} %`;
+}
+
 function numberFormat(value, digits = 2) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return ", ";
   return Number(value).toLocaleString(undefined, { maximumFractionDigits: digits });
@@ -832,7 +839,7 @@ function updateMetrics(result) {
   $("#nozzleValue").textContent = result.nozzle_choked ? "Choked" : "Unchoked";
   $("#variantValue").textContent = result.engine_variant === "afterburning_turbojet" ? "Reheat" : "Dry";
   animateMetric($("#overallEtaValue"),
-    `${numberFormat(result.overall_efficiency_estimate * 100, 1)} %`,
+    effPct(result, "overall_efficiency_estimate"),
     result.overall_efficiency_estimate * 100);
 }
 
@@ -2079,7 +2086,7 @@ function updateAdvancedMetrics(result) {
   $("#advancedNozzleValue").textContent = result.nozzle_choked ? "Choked" : "Unchoked";
   $("#advancedSpecificThrustValue").textContent = uval("specthrust", result.specific_thrust_N_per_kg_s, 1);
   animateMetric($("#advancedOverallEtaValue"),
-    `${numberFormat(result.overall_efficiency_estimate * 100, 1)} %`,
+    effPct(result, "overall_efficiency_estimate"),
     result.overall_efficiency_estimate * 100);
   renderAdvancedDetail(result);
 }
@@ -2092,8 +2099,8 @@ function renderAdvancedDetail(result) {
   const host = $("#advancedDetail");
   if (!host) return;
   const rows = [
-    ["Thermal η", `${numberFormat(result.thermal_efficiency_estimate * 100, 1)} %`],
-    ["Propulsive η", `${numberFormat(result.propulsive_efficiency_estimate * 100, 1)} %`],
+    ["Thermal η", effPct(result, "thermal_efficiency_estimate")],
+    ["Propulsive η", effPct(result, "propulsive_efficiency_estimate")],
     ["Fuel flow", uval("flow", result.fuel_flow_kg_s, 3)],
     ["Exit velocity", uval("vel", result.exit_velocity_m_s, 1)],
     ["Freestream V₀", uval("vel", result.freestream_velocity_m_s, 1)],
@@ -2558,7 +2565,7 @@ function updateCycleInsights(result, inputs) {
   // Efficiency hint
   if (Number.isFinite(result.thermal_efficiency_estimate)) {
     bullets.push(
-      `Thermal η ≈ <b>${fmt(result.thermal_efficiency_estimate * 100, 1)}%</b>, propulsive η ≈ <b>${fmt(result.propulsive_efficiency_estimate * 100, 1)}%</b>. Overall η ≈ thermal × propulsive for a pure-jet engine, try raising PR or TIT and watch thermal rise.`
+      `Thermal η ≈ <b>${fmt(result.thermal_efficiency_estimate * 100, 1)}%</b>, propulsive η ${(result.unavailable_quantities || {}).propulsive_efficiency_estimate ? "is undefined at zero flight speed" : `≈ <b>${fmt(result.propulsive_efficiency_estimate * 100, 1)}%</b>`}. Overall η ≈ thermal × propulsive for a pure-jet engine, try raising PR or TIT and watch thermal rise.`
     );
   }
   // Fuel-air sanity

@@ -296,6 +296,8 @@
     return Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
   }
   const unum = (k, v, d = 1) => numberFormat(unitConvert(k, v), d);
+  // Undefined efficiencies (zero flight speed) read "n/a", not 0.
+  const effNum = (r, k) => ((r.unavailable_quantities || {})[k] ? "n/a" : numberFormat(r[k] * 100, 1));
   const uval = (k, v, d = 2) => `${unum(k, v, d)} ${unitLabel(k)}`;
 
   /* ----------------------------------------------------------- *
@@ -601,7 +603,7 @@
       metricCard("Thrust", unum("thrust", r.thrust_N / 1000, 2), unitLabel("thrust"), "thrust"),
       metricCard("TSFC", unum("tsfc", r.TSFC_kg_per_kN_hr, 2), unitLabel("tsfc"), "tsfc"),
       metricCard("Specific thrust", unum("specthrust", r.specific_thrust_N_per_kg_s, 1), unitLabel("specthrust")),
-      metricCard("Overall η", numberFormat(r.overall_efficiency_estimate * 100, 1), "%")
+      metricCard("Overall η", effNum(r, "overall_efficiency_estimate"), "%")
     );
 
     // secondary performance rows
@@ -612,8 +614,8 @@
       row.append(el("span", "m-row-label", label), el("span", "m-row-value", value));
       rows.append(row);
     };
-    add("Thermal efficiency", `${numberFormat(r.thermal_efficiency_estimate * 100, 1)} %`);
-    add("Propulsive efficiency", `${numberFormat(r.propulsive_efficiency_estimate * 100, 1)} %`);
+    add("Thermal efficiency", effNum(r, "thermal_efficiency_estimate").replace(/^([\d.,-]+)$/, "$1 %"));
+    add("Propulsive efficiency", effNum(r, "propulsive_efficiency_estimate").replace(/^([\d.,-]+)$/, "$1 %"));
     if (r.exit_velocity_m_s != null) add("Exit velocity", uval("vel", r.exit_velocity_m_s, 0));
     if (r.momentum_thrust_N != null) add("Momentum thrust", uval("thrust", r.momentum_thrust_N / 1000, 2));
     if (r.pressure_thrust_N != null) add("Pressure thrust", uval("thrust", r.pressure_thrust_N / 1000, 2));

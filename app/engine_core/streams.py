@@ -276,7 +276,7 @@ def compute_stream_efficiencies(
     fuel_heating_value_J_kg: float,
     jet_kinetic_power_change_W: float,
     pressure_thrust_power_W: float,
-) -> dict[str, float]:
+) -> dict[str, Any]:
     """Estimate thermal / propulsive / overall efficiencies from energy balance.
 
     All three numbers are dimensionless and bounded to [0, 1] on output. The
@@ -304,11 +304,25 @@ def compute_stream_efficiencies(
         if fuel_power_W > 0.0
         else 0.0
     )
-    # Clamp to [0, 1] so unphysical readings do not propagate to the dashboard.
+    # The numeric fields stay in [0, 1] for API compatibility, but a value that is
+    # undefined (zero flight speed, no useful jet power) or that fell outside
+    # [0, 1] before bounding is listed in ``unavailable_quantities`` with the
+    # reason, so no client can mistake the placeholder for an estimate.
+    unavailable: dict[str, str] = {}
+    raw = {"thermal_efficiency_estimate": thermal, "propulsive_efficiency_estimate": propulsive,
+           "overall_efficiency_estimate": overall}
+    if fuel_power_W <= 0.0 or useful_jet_power_W <= 0.0:
+        unavailable["thermal_efficiency_estimate"] = "undefined: no fuel power or no useful jet power"
+        unavailable["propulsive_efficiency_estimate"] = "undefined: no useful jet power"
+    if freestream_velocity_m_s == 0.0:
+        unavailable["propulsive_efficiency_estimate"] = "undefined at zero flight speed (0/0)"
+        unavailable["overall_efficiency_estimate"] = "undefined at zero flight speed (0/0)"
+    for k, v in raw.items():
+        if k not in unavailable and not 0.0 <= v <= 1.0:
+            unavailable[k] = f"computed {v:.3g}, outside 0 to 1: the model is outside its range here"
     return {
-        "thermal_efficiency_estimate": max(0.0, min(thermal, 1.0)),
-        "propulsive_efficiency_estimate": max(0.0, min(propulsive, 1.0)),
-        "overall_efficiency_estimate": max(0.0, min(overall, 1.0)),
+        **{k: max(0.0, min(v, 1.0)) for k, v in raw.items()},
+        "unavailable_quantities": unavailable,
     }
 
 

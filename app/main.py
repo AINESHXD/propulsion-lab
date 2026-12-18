@@ -1224,15 +1224,23 @@ def simulate_turbojet_transient(inputs: TurbojetTransientInput) -> TurbojetTrans
 
     accel = inputs.command_throttle_fraction > inputs.idle_throttle_fraction
     notes = [
-        "Bare rotor-inertia response (RK4 on I·Ω·dΩ/dt = P_turbine − P_compressor). "
-        "Real engines add a fuel-control acceleration schedule that limits spool-up "
-        "further to protect surge margin and turbine temperature.",
+        "Reduced-order spool model: the rotor power balance I·Ω·dΩ/dt = P_turbine − P_compressor is closed with speed scalings into dn/dt = (n_ss² − n²)/tau0, and thrust is read quasi-steadily from the steady operating line at the current spool speed. It is illustrative, not a component-level transient: no fuel-control schedule, no gas-path volumes, no turbine temperature overshoot.",
         f"Spool time constant tau0 = {result['tau0_s']:.2f} s "
         f"(from rotor inertia, design speed and design spool power).",
     ]
     if accel:
         notes.append("Throttle slam (idle → command): watch thrust lag the fuel.")
+    notes.extend(_operating_line_notes(result))
     return TurbojetTransientOutput(notes=notes, **result)
+
+
+def _operating_line_notes(result: dict[str, Any]) -> list[str]:
+    failed = int(result.get("operating_line_failed") or 0)
+    if not failed:
+        return []
+    return [f"{failed} of {failed + int(result['operating_line_points'])} throttle settings could not be "
+            "matched by the steady solver and are left out of the operating line; the response is "
+            "interpolated across them."]
 
 
 @app.post("/simulate/turbofan/transient")
@@ -1269,10 +1277,11 @@ def simulate_turbofan_transient(inputs: TurbofanTransientInput) -> dict[str, Any
 
     result["notes"] = [
         "Two independent spools (HP core + LP fan), each on its own rotor inertia. "
-        "The light core spool leads; the heavy fan spool lags, and thrust follows "
-        "the fan. Bare inertial response, no fuel-control acceleration schedule.",
+        "The light core spool leads; the heavy fan spool lags, and thrust follows the fan. "
+        "Reduced-order spool model: the rotor power balance I·Ω·dΩ/dt = P_turbine − P_compressor is closed with speed scalings into dn/dt = (n_ss² − n²)/tau0, and thrust is read quasi-steadily from the steady operating line at the current spool speed. It is illustrative, not a component-level transient: no fuel-control schedule, no gas-path volumes, no turbine temperature overshoot.",
         f"Spool time constants: HP tau0 = {result['tau0_hp_s']:.2f} s, "
         f"LP tau0 = {result['tau0_lp_s']:.2f} s.",
+        *_operating_line_notes(result),
     ]
     return result
 

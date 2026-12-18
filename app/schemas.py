@@ -174,6 +174,10 @@ class TurbojetOutput(BaseModel):
     thermal_efficiency_estimate: float
     propulsive_efficiency_estimate: float
     overall_efficiency_estimate: float
+    unavailable_quantities: dict[str, str] = Field(
+        default_factory=dict,
+        description="Fields whose numeric value is a placeholder, not an estimate, with the reason "
+        "(for example propulsive efficiency at zero flight speed).")
     bleed_fraction_hpc_exit: float = 0.0
     cooling_fraction_hpt_inlet: float = 0.0
     combustor_air_mass_flow_kg_s: float | None = None
@@ -204,6 +208,7 @@ class AdvancedEngineOutput(BaseModel):
     thermal_efficiency_estimate: float
     propulsive_efficiency_estimate: float
     overall_efficiency_estimate: float
+    unavailable_quantities: dict[str, str] = Field(default_factory=dict)
     # Turbofan-specific (None for other engine families)
     core_thrust_N: float | None = None
     bypass_thrust_N: float | None = None
@@ -977,6 +982,8 @@ class TurbojetTransientOutput(BaseModel):
     spool_min: float
     spool_max: float
     samples: list[TransientSample]
+    operating_line_points: int | None = None
+    operating_line_failed: int = 0
     notes: list[str] = Field(default_factory=list)
 
 

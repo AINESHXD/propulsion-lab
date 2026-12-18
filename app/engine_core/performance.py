@@ -89,7 +89,8 @@ def compute_turbojet_performance(
     )
     if freestream_velocity_m_s == 0.0:
         warnings.append(
-            "Static case: propulsive and overall efficiency estimates are zero by definition."
+            "Static case: propulsive and overall efficiency are undefined (zero flight speed); "
+            "the numeric fields hold 0 as a placeholder and are listed in unavailable_quantities."
         )
         propulsive_efficiency = 0.0
 
@@ -101,8 +102,17 @@ def compute_turbojet_performance(
         warnings,
     )
 
+    unavailable: dict[str, str] = {}
+    if freestream_velocity_m_s == 0.0:
+        unavailable["propulsive_efficiency_estimate"] = "undefined at zero flight speed (0/0)"
+        unavailable["overall_efficiency_estimate"] = "undefined at zero flight speed (0/0)"
+    if jet_power_available_W <= 0.0:
+        unavailable["thermal_efficiency_estimate"] = "undefined: jet power available is not positive"
+        unavailable["propulsive_efficiency_estimate"] = "undefined: jet power available is not positive"
+
     return (
         {
+            "unavailable_quantities": unavailable,
             "thrust_N": thrust_N,
             "thrust_kN": thrust_N / 1000.0,
             "specific_thrust_N_per_kg_s": thrust_N / mass_flow_air_kg_s,

@@ -66,6 +66,8 @@ class TwoSpoolReference:
     nlp_ss_grid: tuple[float, ...]
     thrust_grid: tuple[float, ...]
     tsfc_grid: tuple[float, ...]
+    operating_line_attempted: int = 0
+    operating_line_failed: int = 0
 
 
 def calibrate_two_spool_reference(
@@ -119,6 +121,7 @@ def calibrate_two_spool_reference(
     nlp: list[float] = []
     thrust: list[float] = []
     tsfc: list[float] = []
+    failed = 0
     for k in range(n_samples):
         tt4 = tt4_lo + (design_tt4 - tt4_lo) * k / (n_samples - 1)
         try:
@@ -127,12 +130,14 @@ def calibrate_two_spool_reference(
                 turbine_inlet_temperature_K=tt4,
             )
         except CycleCalculationError:
+            failed += 1
             continue
         tau_f = float(res["off_design"]["fan_temp_ratio"])
         tau_cH = float(res["off_design"]["hpc_temp_ratio"])
         rl = (tau_f - 1.0) / (tau_f_des - 1.0)
         rh = (tau_cH - 1.0) / (tau_cH_des - 1.0)
         if rl <= 0 or rh <= 0:
+            failed += 1
             continue
         tt4s.append(tt4)
         nlp.append(math.sqrt(rl))
@@ -157,6 +162,8 @@ def calibrate_two_spool_reference(
         nlp_ss_grid=tuple(nlp),
         thrust_grid=tuple(thrust),
         tsfc_grid=tuple(tsfc),
+        operating_line_attempted=n_samples,
+        operating_line_failed=failed,
     )
 
 
@@ -263,4 +270,6 @@ def simulate_two_spool_transient(
         "spool_min": ref.nlp_ss_grid[0],
         "spool_max": max(ref.nhp_ss_grid[-1], ref.nlp_ss_grid[-1]),
         "samples": samples,
+        "operating_line_points": len(ref.tt4_grid),
+        "operating_line_failed": ref.operating_line_failed,
     }

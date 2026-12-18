@@ -64,6 +64,17 @@ def _corrected_mass_flow(mass_flow_kg_s: float, Tt_K: float, Pt_Pa: float) -> fl
     return mass_flow_kg_s * math.sqrt(Tt_K / _T_REF) / (Pt_Pa / _P_REF)
 
 
+ETA_T_MIN, ETA_T_MAX = 0.5, 0.999
+
+
+def implied_turbine_efficiency(reference: TurbojetOffDesignReference) -> float:
+    """Isentropic turbine efficiency implied by the calibrated tau_t and pi_t (unbounded)."""
+
+    tau_t = reference.turbine_temp_ratio
+    pi_t = reference.turbine_pressure_ratio
+    return (1.0 - tau_t) / (1.0 - pi_t**_GAMMA_EXP_GAS)
+
+
 def default_maps_for_reference(
     reference: TurbojetOffDesignReference,
 ) -> tuple[CompressorMap, TurbineMap]:
@@ -101,10 +112,8 @@ def default_maps_for_reference(
     mc_turbine = _corrected_mass_flow(mass_gas, Tt4, Pt4)
     # Isentropic turbine efficiency implied by the calibrated constant ratios:
     #   eta_t = (1 - tau_t) / (1 - pi_t**((g-1)/g))
-    tau_t = reference.turbine_temp_ratio
-    pi_t = reference.turbine_pressure_ratio
-    eta_t = (1.0 - tau_t) / (1.0 - pi_t**_GAMMA_EXP_GAS)
-    eta_t = min(max(eta_t, 0.5), 0.999)
+    eta_t = implied_turbine_efficiency(reference)
+    eta_t = min(max(eta_t, ETA_T_MIN), ETA_T_MAX)
 
     turbine_map = synthetic_turbine_map(
         name="synthetic HP turbine (design-sized)",
@@ -245,6 +254,13 @@ def match_turbojet_on_maps(
     )
 
     warnings = list(performance_warnings)
+    eta_t_raw = implied_turbine_efficiency(reference)
+    if not ETA_T_MIN <= eta_t_raw <= ETA_T_MAX:
+        warnings.append(
+            f"CAUTION: the design point implies a turbine efficiency of {eta_t_raw:.3f}, outside "
+            f"{ETA_T_MIN} to {ETA_T_MAX}; the synthetic turbine map was sized with the bound instead. "
+            "Check the design inputs."
+        )
     if not inversion.in_range:
         warnings.append(
             "CAUTION: matched operating point lies outside the compressor map; "

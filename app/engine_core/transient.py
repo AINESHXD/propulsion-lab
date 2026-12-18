@@ -74,6 +74,10 @@ class SpoolReference:
     n_ss_grid: tuple[float, ...]  # steady spool fraction n = sqrt((tau_c-1)/(tau_c_des-1))
     thrust_grid: tuple[float, ...]
     tsfc_grid: tuple[float, ...]
+    # Throttle settings tried for the operating line, and how many the steady
+    # solver could not match (they are left out of the line and reported).
+    operating_line_attempted: int = 0
+    operating_line_failed: int = 0
 
 
 def _interp(x: float, xs: tuple[float, ...], ys: tuple[float, ...]) -> float:
@@ -141,6 +145,7 @@ def calibrate_spool_reference(
     n_ss: list[float] = []
     thrust: list[float] = []
     tsfc: list[float] = []
+    failed = 0
     for k in range(n_samples):
         tt4 = tt4_lo + (design_tt4 - tt4_lo) * k / (n_samples - 1)
         try:
@@ -149,10 +154,12 @@ def calibrate_spool_reference(
                 turbine_inlet_temperature_K=tt4,
             )
         except CycleCalculationError:
+            failed += 1
             continue
         tau_c = float(res["compressor_temp_ratio"])
         ratio = (tau_c - 1.0) / (tau_c_design - 1.0)
         if ratio <= 0:
+            failed += 1
             continue
         tt4s.append(tt4)
         n_ss.append(math.sqrt(ratio))
@@ -176,6 +183,8 @@ def calibrate_spool_reference(
         n_ss_grid=tuple(n_ss),
         thrust_grid=tuple(thrust),
         tsfc_grid=tuple(tsfc),
+        operating_line_attempted=n_samples,
+        operating_line_failed=failed,
     )
 
 
@@ -265,6 +274,8 @@ def simulate_spool_transient(
         "final_spool_fraction": final_n,
         "spool_min": ref.n_ss_grid[0],
         "spool_max": ref.n_ss_grid[-1],
+        "operating_line_points": len(ref.tt4_grid),
+        "operating_line_failed": ref.operating_line_failed,
     }
 
 
