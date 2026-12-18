@@ -305,6 +305,7 @@ function renderResult(r) {
   banner.innerHTML = (r.operating_warnings || [])
     .map((w) => `<div class="limit ${w.severity}"><b>${w.kind.replace("_", " ")}</b><span>${w.message}</span></div>`)
     .join("");
+  window.renderModelStatus && window.renderModelStatus(banner, r.model_status);
 
   // breakdown ladder
   const rows = [];

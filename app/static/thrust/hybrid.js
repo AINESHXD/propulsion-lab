@@ -65,6 +65,7 @@
     $("hMetrics").innerHTML = m.map(([k, v, c]) => `<div class="metric ${c || ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
     const F = cat.fuels.find((f) => f.id === r.pair);
     const row = (k, v) => `<div class="row"><span class="rk">${k}</span><span class="rv">${v}</span></div>`;
+    window.renderModelStatus && window.renderModelStatus($("hRows"), r.model_status, "beforebegin");
     $("hRows").innerHTML = [row("Fuel", esc(r.fuel_name)), row("Regression law", `r = ${fmt(F.a * 1000, 3)} mm/s × G_ox^${fmt(F.n, 3)}`),
       row("Mixture ratio, start to end", `${fmt(r.initial_mixture_ratio, 2)} to ${fmt(r.final_mixture_ratio, 2)}`),
       row("Oxidiser flux at ignition", `${fmt(r.initial_flux_kg_m2_s)} kg/m² s`), row("Port diameter, start to end", `${fmt(last.b.port_diameter_m * 1000, 1)} to ${fmt(r.final_port_diameter_m * 1000, 1)} mm`),

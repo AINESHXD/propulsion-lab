@@ -137,6 +137,7 @@
         row("Propellant" + tag("propellant_mass_kg"), `${fmt(r.propellant_mass_kg / 1e3)} vs ${fmt(pub.propellant_mass_kg / 1e3)} t (${err(r.propellant_mass_kg, pub.propellant_mass_kg)})`));
     }
     $("sRows").innerHTML = rows.join("");
+    window.renderModelStatus && window.renderModelStatus($("sRows"), r.model_status, "beforebegin");
     $("sMotorTag").textContent = g ? g.vehicle : "Custom motor";
     $("sCurveTag").textContent = `${force(r.average_thrust_N).join(" ")} average`;
     const prog = r.kn_max > 1.15 * r.kn_initial ? "progressive: the burning area grows, so pressure and thrust climb" : r.kn_max < 1.05 * r.kn_initial && r.curve[0].kn > 1.15 * r.curve[Math.floor(r.curve.length * 0.6)].kn ? "regressive: the burning area shrinks" : "close to neutral: the burning area stays nearly constant";

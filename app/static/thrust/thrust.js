@@ -127,6 +127,7 @@
     if (r.separated_here) lim.push(`<div class="limit"><b>Separation</b><span>Exit pressure ${fmt(ch.exit_pressure_Pa / 1000, 1)} kPa is under 40% of the ${fmt(pa / 1000, 1)} kPa outside (Summerfield). The rule is conservative; real bells often hold on lower.</span></div>`);
     if (r.cycle_error) lim.push(`<div class="limit warning"><b>Cycle</b><span>${esc(r.cycle_error)}</span></div>`);
     $("limitBanner").innerHTML = lim.join("");
+    window.renderModelStatus && window.renderModelStatus($("limitBanner"), r.model_status);
     const row = (k, v) => `<div class="row"><span class="rk">${k}</span><span class="rv">${v}</span></div>`;
     $("rows").innerHTML = [
       row("Throat diameter", `${fmt(ch.throat_diameter_m * 1000)} mm`), row("Exit diameter", `${fmt(ch.exit_diameter_m * 1000)} mm`),

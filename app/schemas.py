@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.engine_core.constants import fuel_heating_value_default
 from app.engine_core.types import TurbojetCycleInputs
+from app.model_status import ModelStatus
 
 EngineVariant = Literal["turbojet", "afterburning_turbojet"]
 AdvancedEngineType = Literal["turbofan", "turboprop", "ramjet", "scramjet"]
@@ -187,6 +188,7 @@ class TurbojetOutput(BaseModel):
     real_gas_hot_section: dict[str, Any] | None = None
     real_gas_cycle: dict[str, Any] | None = None
     warnings: list[str]
+    model_status: ModelStatus | None = None
 
 
 class AdvancedEngineOutput(BaseModel):
@@ -209,6 +211,7 @@ class AdvancedEngineOutput(BaseModel):
     propulsive_efficiency_estimate: float
     overall_efficiency_estimate: float
     unavailable_quantities: dict[str, str] = Field(default_factory=dict)
+    model_status: ModelStatus | None = None
     # Turbofan-specific (None for other engine families)
     core_thrust_N: float | None = None
     bypass_thrust_N: float | None = None

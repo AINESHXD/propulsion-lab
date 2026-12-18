@@ -841,6 +841,7 @@ function updateMetrics(result) {
   animateMetric($("#overallEtaValue"),
     effPct(result, "overall_efficiency_estimate"),
     result.overall_efficiency_estimate * 100);
+  window.renderModelStatus && window.renderModelStatus($("#overallEtaValue").closest(".metric").parentElement, result.model_status);
 }
 
 /* ------------------------------------------------------------ *
@@ -2089,6 +2090,7 @@ function updateAdvancedMetrics(result) {
     effPct(result, "overall_efficiency_estimate"),
     result.overall_efficiency_estimate * 100);
   renderAdvancedDetail(result);
+  window.renderModelStatus && window.renderModelStatus($("#advancedOverallEtaValue").closest(".metric").parentElement, result.model_status);
 }
 
 /* Engine-specific detail block, appears under the metric grid and lists the

@@ -67,6 +67,7 @@
       if (g.partly_fitted) rows.push(`<p class="plot-note">${esc(g.partly_fitted)}</p>`);
     }
     $("eRows").innerHTML = rows.join("");
+    window.renderModelStatus && window.renderModelStatus($("eRows"), r.model_status, "beforebegin");
     $("eVeh").textContent = g ? g.vehicle : "Custom thruster";
     $("eTag").textContent = `${r.kind === "ion" ? "Gridded ion" : "Hall effect"} · ${r.propellant_name}`;
     $("eNote").textContent = r.kind === "ion"

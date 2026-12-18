@@ -17,6 +17,10 @@ are written beside it. Existing working capabilities are kept.
 | 2026-12-17 | ThrustLab | Hybrid: out-of-table O/F marked invalid, chamber-pressure iteration converges or raises. Solid: separation warning | V-R-5..7 |
 | 2026-12-17 | ThrustLab | Hero and footer copy covers all four families | n/a |
 | 2026-12-17 | PistonLab | Audit (ENGINEERING_AUDIT section P): two-zone work now on the two-zone pressure; lean burned gas carries excess air; out-of-fit temperatures and unclosed zone splits flagged; residual gas converged; stale docstring corrected; knock and validation caveats in the methodology note | V-E-1..4 |
+| 2026-12-18 | PropulsionLab | P1-1: static efficiencies listed in unavailable_quantities and shown n/a (B3); out-of-range efficiencies listed, not only clamped; turbine-efficiency clamp warned (B4); transient operating-line failures counted, transient notes describe the reduced-order quasi-steady model (B5, B6); off-design mass residual documented as an identity (B2) | tests/test_phase1_propulsion.py |
+| 2026-12-18 | PistonLab | P1-3: a point with negative brake power returned BSFC = inf and a 500; BSFC and AFR now null with a no_brake_work warning; sweep -1 sentinel removed (P8); residual gas carries burned-gas properties in both zones (P7, IMEP +0.03 to +0.16 %) | tests/test_piston_audit.py |
+| 2026-12-18 | ThrustLab | P1-2 (T5): RSRM burn time and peak pressure labelled fitted, other figures predicted; ion comparisons labelled partly a fit; c* efficiency stated as one typical value per pair, untraced | tests/test_rocket_verification.py |
+| 2026-12-18 | all | P1-4: model_status envelope (division, model, fidelity level, valid, invalid_reason, validation statement) on every single-point route, shown as one line beside the headline numbers in all consoles. Invalid only for stated model-range reasons: separated liquid nozzle, cycle that cannot close, solid separation over more than 5 % of the impulse, hybrid outside the tables, piston temperature past the property fit or unclosed zone split | tests/test_model_status.py |
 
 ## Phase 0: audit parity
 
@@ -24,12 +28,12 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
 
 ## Phase 1: correctness
 
-| ID | Division | Item | Size |
-|---|---|---|---|
-| P1-1 | PropulsionLab | Static efficiencies as `null` with a reason (B3); clamped turbine efficiency warned (B4); skipped transient samples reported and transients labelled quasi-steady (B5, B6); off-design continuity residual restated (B2) | S |
-| P1-2 | ThrustLab | Cite or replace each eta_c* default and turbine-gas value (T7); separate calibration from prediction in the console's validation table (T5) | M |
-| P1-3 | PistonLab | BSFC null instead of -1 in sweeps (P8); residual gas blended as burned gas (P7); cite or replace the LHV, density and Woschni constants with read sources | S |
-| P1-4 | all | Result envelope (`valid`, `invalid_reason`, `residuals`, `diagnostics`) on every route; UI shows fidelity level and validity beside headline numbers | M |
+| ID | Division | Item | Size | Status |
+|---|---|---|---|---|
+| P1-1 | PropulsionLab | Static efficiencies as `null` with a reason (B3); clamped turbine efficiency warned (B4); skipped transient samples reported and transients labelled quasi-steady (B5, B6); off-design continuity residual restated (B2) | S | done 2026-12-18 |
+| P1-2 | ThrustLab | Cite or replace each eta_c* default and turbine-gas value (T7); separate calibration from prediction in the console's validation table (T5) | M | T5 done 2026-12-18; T7 open (needs sources read, not recalled) |
+| P1-3 | PistonLab | BSFC null instead of -1 in sweeps (P8); residual gas blended as burned gas (P7); cite or replace the LHV, density and Woschni constants with read sources | S | P7, P8 done 2026-12-18; citations open (as T7) |
+| P1-4 | all | Result envelope (`valid`, `invalid_reason`, `residuals`, `diagnostics`) on every route; UI shows fidelity level and validity beside headline numbers | M | done 2026-12-18 as `model_status` (single-point routes; sweeps and transients not yet) |
 
 ## Phase 2: foundations
 

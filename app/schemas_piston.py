@@ -28,6 +28,7 @@ from app.engine_core.piston import (
 from app.engine_core.piston.geometry import bore_stroke_from_displacement
 from app.engine_core.piston.layout import EngineLayout
 from app.engine_core.piston.valvetrain import ValveGeometry, ValveTiming
+from app.model_status import ModelStatus, status
 
 AspirationMode = Literal["naturally_aspirated", "turbocharged", "supercharged"]
 FuelName = Literal["gasoline", "diesel", "ethanol", "methanol"]
@@ -345,6 +346,21 @@ class PistonLayoutOut(BaseModel):
     cylinder_map: list[PistonCylinderOut]
 
 
+def piston_model_status(result: PistonCycleResult) -> ModelStatus:
+    level1 = result.variable_specific_heats
+    parts = ["crank-angle first-law cycle"]
+    parts.append("variable properties" if level1 else "constant properties")
+    if result.two_zone_combustion:
+        parts.append("two zones")
+    unclosed = any(w.get("kind") == "solver" for w in result.operating_warnings)
+    reason = None
+    if result.property_range_exceeded:
+        reason = "A gas temperature reached the edge of the property fit; figures at this point are bounds, not solutions."
+    elif unclosed:
+        reason = "The two-zone pressure split did not close at every step."
+    return status("PistonLab", ", ".join(parts), 1 if level1 else 0, validation="piston", invalid_reason=reason)
+
+
 class PistonSimulateOutput(BaseModel):
     """Full result for one operating point (mirrors PistonCycleResult)."""
 
@@ -403,6 +419,7 @@ class PistonSimulateOutput(BaseModel):
     lambda_air: float
     fuel_air_ratio: float
     air_fuel_ratio: float | None = None   # null with no fuel (raw heat-release mode)
+    model_status: ModelStatus | None = None
     operating_warnings: list[PistonOperatingWarningOut]
     # --- Builder extras. Null unless the matching input was supplied. ---
     effective_compression_ratio: float | None = None
@@ -426,7 +443,7 @@ class PistonSimulateOutput(BaseModel):
         data = result.to_dict()
         if not include_trace:
             data = {**data, "trace": []}
-        return cls.model_validate(data)
+        return cls.model_validate({**data, "model_status": piston_model_status(result)})
 
 
 # ---------------------------------------------------------------------------

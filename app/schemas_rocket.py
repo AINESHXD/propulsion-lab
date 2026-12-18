@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.engine_core.rocket.cycles import CYCLES, engine_cycle
 from app.engine_core.rocket.gallery import ENGINES, ambient_pressure_Pa
 from app.engine_core.rocket.liquid import G0, liquid_performance
+from app.model_status import ModelStatus, status
 from app.engine_core.rocket.thermo import pairs, reactant, tables
 from app.engine_core.types import CycleCalculationError
 
@@ -80,6 +81,7 @@ class ThrustSimulateOutput(BaseModel):
     cycle: dict[str, Any] | None
     cycle_error: str | None
     altitude_curve: list[AltitudePoint]
+    model_status: ModelStatus | None = None
 
 
 def run_thrust_simulation(p: ThrustSimulateInput) -> ThrustSimulateOutput:
@@ -108,7 +110,14 @@ def run_thrust_simulation(p: ThrustSimulateInput) -> ThrustSimulateOutput:
         isp_vacuum_s=F(0.0) / mdot / G0, isp_sea_level_s=F(101_325.0) / mdot / G0, isp_here_s=F(pa) / mdot / G0,
         thrust_vacuum_N=F(0.0), thrust_sea_level_N=F(101_325.0), thrust_here_N=F(pa), mass_flow_kg_s=mdot,
         ambient_pressure_Pa=pa, separated_here=ch["exit_pressure_Pa"] < 0.4 * pa,
-        chamber=ch, cycle=cyc, cycle_error=err, altitude_curve=curve)
+        chamber=ch, cycle=cyc, cycle_error=err, altitude_curve=curve,
+        model_status=status(
+            "ThrustLab", "liquid: equilibrium chamber, frozen and shifting expansion", 1, validation="liquid",
+            invalid_reason=("The nozzle exit pressure is under 40% of ambient here (Summerfield): the flow separates, "
+                            "so the attached-flow thrust is not reliable."
+                            if ch["exit_pressure_Pa"] < 0.4 * pa else
+                            f"The engine cycle could not be closed: {err} Engine-level figures are the chamber's alone."
+                            if err else None)))
 
 
 class ThrustSweepInput(BaseModel):
@@ -249,6 +258,10 @@ class ThrustSolidOutput(BaseModel):
     ambient_pressure_Pa: float
     warnings: list[str]
     curve: list[SolidCurvePoint]
+    model_status: ModelStatus | None = None
+
+
+SOLID_SEPARATION_LIMIT = 0.05   # share of vacuum impulse delivered with separated flow
 
 
 def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
@@ -269,7 +282,14 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
         warn.append("Strongly progressive: the burning area grows a lot as the grain burns, so pressure and thrust climb.")
     keep = {k: m[k] for k in ThrustSolidOutput.model_fields if k in m}
     curve = [SolidCurvePoint(**{k: q[k] for k in SolidCurvePoint.model_fields}) for q in m["curve"]]
-    return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve})
+    # Invalid only when separation carries a material part of the impulse; tail-off separation,
+    # which every motor goes through, stays a warning.
+    sep = m.get("separated_impulse_fraction", 0.0)
+    ms = status("ThrustLab", "solid: quasi-steady ballistics, constant gamma", 0, validation="solid",
+                invalid_reason=(f"The nozzle flow is separated (Summerfield) while {sep * 100:.0f}% of the impulse is "
+                                "delivered; the attached-flow thrust is not reliable there." if sep > SOLID_SEPARATION_LIMIT
+                                else None))
+    return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve, "model_status": ms})
 
 
 def solid_catalogue() -> dict:
@@ -353,6 +373,7 @@ class ThrustHybridOutput(BaseModel):
     valid: bool = True
     invalid_reason: str | None = None
     curve: list[HybridCurvePoint]
+    model_status: ModelStatus | None = None
 
 
 def run_hybrid(p: ThrustHybridInput) -> ThrustHybridOutput:
@@ -361,7 +382,9 @@ def run_hybrid(p: ThrustHybridInput) -> ThrustHybridOutput:
                      p.throat_diameter_m, p.area_ratio, ports=p.ports, ambient_Pa=pa, eta_cstar=p.eta_cstar)
     keep = {k: m[k] for k in ThrustHybridOutput.model_fields if k in m}
     curve = [HybridCurvePoint(**{k: q[k] for k in HybridCurvePoint.model_fields}) for q in m["curve"]]
-    return ThrustHybridOutput(**{**keep, "ambient_pressure_Pa": pa, "curve": curve})
+    ms = status("ThrustLab", "hybrid: regression-rate ballistics, equilibrium tables", 1, validation="hybrid",
+                invalid_reason=None if m.get("valid", True) else m.get("invalid_reason") or "Outside the model range.")
+    return ThrustHybridOutput(**{**keep, "ambient_pressure_Pa": pa, "curve": curve, "model_status": ms})
 
 
 def hybrid_catalogue() -> dict:
@@ -418,6 +441,7 @@ class ThrustElectricOutput(BaseModel):
     thrust_factor: float
     ion_mass_amu: float
     sweep: list[ElectricSweepPoint]
+    model_status: ModelStatus | None = None
 
 
 def run_electric(p: ThrustElectricInput) -> ThrustElectricOutput:
@@ -430,7 +454,8 @@ def run_electric(p: ThrustElectricInput) -> ThrustElectricOutput:
         q = thruster(p.kind, p.propellant, v, p.current_A)
         sweep.append(ElectricSweepPoint(voltage_V=v, thrust_N=q["thrust_N"], isp_s=q["isp_s"], power_W=q["power_W"], efficiency=q["efficiency"]))
     keep = {k: r[k] for k in ThrustElectricOutput.model_fields if k in r}
-    return ThrustElectricOutput(**keep, **mi, propellant_name=ELECTRIC_PROPELLANTS[p.propellant][0], sweep=sweep)
+    return ThrustElectricOutput(**keep, **mi, propellant_name=ELECTRIC_PROPELLANTS[p.propellant][0], sweep=sweep,
+                                model_status=status("ThrustLab", f"electric ({p.kind}): typical-efficiency performance model", 0, validation="electric"))
 
 
 def electric_gallery() -> list[dict]:

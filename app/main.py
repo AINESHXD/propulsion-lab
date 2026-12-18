@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from fastapi import Body, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from app.model_status import status as model_status
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
 from app.schemas_rocket import (
@@ -614,6 +615,11 @@ def run_turbojet_simulation(inputs: TurbojetInput) -> TurbojetOutput:
         result = simulate_turbojet_cycle(inputs.to_cycle_inputs())
     except CycleCalculationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The design-point turbojet is Level 0 (per-component constant gamma). The
+    # optional real_gas block is a side calculation; the headline numbers are
+    # still Level 0. Level 1 is POST /simulate/turbojet/fidelity-compare.
+    result["model_status"] = model_status(
+        "PropulsionLab", "turbojet design point: calorically perfect gas, ideal-gas components", 0, validation="uncompared")
     return TurbojetOutput.model_validate(result)
 
 
@@ -1376,6 +1382,9 @@ def _run_advanced(engine_type: AdvancedEngineType, payload: Any) -> AdvancedEngi
         result = solver(payload)
     except CycleCalculationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    result = {**result, "model_status": model_status(
+        "PropulsionLab", f"{engine_type} design point: calorically perfect gas, ideal-gas components", 0,
+        validation="turbofan" if engine_type == "turbofan" else "uncompared")}
     return AdvancedEngineOutput.model_validate(result)
 
 

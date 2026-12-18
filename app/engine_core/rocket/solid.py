@@ -243,6 +243,11 @@ def solid_motor(
         raise ValueError("The grain has no burning surface.")
     burn = curve[-1]["time_s"]
     F_vac_I = sum(0.5 * (a["thrust_vacuum_N"] + b["thrust_vacuum_N"]) * (b["time_s"] - a["time_s"]) for a, b in zip(curve, curve[1:]))
+    # Share of the vacuum impulse delivered while the nozzle is separated (Summerfield). Tail-off
+    # separation carries a few per cent; separation through the main burn carries most of it.
+    sep_I = sum(0.5 * (a["thrust_vacuum_N"] + b["thrust_vacuum_N"]) * (b["time_s"] - a["time_s"])
+                for a, b in zip(curve, curve[1:]) if b["exit_pressure_Pa"] < 0.4 * ambient_Pa)
+    separated_impulse_fraction = sep_I / F_vac_I if F_vac_I > 0 else 0.0
     peak_p = max(p["chamber_pressure_Pa"] for p in curve)
     return {
         "propellant": P.id, "propellant_name": P.name, "burn_time_s": burn, "total_impulse_Ns": I,
@@ -255,6 +260,7 @@ def solid_motor(
         "cstar_m_s": cstar, "gamma": P.gamma, "chamber_temperature_K": P.T_c, "web_m": wmax,
         "impulse_class": impulse_class(I), "curve": curve,
         "separated_steps": separated_steps,
+        "separated_impulse_fraction": separated_impulse_fraction,
     }
 
 
