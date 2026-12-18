@@ -16,14 +16,21 @@ so nothing is wasted, but the pumps must reach the turbine inlet pressure. The t
 the balance; if no ratio balances, the chamber pressure is beyond what the cycle can reach (an expander's ceiling,
 set by the heat the cooling jacket picks up).
 
-Turbine gas properties are representative values for each propellant and preburner side, from the rocket
-propulsion literature (Sutton and Biblarz; Huzel and Huang); real gas generators and preburners run off-equilibrium,
-so these are stated assumptions, not computed chemistry.
+Turbine gas (roadmap P2-4). Where equilibrium is a fair model of preburner gas, oxygen-rich gas for every pair and
+hydrogen-rich LOX/LH2 gas, the mixture ratio, cp, gamma and molar mass at the turbine inlet temperature come from
+equilibrium tables (scripts/build_turbine_gas.py, data/turbine_gas.json), so changing the temperature changes the
+mixture ratio and gas with it. Fuel-rich RP-1, hydrazine and methane gas run far from equilibrium in real hardware
+(soot, frozen decomposition, unburnt methane); for those the representative values below are kept and labelled as
+such in the result ("turbine_gas_source"). They are typical values, not traced to a read source.
 """
 
 from __future__ import annotations
 
 import math
+
+import json
+from functools import lru_cache
+from pathlib import Path
 
 from app.engine_core.rocket.liquid import G0, P_SEA_LEVEL, liquid_performance
 from app.engine_core.rocket.thermo import reactant, tables
@@ -48,11 +55,36 @@ TURBINE_GAS = {
 }
 
 
-def _gas(pair: str, side: str) -> dict:
+@lru_cache(maxsize=1)
+def _equilibrium_tables() -> dict:
+    path = Path(__file__).resolve().parent / "data" / "turbine_gas.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _gas(pair: str, side: str, T: float | None = None) -> dict:
+    """Turbine drive gas at inlet temperature T (default: the pair's design value)."""
+
     g = TURBINE_GAS.get((pair, side))
     if g is None:
         raise CycleCalculationError(f"No {side.replace('_', ' ')} turbine gas data for {pair}; choose another cycle.")
-    return g
+    g = dict(g)
+    T = g["T"] if T is None else T
+    tab = _equilibrium_tables()["gases"].get(f"{pair}|{side}")
+    if tab is None:
+        g["T"] = T
+        g["source"] = ("representative values (equilibrium is not a fair model of this gas); the mixture ratio and "
+                       "properties do not follow the temperature" if side != "expander" else "heated fuel, representative")
+        return g
+    Ts = _equilibrium_tables()["T_K"]
+    if not Ts[0] <= T <= Ts[-1]:
+        raise CycleCalculationError(
+            f"Turbine inlet temperature {T:.0f} K is outside the equilibrium turbine-gas table ({Ts[0]:.0f} to "
+            f"{Ts[-1]:.0f} K) for {pair} {side}-rich gas.")
+    i = min(len(Ts) - 2, max(0, int((T - Ts[0]) // (Ts[1] - Ts[0]))))
+    w = (T - Ts[i]) / (Ts[i + 1] - Ts[i])
+    r0, r1 = tab["rows"][i], tab["rows"][i + 1]
+    return {"T": T, **{k: r0[k] + w * (r1[k] - r0[k]) for k in ("of", "cp", "gamma", "M")},
+            "source": "equilibrium (adiabatic preburner at this temperature)"}
 
 
 def _turbine_work(g: dict, pr: float, eta_t: float) -> float:
@@ -112,10 +144,7 @@ def engine_cycle(
         return m * max(0.0, p_out - tank_pressure_Pa) / (rho * eta_pump)
 
     def gas(side: str) -> dict:
-        g = dict(_gas(pair, side))
-        if turbine_inlet_K is not None and side != "expander":
-            g["T"] = turbine_inlet_K
-        return g
+        return _gas(pair, side, turbine_inlet_K if side != "expander" else None)
 
     out: dict = {"cycle": cycle, "pump_efficiency": eta_pump, "turbine_efficiency": eta_t if cycle != "pressure_fed" else None}
     m_dump = 0.0
@@ -147,9 +176,9 @@ def engine_cycle(
         out |= {"pump_power_ox_W": (mo + m_o_gg) * eo, "pump_power_fuel_W": (mf + m_f_gg) * ef,
                 "pump_discharge_ox_Pa": po_out, "pump_discharge_fuel_Pa": pf_out,
                 "gas_generator_flow_kg_s": m_dump, "gas_generator_fraction": m_dump / (mo + mf + m_dump),
-                "gas_generator_mixture_ratio": g["of"], "dump_isp_s": v_dump / G0,
+                "gas_generator_mixture_ratio": g["of"], "dump_isp_s": v_dump / G0, "turbine_gas_source": g["source"],
                 "turbines": [{"drives": "both pumps", "flow_kg_s": m_dump, "inlet_K": g["T"], "pressure_ratio": gg_turbine_pressure_ratio,
-                              "power_W": m_dump * w}]}
+                              "power_W": m_dump * w, "gas_source": g["source"]}]}
 
     else:
         # closed cycles: the turbine flow continues to the chamber; the pumps it drives must reach its inlet pressure
@@ -203,7 +232,7 @@ def engine_cycle(
             pf_d = pf_out if drives in ("both", "fuel") else pf_d
             turbines.append({"drives": {"both": "both pumps", "fuel": "fuel pump", "ox": "oxidiser pump"}[drives],
                              "gas": side, "flow_kg_s": m_t, "inlet_K": g["T"], "pressure_ratio": pr, "power_W": Po + Pf,
-                             "preburner_mixture_ratio": g["of"] or None})
+                             "preburner_mixture_ratio": g["of"] or None, "gas_source": g["source"]})
         out |= {"pump_power_ox_W": Po_tot, "pump_power_fuel_W": Pf_tot, "pump_discharge_ox_Pa": po_d,
                 "pump_discharge_fuel_Pa": pf_d, "turbines": turbines}
 

@@ -185,7 +185,9 @@
     note.textContent = c.cycle === "pressure_fed" ? `No pumps: the tanks themselves must hold ${fmt(c.tank_pressure_fuel_Pa / 1e6, 2)} MPa.${c.warning ? " " + c.warning : ""}`
       : c.gas_generator_fraction ? `The gas generator burns ${fmt(c.gas_generator_fraction * 100, 1)}% of the propellant to drive the turbopump and dumps it at ${fmt(c.dump_isp_s)} s, which costs the engine Isp.`
       : "Every kilogram of turbine gas goes on into the chamber, so nothing is thrown away; the pumps must reach the turbine inlet pressure instead.";
-    const t = c.turbines.map((x) => `<tr><td class="s-name">Turbine, drives ${esc(x.drives)}</td><td>${fmt(x.inlet_K)} K</td><td>${fmt(x.pressure_ratio, 2)}</td><td>${fmt(x.power_W / 1e6, 2)} MW</td></tr>`).join("");
+    // Say whether the turbine gas is computed (equilibrium) or a representative value.
+    const src = (x) => (x.gas_source ? `<span class="veh">${x.gas_source.startsWith("equilibrium") ? "gas from equilibrium" : x.gas_source.startsWith("heated") ? "heated fuel" : "representative gas values"}</span>` : "");
+    const t = c.turbines.map((x) => `<tr><td class="s-name">Turbine, drives ${esc(x.drives)}${src(x)}</td><td>${fmt(x.inlet_K)} K</td><td>${fmt(x.pressure_ratio, 2)}</td><td>${fmt(x.power_W / 1e6, 2)} MW</td></tr>`).join("");
     const pumps = c.pump_discharge_ox_Pa ? `<tr><td class="s-name">Pump outlet, oxidiser / fuel</td><td></td><td></td><td>${fmt(c.pump_discharge_ox_Pa / 1e6, 1)} / ${fmt(c.pump_discharge_fuel_Pa / 1e6, 1)} MPa</td></tr>` : "";
     $("cycleTbl").innerHTML = `<thead><tr><th class="s-name">Stage</th><th>Inlet</th><th>Pressure ratio</th><th>Power</th></tr></thead><tbody>${t}${pumps}
       <tr><td class="s-name">Engine mixture ratio</td><td></td><td></td><td>${fmt(c.engine_mixture_ratio, 2)}</td></tr></tbody>`;

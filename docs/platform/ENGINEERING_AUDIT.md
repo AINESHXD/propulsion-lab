@@ -171,7 +171,7 @@ tables, solvers online, every figure from a solver, real engines as the validati
 |---|---|---|
 | `thermo.py` + `liquid_tables.json.gz` | Physical model, tabulated | Cantera HP equilibrium chamber; isentropic expansion in shifting equilibrium **and now frozen composition**, 7 pairs x O/F x 7 Pc, bilinear interpolation (O/F, ln Pc) |
 | `liquid.py` | Physical model with typical efficiencies | Throat from the mass-flux maximum, area ratio from continuity, c* and Cf; eta_c* defaults per propellant pair are typical values, not per engine |
-| `cycles.py` | Physical model with representative gas data | Turbopump shaft power balance per cycle; turbine gas cp and gamma are representative values per propellant and side |
+| `cycles.py` | Physical model with representative gas data | Turbopump shaft power balance per cycle; turbine gas cp and gamma are representative values per propellant and side (oxygen-rich and LOX/LH2 hydrogen-rich gas from equilibrium since P2-4; each turbine result now carries `gas_source`) |
 | `solid.py` | Physical model, published propellant data, constant gamma | Saint-Robert burn law, exact grain geometry (distance transform for stars), quasi-steady Pc, ideal Cf at a two-phase effective gamma |
 | `hybrid.py` | Empirical regression, physical chemistry | Marxman-form r = a G^n with representative a, n; c* and Cf from the liquid tables |
 | `electric.py` | Physical relations, typical efficiencies | Electrostatic acceleration; one efficiency set per thruster type |
