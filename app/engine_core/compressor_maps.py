@@ -266,8 +266,8 @@ def synthetic_compressor_map(
     mass_flow_beta_spread: float = 0.35,
     speed_pressure_exponent: float = 2.0,
     speed_mass_flow_exponent: float = 1.0,
-    efficiency_speed_falloff: float = 6.0,
-    efficiency_beta_falloff: float = 1.5,
+    efficiency_speed_falloff: float = 0.6,
+    efficiency_beta_falloff: float = 0.5,
 ) -> CompressorMap:
     """Build a qualitative, clearly-labelled parametric compressor map.
 
@@ -284,6 +284,20 @@ def synthetic_compressor_map(
     The numbers are illustrative, not measured. Replace this with a verified
     dataset when one is available -- the returned :class:`CompressorMap` has the
     same structure either way.
+
+    Efficiency island width (redesigned 2026-12-18, roadmap P2-3). The earlier
+    defaults (speed falloff 6.0, beta falloff 1.5) made the island so narrow
+    that full component matching (``turbojet_matching.py``) found the default
+    turbojet's operating line folding at about 98 % of design turbine inlet
+    temperature: as the point drifts toward surge at part speed it lost
+    efficiency faster than the lower Tt4 saved work, so lower throttles had no
+    matched point. Real engines throttle continuously to idle, so that was an
+    artefact of the illustrative map. With every efficiency flat the same
+    equations give a smooth operating line, which locates the cause in the
+    island width, and the beta falloff is the dominant term. The new defaults
+    (0.6 and 0.5) let the default turbojet's operating line run to the bottom
+    of the map (about 52 % speed, 71 % of design Tt4), where it reaches the
+    surge edge. They are still illustrative choices, not fitted to any engine.
     """
 
     if not 0.0 <= beta_design <= 1.0:

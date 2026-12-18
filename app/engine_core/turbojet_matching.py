@@ -38,14 +38,20 @@ nodes differs, and the result says which interpolation was used.
 The maps are the synthetic, design-sized characteristics from `compressor_maps.py` and `turbine_maps.py`,
 labelled as such; a measured map loads into the same structures.
 
-Finding (2026-12-18), recorded rather than tuned away: on the default synthetic compressor map the operating line
-folds. Tracing the matched solution with shaft speed fixed, turbine inlet temperature falls to a minimum of about
+Finding (2026-12-18), on the synthetic maps as they then were (since redesigned, see below): the operating line
+folded. Tracing the matched solution with shaft speed fixed, turbine inlet temperature falls to a minimum of about
 1371 K (98 % of the 1400 K design) at 96 % speed and then rises again while the compressor point runs to the surge
 side, so a throttle much below design has no matched point and the solver says so. The fold persists with a flat
 efficiency island (minimum near 90 % of design Tt4), so it comes from the synthetic speed-line shape (corrected
 flow proportional to N, pressure ratio minus one to N squared), not from the efficiency island. The constant-
 turbine-ratio matcher hid it by holding the turbine and nozzle ratios at design. A cited measured map, or a
 redesigned synthetic generator stated as such, is needed before this solver drives the console's running line.
+
+Correction to that diagnosis, same day: with every efficiency flat (compressor and turbine) the operating line is
+smooth to the bottom of the map, so the speed-line shape is not the cause; the narrow efficiency islands are, the
+compressor's beta falloff most of all. The generators were redesigned with wider islands (stated in their
+docstrings). On the new defaults the default turbojet matches from about 72 % to about 103 % of design Tt4; below,
+the compressor reaches the surge line, above, the shaft passes the top speed line, and both are reported as such.
 """
 
 from __future__ import annotations
@@ -194,12 +200,15 @@ def _evaluate(x: np.ndarray, D: MatchingDesign, Tt2: float, pt2: float, Tt4: flo
     cm, tm = D.compressor_map, D.turbine_map
     Nc = N * math.sqrt(D.Tt2 / Tt2)
     Nt = N * math.sqrt(D.Tt4 / Tt4)
-    for name, v, lo, hi in (("compressor corrected speed", Nc, cm.speeds[0], cm.speeds[-1]),
-                            ("compressor beta", bc, 0.0, 1.0),
-                            ("turbine corrected speed", Nt, tm.speeds[0], tm.speeds[-1]),
-                            ("turbine beta", bt, 0.0, 1.0)):
+    for name, v, lo, hi, low_msg, high_msg in (
+            ("compressor corrected speed", Nc, cm.speeds[0], cm.speeds[-1],
+             "below the map's lowest speed line", "above the map's top speed line (overspeed)"),
+            ("compressor beta", bc, 0.0, 1.0, "past the choke edge", "at the surge line"),
+            ("turbine corrected speed", Nt, tm.speeds[0], tm.speeds[-1],
+             "below the turbine map's lowest speed line", "above the turbine map's top speed line"),
+            ("turbine beta", bt, 0.0, 1.0, "off the turbine map (low expansion)", "off the turbine map (high expansion)")):
         if not lo <= v <= hi:
-            raise _OffMap(f"{name} {v:.4f} outside the map ({lo:g} to {hi:g})")
+            raise _OffMap(f"{name} {v:.4f} is {low_msg if v < lo else high_msg} ({lo:g} to {hi:g})")
     c = D.smooth_compressor.lookup(Nc, bc)
     t = D.smooth_turbine.lookup(Nt, bt)
     m_air = c.corrected_mass_flow * (pt2 / _P_REF) / math.sqrt(Tt2 / _T_REF)

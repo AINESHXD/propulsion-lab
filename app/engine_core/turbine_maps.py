@@ -159,7 +159,7 @@ def synthetic_turbine_map(
     expansion_beta_spread: float = 0.45,
     mass_flow_beta_spread: float = 0.04,
     mass_flow_speed_exponent: float = 0.05,
-    efficiency_speed_falloff: float = 4.0,
+    efficiency_speed_falloff: float = 0.5,
     efficiency_beta_falloff: float = 1.2,
 ) -> TurbineMap:
     """Build a qualitative, clearly-labelled parametric turbine map.
@@ -170,6 +170,10 @@ def synthetic_turbine_map(
     regardless of operating point), expansion ratio rises along the beta
     coordinate, and efficiency forms an island around the design point. The
     numbers are illustrative, not measured.
+
+    The speed falloff default was lowered from 4.0 to 0.5 on 2026-12-18 with
+    the compressor island redesign (see ``synthetic_compressor_map``); still an
+    illustrative choice.
     """
 
     if not 0.0 <= beta_design <= 1.0:

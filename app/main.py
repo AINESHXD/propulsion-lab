@@ -1662,6 +1662,15 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
     frontend can draw the operating line and marker directly on the map.
     """
 
+    # Full component matching where it applies (P2-3); decks it does not model (bleed, cooling) keep the
+    # constant-ratio matcher, and the response says which method produced the line.
+    try:
+        full_design = prepare_matching_design(inputs.design.to_cycle_inputs())
+    except CycleCalculationError:
+        full_design = None
+    if full_design is not None:
+        return _map_match_turbojet_full_line(inputs, full_design)
+
     try:
         reference = calibrate_turbojet_reference(inputs.design.to_cycle_inputs())
         compressor_map, turbine_map = default_maps_for_reference(reference)
@@ -1736,13 +1745,43 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
     }
 
 
+def _map_match_turbojet_full_line(inputs: MapMatchInput, design: Any) -> dict[str, Any]:
+    """The console's running line from full component matching, in the /map-match response shape."""
+    altitude_m = inputs.altitude_m if inputs.altitude_m is not None else design.altitude_m
+    mach = inputs.mach if inputs.mach is not None else design.mach
+    if inputs.throttles_K:
+        throttles = list(inputs.throttles_K)
+    else:
+        throttles = sorted({round(design.Tt4 * (0.70 + 0.02 * k), 4) for k in range(19)} | {design.Tt4})
+    points: list[dict[str, Any]] = []
+    failed_points: list[dict[str, Any]] = []
+    for t in throttles:
+        r = match_turbojet(design, altitude_m=altitude_m, mach=mach, turbine_inlet_temperature_K=t)
+        if not r["converged"]:
+            failed_points.append({"throttle_K": t, "reason": r["failure_reason"]})
+            continue
+        c = r["maps"]["compressor"]
+        points.append({"throttle_K": t, "corrected_speed": c["corrected_speed"], "beta": c["beta"],
+                       "corrected_mass_flow": c["corrected_mass_flow"], "pressure_ratio": c["pressure_ratio"],
+                       "efficiency": c["efficiency"], "surge_margin": c["surge_margin"], "in_range": True,
+                       "shaft_speed_fraction": r["shaft_speed_fraction"],
+                       "thrust_kN": r["thrust_kN"], "TSFC_kg_per_kN_hr": r["TSFC_kg_per_kN_hr"], "converged": True})
+    points.sort(key=lambda p: p["corrected_mass_flow"])
+    design_index = (min(range(len(points)), key=lambda i: abs(points[i]["throttle_K"] - design.Tt4))
+                    if points else None)
+    return {"engine_type": "turbojet", "altitude_m": altitude_m, "mach": mach, "design_throttle_K": design.Tt4,
+            "design_index": design_index, "synthetic": bool(design.compressor_map.is_synthetic),
+            "compressor_map": design.compressor_map.to_dict(), "points": points, "failed_points": failed_points,
+            "method": "full component matching: shaft speed and both map positions solved together"}
+
+
 @app.post("/simulate/turbojet/map-match-full")
 def map_match_turbojet_full(inputs: MapMatchInput) -> dict[str, Any]:
     """Full component matching on the maps (roadmap P2-3): shaft speed and both map positions solved together.
 
     Every requested throttle is returned, matched or not; an unmatched point carries `converged: false` and a
-    `failure_reason` and no performance figures. Not yet the console's running line: on the default synthetic
-    map the operating line folds a few per cent below design throttle (see `turbojet_matching.py`).
+    `failure_reason` and no performance figures. `/map-match` draws the console's running line from the same
+    solver; this route returns each point's full result.
     """
     try:
         design = prepare_matching_design(inputs.design.to_cycle_inputs())
