@@ -103,6 +103,7 @@ from app.engine_core.map_matching import (
     match_turbojet_on_maps,
 )
 from app.engine_core.turbojet_matching import match_turbojet, prepare_design as prepare_matching_design
+from app.engine_core.turbofan_matching import match_turbofan, prepare_turbofan_design
 from app.engine_core.turbofan_map_matching import (
     default_maps_for_turbofan,
     match_turbofan_on_maps,
@@ -1811,6 +1812,16 @@ def map_match_turbofan(inputs: TurbofanMapMatchInput) -> dict[str, Any]:
 
     try:
         design = TurbofanCycleInputs(**inputs.design.model_dump())
+    except CycleCalculationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # Full component matching where it applies (P2-3); decks it does not model keep the projection matcher.
+    try:
+        full_design = prepare_turbofan_design(design)
+    except CycleCalculationError:
+        full_design = None
+    if full_design is not None:
+        return _map_match_turbofan_full_line(inputs, full_design)
+    try:
         reference = calibrate_turbofan_reference(design)
         fan_map, hpc_map = default_maps_for_turbofan(reference)
     except CycleCalculationError as exc:
@@ -1827,6 +1838,7 @@ def map_match_turbofan(inputs: TurbofanMapMatchInput) -> dict[str, Any]:
         throttles = sorted({round(design_tt4 * f, 4) for f in fractions} | {design_tt4})
 
     points: list[dict[str, Any]] = []
+    failed_points: list[dict[str, Any]] = []
     for throttle_K in throttles:
         try:
             result = match_turbofan_on_maps(
@@ -1837,7 +1849,8 @@ def map_match_turbofan(inputs: TurbofanMapMatchInput) -> dict[str, Any]:
                 fan_map=fan_map,
                 hpc_map=hpc_map,
             )
-        except CycleCalculationError:
+        except CycleCalculationError as exc:
+            failed_points.append({"throttle_K": throttle_K, "reason": str(exc)})
             continue
         fan = result["maps"]["fan"]
         hpc = result["maps"]["compressor"]
@@ -1869,12 +1882,47 @@ def map_match_turbofan(inputs: TurbofanMapMatchInput) -> dict[str, Any]:
         "fan_map": fan_map.to_dict(),
         "compressor_map": hpc_map.to_dict(),
         "points": points,
+        "failed_points": failed_points,
+        "method": "constant turbine ratios projected onto the maps (bypass ratio held at design)",
         "notes": [
             "Two-spool running line projected onto synthetic fan + HPC maps. Bypass "
             "ratio held at the design value; map efficiencies read at the matched "
             "point (not iterated back into the flow).",
         ],
     }
+
+
+def _map_match_turbofan_full_line(inputs: TurbofanMapMatchInput, design: Any) -> dict[str, Any]:
+    """The console's turbofan running lines from full two-spool matching, in the /map-match response shape."""
+    altitude_m = inputs.altitude_m if inputs.altitude_m is not None else design.altitude_m
+    mach = inputs.mach if inputs.mach is not None else design.mach
+    tt4 = design.T["4"]
+    throttles = (list(inputs.throttles_K) if inputs.throttles_K
+                 else sorted({round(tt4 * (0.78 + 0.02 * k), 4) for k in range(14)} | {tt4}))
+    keys = ("corrected_speed", "beta", "corrected_mass_flow", "pressure_ratio", "efficiency", "surge_margin", "in_range")
+    points: list[dict[str, Any]] = []
+    failed_points: list[dict[str, Any]] = []
+    for t in throttles:
+        r = match_turbofan(design, altitude_m=altitude_m, mach=mach, turbine_inlet_temperature_K=t)
+        if not r["converged"]:
+            failed_points.append({"throttle_K": t, "reason": r["failure_reason"], "stop_kind": r.get("stop_kind")})
+            continue
+        points.append({"throttle_K": t,
+                       "fan": {k: r["maps"]["fan"][k] for k in keys},
+                       "compressor": {k: r["maps"]["compressor"][k] for k in keys},
+                       "thrust_kN": r["thrust_kN"], "TSFC_kg_per_kN_hr": r["TSFC_kg_per_kN_hr"],
+                       "bypass_ratio": r["bypass_ratio"], "lp_shaft_speed_fraction": r["lp_shaft_speed_fraction"],
+                       "hp_shaft_speed_fraction": r["hp_shaft_speed_fraction"], "converged": True})
+    points.sort(key=lambda p: p["fan"]["corrected_mass_flow"])
+    design_index = min(range(len(points)), key=lambda i: abs(points[i]["throttle_K"] - tt4)) if points else None
+    return {"engine_type": "turbofan", "altitude_m": altitude_m, "mach": mach, "design_throttle_K": tt4,
+            "design_index": design_index,
+            "synthetic": all(getattr(m, "is_synthetic", False) for m in design.maps.values()),
+            "fan_map": design.maps["fan"].to_dict(), "compressor_map": design.maps["hpc"].to_dict(),
+            "points": points, "failed_points": failed_points,
+            "method": "full component matching: two shaft speeds, four map positions and the bypass ratio solved together",
+            "notes": ["Two-spool running line from full component matching on synthetic (illustrative) fan, core "
+                      "compressor and turbine maps; the bypass ratio follows the match."]}
 
 
 @app.post("/simulate/turbojet/variable-geometry")

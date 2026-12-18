@@ -87,9 +87,10 @@ def _corrected(m: float, Tt: float, pt: float) -> float:
     return m * math.sqrt(Tt / _T_REF) / (pt / _P_REF)
 
 
-def _flow_function(Tt: float, pt: float, p_back: float) -> float:
-    """Mass flow per unit throat area of a convergent nozzle, kg/(s m^2), gas properties as Level 0's nozzle."""
-    g, R = gamma_gas, R_air
+def _flow_function(Tt: float, pt: float, p_back: float, g: float = gamma_gas) -> float:
+    """Mass flow per unit throat area of a convergent nozzle, kg/(s m^2), gas properties as Level 0's nozzles
+    (gamma_gas for hot streams, gamma_air for the bypass, R_air for both)."""
+    R = R_air
     p_crit = pt * (2.0 / (g + 1.0)) ** (g / (g - 1.0))
     if p_crit > p_back:
         M = 1.0
@@ -232,8 +233,50 @@ def _evaluate(x: np.ndarray, D: MatchingDesign, Tt2: float, pt2: float, Tt4: flo
             "pt4": pt4, "Tt5": Tt5, "pt5": pt5, "w_c": w_c, "w_t": w_t}
 
 
+EDGE_FRACTION = 0.05        # a coordinate this close to its range limit (fraction of the range) is "at the edge"
+FOLD_CONDITIONING = 0.15    # Jacobian conditioning below this share of the design value marks a turning point
+
+
+def _conditioning(fn, x: np.ndarray) -> float:
+    """Smallest over largest singular value of the finite-difference Jacobian of fn at x."""
+    r0 = fn(x)["r"]
+    J = np.empty((len(x), len(x)))
+    for k in range(len(x)):
+        h = 1e-7 * max(1.0, abs(x[k]))
+        xp = x.copy()
+        xp[k] += h
+        J[:, k] = (fn(xp)["r"] - r0) / h
+    sv = np.linalg.svd(J, compute_uv=False)
+    return float(sv[-1] / sv[0])
+
+
+def diagnose_stop(limits: list[tuple[str, float, float, float, str, str]], conditioning_last: float,
+                  conditioning_design: float) -> tuple[str, str]:
+    """Why the operating line stopped, judged at the last matched point (the Newton failure at the smallest
+    continuation step can wander, so its own message is not reliable).
+
+    * "map_edge": some map coordinate is within EDGE_FRACTION of its range limit;
+    * "turning_point": otherwise, if the matching Jacobian has become near-singular (its conditioning below
+      FOLD_CONDITIONING of the design value): the requested input lies past a fold, where the operating line turns
+      back and these maps hold no matched point;
+    * "unexplained": neither; the closest limit is given and the cause is not asserted."""
+    frac = lambda t: min(t[1] - t[2], t[3] - t[1]) / (t[3] - t[2])  # noqa: E731
+    name, v, lo, hi, low_msg, high_msg = min(limits, key=frac)
+    side = low_msg if v - lo < hi - v else high_msg
+    nearest = f"{name} {v:.3f}, near {side} ({lo:g} to {hi:g})"
+    if frac((name, v, lo, hi, low_msg, high_msg)) < EDGE_FRACTION:
+        return "map_edge", f"the operating line reached the map edge: {nearest}"
+    if conditioning_last < FOLD_CONDITIONING * conditioning_design:
+        return "turning_point", ("the operating line turns back here (a fold: the matching equations become "
+                                 "singular), so requested values beyond it have no matched point on these "
+                                 f"maps; the closest map limit was {nearest}")
+    return "unexplained", f"the solver could not continue; no map edge or fold was identified (closest limit: {nearest})"
+
+
 def _newton(x0: np.ndarray, fn) -> tuple[np.ndarray, dict | None, int, str | None]:
-    """Damped Newton with a finite-difference Jacobian. Returns (x, state, iterations, failure)."""
+    """Damped Newton with a finite-difference Jacobian, any number of unknowns (shared with the turbofan
+    matcher). Returns (x, state, iterations, failure)."""
+    n = len(x0)
     x = x0.copy()
     try:
         s = fn(x)
@@ -242,8 +285,8 @@ def _newton(x0: np.ndarray, fn) -> tuple[np.ndarray, dict | None, int, str | Non
     for it in range(1, MAX_NEWTON + 1):
         if np.max(np.abs(s["r"])) < TOL:
             return x, s, it - 1, None
-        J = np.empty((3, 3))
-        for k in range(3):
+        J = np.empty((n, n))
+        for k in range(n):
             h = 1e-7 * max(1.0, abs(x[k]))
             xp = x.copy()
             xp[k] += h
@@ -279,7 +322,7 @@ def match_turbojet(D: MatchingDesign, *, altitude_m: float, mach: float,
     inp = D.inputs
     x = np.array([1.0, D.compressor_map.design_beta, D.turbine_map.design_beta])
     lam, step, steps, newton_total = 0.0, 1.0, 0, 0
-    state, failure = None, None
+    state, failure, last_good = None, None, None
     while lam < 1.0:
         trial = min(1.0, lam + step)
         alt = D.altitude_m + trial * (altitude_m - D.altitude_m)
@@ -292,7 +335,7 @@ def match_turbojet(D: MatchingDesign, *, altitude_m: float, mach: float,
             x_new, s, its, why = x, None, 0, str(exc)
         newton_total += its
         if why is None:
-            x, state, lam = x_new, s, trial
+            x, state, lam, last_good = x_new, s, trial, (s, Tt4, x_new.copy(), Tt2, pt2, atm.pressure_Pa)
             steps += 1
             step = min(1.0, step * 2.0)
         else:
@@ -313,6 +356,23 @@ def match_turbojet(D: MatchingDesign, *, altitude_m: float, mach: float,
     if not converged:
         out["failure_reason"] = (f"Could not match the engine at this point (reached {100 * lam:.0f}% of the way "
                                  f"from the design point): {failure}.")
+        if last_good is not None:
+            g, T4, xg, T2g, p2g, p0g = last_good
+            cm, tm = D.compressor_map, D.turbine_map
+            atm_d, _, T2d, p2d = _flight(D.altitude_m, D.mach, inp)
+            x_d = np.array([1.0, cm.design_beta, tm.design_beta])
+            kind, text = diagnose_stop([
+                ("compressor corrected speed", g["Nc"], cm.speeds[0], cm.speeds[-1], "the lowest speed line",
+                 "the top speed line (overspeed)"),
+                ("compressor beta", float(g["c"].beta), 0.0, 1.0, "the choke edge", "the surge line"),
+                ("turbine corrected speed", g["Nt"], tm.speeds[0], tm.speeds[-1], "the lowest speed line",
+                 "the top speed line"),
+                ("turbine beta", float(g["t"].beta), 0.0, 1.0, "low expansion edge", "high expansion edge")],
+                _conditioning(lambda v: _evaluate(v, D, T2g, p2g, T4, p0g), xg),
+                _conditioning(lambda v: _evaluate(v, D, T2d, p2d, D.Tt4, atm_d.pressure_Pa), x_d))
+            out.update(stop_kind=kind, limiting_factor=text, last_matched_turbine_inlet_temperature_K=T4)
+            out["failure_reason"] = (f"No matched point at this condition. The last matched point (reached "
+                                     f"{100 * lam:.0f}% of the way from design, Tt4 = {T4:.0f} K): {text}.")
         if state is not None:
             out["residuals"] = dict(zip(("turbine_flow", "shaft_power", "nozzle_flow"), map(float, state["r"])))
         return out
