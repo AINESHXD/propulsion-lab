@@ -35,7 +35,8 @@ class ModelStatus(BaseModel):
 
 VALIDATION = {
     "turbofan": ("Sea-level static TSFC compared with 26 turbofans (ICAO Aircraft Engine Emissions Databank) under one "
-                 "fixed assumption set: about 19% high on average at Level 0."),
+                 "fixed assumption set: about 19% high on average at Level 0, about 8% with the Level 1 property "
+                 "model on the same assumptions."),
     "uncompared": "Not yet compared with measured data.",
     "liquid": ("Vacuum Isp compared with 7 published engines, all within 3%, with c* efficiency a typical value per "
                "propellant pair rather than a measured one."),

@@ -21,6 +21,7 @@ are written beside it. Existing working capabilities are kept.
 | 2026-12-18 | PistonLab | P1-3: a point with negative brake power returned BSFC = inf and a 500; BSFC and AFR now null with a no_brake_work warning; sweep -1 sentinel removed (P8); residual gas carries burned-gas properties in both zones (P7, IMEP +0.03 to +0.16 %) | tests/test_piston_audit.py |
 | 2026-12-18 | ThrustLab | P1-2 (T5): RSRM burn time and peak pressure labelled fitted, other figures predicted; ion comparisons labelled partly a fit; c* efficiency stated as one typical value per pair, untraced | tests/test_rocket_verification.py |
 | 2026-12-18 | all | P1-4: model_status envelope (division, model, fidelity level, valid, invalid_reason, validation statement) on every single-point route, shown as one line beside the headline numbers in all consoles. Invalid only for stated model-range reasons: separated liquid nozzle, cycle that cannot close, solid separation over more than 5 % of the impulse, hybrid outside the tables, piston temperature past the property fit or unclosed zone split | tests/test_model_status.py |
+| 2026-12-18 | PropulsionLab | P2-1: Level 1 separate-flow two-spool turbofan (`thermo/turbofan_l1.py`), residuals about 1e-13, 1 ms; independent check: zero-bypass ideal turbofan reproduces the Level 1 turbojet to 1e-7. VAL-1 at Level 1 on unchanged assumptions: +8.0 % (5.2 to 10.8), rank 0.82; validation page has a Level 0 / Level 1 switch | tests/test_turbofan_l1.py |
 
 ## Phase 0: audit parity
 
@@ -39,7 +40,7 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
 
 | ID | Division | Item | Size | Depends on |
 |---|---|---|---|---|
-| P2-1 | PropulsionLab | Turbofan at Level 1; re-run VAL-1 and record old and new figures | M | done |
+| P2-1 | PropulsionLab | Turbofan at Level 1; re-run VAL-1 and record old and new figures | M | done (2026-12-18: separate-flow two-spool; VAL-1 +19.2 % to +8.0 %) |
 | P2-2 | PropulsionLab | Level 1 components shared by turbojet and turbofan; cooling and bleed | M | P2-1 |
 | P2-3 | PropulsionLab | Nonlinear off-design matching on maps, explicit failure | L | P2-2 |
 | P2-4 | ThrustLab | Turbine gas from preburner/gas-generator equilibrium in the same tables instead of representative values | M | P1-2 |

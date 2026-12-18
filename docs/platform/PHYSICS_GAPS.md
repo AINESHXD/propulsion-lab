@@ -8,7 +8,7 @@ lab, not a label that suits whichever lab is being worked on.
 | Level | PropulsionLab (gas turbines) | ThrustLab (rockets) | PistonLab (reciprocating) |
 |---|---|---|---|
 | 0 | Constant cp, two gases (current default) | Ideal-gas, constant gamma nozzle relations (current for solids) | Air-standard Otto/Diesel |
-| 1 | Variable-property ideal gas, frozen complete-combustion products (**turbojet done**) | Tabulated equilibrium chamber; frozen **and** shifting expansion as bounds (**liquids and hybrids done**) | Crank-angle first-law march, Wiebe heat release, variable properties, two zones, lean burned gas with excess air (**current**) |
+| 1 | Variable-property ideal gas, frozen complete-combustion products (**turbojet and separate-flow turbofan done**) | Tabulated equilibrium chamber; frozen **and** shifting expansion as bounds (**liquids and hybrids done**) | Crank-angle first-law march, Wiebe heat release, variable properties, two zones, lean burned gas with excess air (**current**) |
 | 2 | Equilibrium products from offline tables | Finite-rate estimate (sudden-freezing point), boundary-layer and divergence losses computed rather than assumed | Equilibrium (dissociating) burned zone from tables; cited ignition-delay knock integral |
 | 3 | Component maps from user data with provenance, cooled turbines | Axisymmetric method of characteristics / Euler with real-gas exit, regenerative cooling heat flux | Quasi-dimensional with in-cylinder flow and knock chemistry |
 

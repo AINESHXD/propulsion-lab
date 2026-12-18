@@ -43,10 +43,11 @@ def test_the_report_is_reachable_and_complete() -> None:
 def test_the_figures_are_fetched_not_hard_coded() -> None:
     # If the numbers were typed into the HTML they would silently go stale the
     # first time the solver changed, and the page would be quietly lying.
-    assert 'fetch("/validation/report")' in _PAGE
-    # No engine's measured error should appear as a literal in the markup.
-    for case in validation_report().cases:
-        assert f"{case.error_percent:.1f}%" not in _PAGE
+    assert "fetch(`/validation/report?level=${level}`)" in _PAGE
+    # No engine's measured error, at either property level, should appear as a literal in the markup.
+    for level in (0, 1):
+        for case in validation_report(level).cases:
+            assert f"{case.error_percent:.1f}%" not in _PAGE
 
 
 def test_the_page_carries_no_physics_of_its_own() -> None:

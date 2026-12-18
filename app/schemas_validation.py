@@ -31,6 +31,7 @@ class ValidationSummaryOutput(BaseModel):
     """Headline agreement, including the parts that do not flatter the model."""
 
     count: int
+    over_count: int = Field(0, description="Engines whose predicted TSFC exceeds the certified figure.")
     mean_signed_error_percent: float
     mean_absolute_error_percent: float
     median_absolute_error_percent: float
@@ -73,6 +74,7 @@ class ValidationReportOutput(BaseModel):
 
     summary: ValidationSummaryOutput
     cases: list[ValidationCaseOutput]
+    fidelity_level: int = Field(0, description="0: constant-cp solver (the console's). 1: variable-property solver.")
     assumptions: dict[str, float] = Field(
         ..., description="Applied identically to every engine. Never fitted per engine."
     )

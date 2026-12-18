@@ -140,8 +140,13 @@ def load_cases() -> dict[str, Any]:
     return json.loads(_DATA.read_text(encoding="utf-8"))
 
 
-def run_case(case: dict[str, Any]) -> CaseResult:
-    """Solve one engine at its certified condition with the fixed assumptions."""
+def run_case(case: dict[str, Any], level: int = 0) -> CaseResult:
+    """Solve one engine at its certified condition with the fixed assumptions.
+
+    ``level`` picks the property model (docs/platform/PHYSICS_GAPS.md): 0 is the constant-cp solver, 1 the
+    variable-property solver. The assumption set is identical for both, so the difference between the two
+    summaries is the property model alone.
+    """
 
     bpr = float(case["bypass_ratio"])
     opr = float(case["overall_pressure_ratio"])
@@ -155,7 +160,13 @@ def run_case(case: dict[str, Any]) -> CaseResult:
     # Overall ratio is fan x core, so the core carries whatever the fan does not.
     payload["core_compressor_pressure_ratio"] = opr / fpr
 
-    result = simulate_turbofan_cycle(TurbofanInput(**payload))
+    if level == 1:
+        from app.engine_core.thermo.turbofan_l1 import simulate_turbofan_l1
+        result = simulate_turbofan_l1(TurbofanInput(**payload))
+        if not result["valid"]:
+            raise RuntimeError(f"{case['name']}: Level 1 result invalid: {result['invalid_reason']}")
+    else:
+        result = simulate_turbofan_cycle(TurbofanInput(**payload))
     predicted = float(result["TSFC_kg_per_N_s"])
     return CaseResult(
         icao_uid=case["icao_uid"],
@@ -168,8 +179,8 @@ def run_case(case: dict[str, Any]) -> CaseResult:
     )
 
 
-def run_all() -> list[CaseResult]:
-    return [run_case(c) for c in load_cases()["cases"]]
+def run_all(level: int = 0) -> list[CaseResult]:
+    return [run_case(c, level) for c in load_cases()["cases"]]
 
 
 # The figures worth an interval. Median and worst-case are order statistics of a
@@ -195,6 +206,7 @@ def summarise(results: list[CaseResult]) -> dict[str, Any]:
     intervals = _bootstrap_intervals(pairs)
     return {
         "count": len(results),
+        "over_count": sum(1 for r in results if r.predicted_tsfc > r.reference_tsfc),
         "mean_signed_error_percent": stats["mean_signed_error_percent"],
         "mean_absolute_error_percent": stats["mean_absolute_error_percent"],
         "median_absolute_error_percent": stats["median_absolute_error_percent"],

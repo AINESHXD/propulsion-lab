@@ -319,7 +319,7 @@ def validation_page() -> FileResponse:
 
 
 @app.get("/validation/report", response_model=ValidationReportOutput, tags=["validation"])
-def validation_report() -> ValidationReportOutput:
+def validation_report(level: int = 0) -> ValidationReportOutput:
     """Run the solver against 26 certified engines and report the disagreement.
 
     Computed live from the same solver the console calls, so the published
@@ -327,14 +327,17 @@ def validation_report() -> ValidationReportOutput:
     Aircraft Engine Emissions Databank; each case keeps its ICAO engine UID.
     """
 
+    if level not in (0, 1):
+        raise HTTPException(status_code=400, detail="level must be 0 (constant cp) or 1 (variable properties).")
     library = load_validation_cases()
-    results = run_validation()
+    results = run_validation(level)
     tit_by_uid = {
         c["icao_uid"]: turbine_inlet_temperature_for(c["overall_pressure_ratio"])
         for c in library["cases"]
     }
     return ValidationReportOutput(
         summary=ValidationSummaryOutput(**summarise_validation(results)),
+        fidelity_level=level,
         cases=[
             ValidationCaseOutput(
                 icao_uid=r.icao_uid,
