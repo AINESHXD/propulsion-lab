@@ -374,7 +374,7 @@ class PistonSimulateOutput(BaseModel):
     brake_torque_Nm: float
     mechanical_efficiency: float
     brake_thermal_efficiency: float
-    bsfc_g_per_kWh: float
+    bsfc_g_per_kWh: float | None = None   # null where brake power <= 0
     fuel_mass_per_cycle_kg: float
     # Aspiration
     aspiration: str
@@ -402,7 +402,7 @@ class PistonSimulateOutput(BaseModel):
     equivalence_ratio: float
     lambda_air: float
     fuel_air_ratio: float
-    air_fuel_ratio: float
+    air_fuel_ratio: float | None = None   # null with no fuel (raw heat-release mode)
     operating_warnings: list[PistonOperatingWarningOut]
     # --- Builder extras. Null unless the matching input was supplied. ---
     effective_compression_ratio: float | None = None
@@ -461,7 +461,7 @@ class PistonSweepMetrics(BaseModel):
     brake_torque_Nm: float
     imep_Pa: float
     bmep_Pa: float
-    bsfc_g_per_kWh: float
+    bsfc_g_per_kWh: float | None = None   # null where brake power <= 0
     thermal_efficiency: float
     brake_thermal_efficiency: float
     peak_pressure_Pa: float
@@ -477,7 +477,7 @@ class PistonSweepMetrics(BaseModel):
             brake_torque_Nm=d["brake_torque_Nm"],
             imep_Pa=d["imep_Pa"],
             bmep_Pa=d["bmep_Pa"],
-            bsfc_g_per_kWh=d["bsfc_g_per_kWh"] if d["bsfc_g_per_kWh"] != float("inf") else -1.0,
+            bsfc_g_per_kWh=d["bsfc_g_per_kWh"],
             thermal_efficiency=d["thermal_efficiency"],
             brake_thermal_efficiency=d["brake_thermal_efficiency"],
             peak_pressure_Pa=d["peak_pressure_Pa"],
@@ -699,7 +699,7 @@ def run_piston_sweep(payload: PistonSweepInput) -> PistonSweepOutput:
         cases.append(PistonSweepCaseOutput(input_value=value, success=True, output=metrics))
         powers.append(metrics.brake_power_W)
         torques.append(metrics.brake_torque_Nm)
-        if metrics.bsfc_g_per_kWh > 0:
+        if metrics.bsfc_g_per_kWh is not None:
             bsfcs.append(metrics.bsfc_g_per_kWh)
         if any(w.kind == "knock" for w in metrics.operating_warnings):
             knock += 1

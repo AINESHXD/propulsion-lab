@@ -298,6 +298,7 @@ def two_zone_state(volume_m3: float,
                    tolerance: float = 1e-8,
                    max_iterations: int = 12,
                    burned_composition: float = 1.0,
+                   unburned_composition: float = 0.0,
                    diagnostics: dict | None = None) -> tuple[float, float, float]:
     """Split the cylinder into burned and unburned zones at a common pressure.
 
@@ -333,13 +334,16 @@ def two_zone_state(volume_m3: float,
     m_b = x * mass_kg
     comp_b = _clamp_fraction(burned_composition)
     r_b = mixture_gas_constant(comp_b)
+    # The unburned zone is fresh air plus any residual burned gas mixed into it.
+    comp_u = _clamp_fraction(unburned_composition)
+    r_u = mixture_gas_constant(comp_u)
 
     def energy_at(pressure: float) -> tuple[float, float, float]:
         t_u = isentropic_temperature_K(
             unburned_reference_temperature_K, unburned_reference_pressure_Pa,
-            pressure, 0.0,
+            pressure, comp_u,
         )
-        v_u = m_u * R_AIR * t_u / pressure
+        v_u = m_u * r_u * t_u / pressure
         v_b = volume_m3 - v_u
         if v_b <= 0.0:
             # The unburned zone alone would fill the cylinder; hold a sliver for
@@ -347,7 +351,7 @@ def two_zone_state(volume_m3: float,
             v_b = 1.0e-12 * volume_m3
         t_b = pressure * v_b / (m_b * r_b)
         t_b = min(max(t_b, VALID_MIN_K), VALID_MAX_K)
-        total = m_u * internal_energy_J_per_kg(t_u, 0.0) + m_b * internal_energy_J_per_kg(t_b, comp_b)
+        total = m_u * internal_energy_J_per_kg(t_u, comp_u) + m_b * internal_energy_J_per_kg(t_b, comp_b)
         return total, t_u, t_b
 
     p0 = max(pressure_guess_Pa, 1.0)

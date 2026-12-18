@@ -347,7 +347,9 @@ class PistonCycleResult:
             "brake_torque_Nm": self.brake_torque_Nm,
             "mechanical_efficiency": self.mechanical_efficiency,
             "brake_thermal_efficiency": self.brake_thermal_efficiency,
-            "bsfc_g_per_kWh": self.bsfc_g_per_kWh,
+            # Undefined (no net brake work, or no fuel) is sent as null, never as
+            # inf or a sentinel: JSON cannot carry inf, and -1 reads like data.
+            "bsfc_g_per_kWh": self.bsfc_g_per_kWh if math.isfinite(self.bsfc_g_per_kWh) else None,
             "fuel_mass_per_cycle_kg": self.fuel_mass_per_cycle_kg,
             "aspiration": self.aspiration,
             "boost_pressure_Pa": self.boost_pressure_Pa,
@@ -373,7 +375,7 @@ class PistonCycleResult:
             "equivalence_ratio": self.equivalence_ratio,
             "lambda_air": self.lambda_air,
             "fuel_air_ratio": self.fuel_air_ratio,
-            "air_fuel_ratio": self.air_fuel_ratio,
+            "air_fuel_ratio": self.air_fuel_ratio if math.isfinite(self.air_fuel_ratio) else None,
             "operating_warnings": self.operating_warnings,
             "effective_compression_ratio": self.effective_compression_ratio,
             "effective_expansion_ratio": self.effective_expansion_ratio,
@@ -456,22 +458,29 @@ def _solve_cycle(inputs: PistonCycleInputs,
     # and H2O than the stoichiometric products the property fit describes. Set
     # once the fuelling is known, below; the closures read it at call time.
     product_share = 1.0
+    # Mass share of residual (burned) gas in the trapped charge; set once the
+    # charge split is known. The unburned charge carries it, so its properties
+    # are not pure air's.
+    residual_share = 0.0
+
+    def _composition(burned: float) -> float:
+        return (residual_share + (1.0 - residual_share) * burned) * product_share
 
     if inputs.variable_specific_heats:
         def cv_at(temp: float, burned: float) -> float:
-            return thermo.cv_J_per_kg_K(temp, burned * product_share)
+            return thermo.cv_J_per_kg_K(temp, _composition(burned))
 
         def R_at(burned: float) -> float:
-            return thermo.mixture_gas_constant(burned * product_share)
+            return thermo.mixture_gas_constant(_composition(burned))
 
         def u_at(temp: float, burned: float) -> float:
-            return thermo.internal_energy_J_per_kg(temp, burned * product_share)
+            return thermo.internal_energy_J_per_kg(temp, _composition(burned))
 
         def T_at(energy: float, burned: float, guess: float) -> float:
-            return thermo.temperature_from_internal_energy(energy, burned * product_share, guess_K=guess)
+            return thermo.temperature_from_internal_energy(energy, _composition(burned), guess_K=guess)
 
         def gamma_at(temp: float, burned: float) -> float:
-            return thermo.gamma(temp, burned * product_share)
+            return thermo.gamma(temp, _composition(burned))
     else:
         def cv_at(temp: float, burned: float) -> float:
             return cv
@@ -591,6 +600,8 @@ def _solve_cycle(inputs: PistonCycleInputs,
     if inputs.variable_specific_heats and inputs.fuel is not None and phi < 1.0:
         f_st = fuel_air_ratio(inputs.fuel, 1.0)
         product_share = phi * (1.0 + f_st) / (1.0 + phi * f_st)
+    if inputs.variable_specific_heats and residual_fraction is not None:
+        residual_share = residual_fraction
 
     burn = lambda th: wiebe_burn_fraction(                 # noqa: E731
         th, inputs.combustion_start_deg, inputs.burn_duration_deg,
@@ -719,6 +730,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
                 unburned_reference_pressure_Pa=ivc_p,
                 pressure_guess_Pa=p_mid,
                 burned_composition=product_share,
+                unburned_composition=residual_share * product_share,
                 diagnostics=tz_diag,
             )
             _note_two_zone(tz_diag, x_mid)
@@ -749,6 +761,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
                     unburned_reference_pressure_Pa=ivc_p,
                     pressure_guess_Pa=p,
                     burned_composition=product_share,
+                    unburned_composition=residual_share * product_share,
                     diagnostics=tz_diag,
                 )
                 _note_two_zone(tz_diag, x_burn)
@@ -911,6 +924,12 @@ def _solve_cycle(inputs: PistonCycleInputs,
             measured_end_gas_temperature_K=peak_unburned_T if two_zone else None,
         )
     ]
+    if brake_power <= 0.0:
+        op_warnings.append({
+            "kind": "no_brake_work", "severity": "warning",
+            "message": ("Friction and pumping take more work than the gas delivers: the engine cannot "
+                        "turn itself at this point, so brake power is negative and BSFC is undefined."),
+        })
     if health["at_limit"]:
         op_warnings.append({
             "kind": "model_range", "severity": "warning",

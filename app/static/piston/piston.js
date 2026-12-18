@@ -6,7 +6,7 @@
    ============================================================= */
 
 import { initBuilder, openBuilder } from "/lab/piston/builder.js?v=20261011-hyphen";
-import { runFeasibility, markStale } from "/lab/piston/feasibility.js?v=20261012-charts3";
+import { runFeasibility, markStale } from "/lab/piston/feasibility.js?v=20261218-na";
 
 const API_SIM = "/piston/simulate";
 const API_SWEEP = "/piston/sweep";
@@ -278,6 +278,11 @@ function setMetric(id, target, digits, unitLabel) {
   const node = document.getElementById(id);
   if (!node) return;
   if (metricRAF[id]) cancelAnimationFrame(metricRAF[id]);
+  if (target == null) {            // undefined quantity (e.g. BSFC with no brake work): say so, don't animate to 0
+    metricLive[id] = undefined;
+    node.innerHTML = `n/a<span class="u">${unitLabel}</span>`;
+    return;
+  }
   const from = metricLive[id] !== undefined ? metricLive[id] : 0;
   const start = performance.now(), dur = 420;
   const step = (now) => {
@@ -497,6 +502,7 @@ function renderSummary(r) {
   if (warns.some((w) => w.kind === "knock")) line += `⚠ It is <b>knocking</b>: too much compression or boost for this fuel. Back it off or run higher octane.`;
   else if (warns.some((w) => w.kind === "smoke")) line += `⚠ It is over-fuelled into <b>smoke</b>. Lean out the fuelling.`;
   else if (warns.some((w) => w.kind === "lean_misfire")) line += `⚠ The mixture is too lean to fire cleanly.`;
+  else if (warns.some((w) => w.kind === "no_brake_work")) line += `⚠ Friction and pumping outweigh the combustion work here: the engine cannot run itself at this point.`;
   else if (warns.some((w) => w.kind === "model_range" || w.kind === "solver")) line += `⚠ This point is outside what the gas model covers, so read the figures as indicative.`;
   else line += `No knock or smoke flags: a healthy operating point.`;
   el.innerHTML = line;

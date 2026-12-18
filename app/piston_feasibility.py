@@ -135,7 +135,7 @@ class EngineSnapshot(BaseModel):
     brake_torque_Nm: float
     bmep_bar: float
     brake_thermal_efficiency: float
-    bsfc_g_per_kWh: float
+    bsfc_g_per_kWh: float | None = None
     peak_pressure_bar: float
 
 
@@ -150,10 +150,10 @@ class CostReport(BaseModel):
     cost_index_per_kW: float = Field(..., description="Relative to the same baseline, per brake kW.")
     breakdown: list[CostLine]
     fuel_price_gbp_per_L: float
-    fuel_L_per_h: float
-    fuel_cost_gbp_per_h: float
-    fuel_cost_gbp_per_kWh: float
-    fuel_cost_gbp_per_1000h: float
+    fuel_L_per_h: float | None = None
+    fuel_cost_gbp_per_h: float | None = None
+    fuel_cost_gbp_per_kWh: float | None = None
+    fuel_cost_gbp_per_1000h: float | None = None
 
 
 class FeasibilityReport(BaseModel):
@@ -519,17 +519,19 @@ def _cost(spec: dict[str, Any], m: dict[str, float | None], r: PistonSimulateOut
     fuel = spec.get("fuel") if spec.get("fuel") in FUEL_PRICE_GBP_PER_L else "gasoline"
     density = get_fuel(fuel).density_kg_per_m3 / 1000.0                # kg/L
     price = FUEL_PRICE_GBP_PER_L[fuel]
-    bsfc = r.bsfc_g_per_kWh if math.isfinite(r.bsfc_g_per_kWh) else 0.0
-    l_per_h = bsfc * kw / 1000.0 / density
+    # With no net brake work BSFC is undefined, so the fuel figures are too
+    # (null, shown as n/a), rather than a zero that would read as free running.
+    bsfc = r.bsfc_g_per_kWh
+    l_per_h = bsfc * kw / 1000.0 / density if bsfc is not None else None
     return CostReport(
         build_cost_index=index,
         cost_index_per_kW=(index / kw) / (100.0 / base_kw),
         breakdown=lines,
         fuel_price_gbp_per_L=price,
         fuel_L_per_h=l_per_h,
-        fuel_cost_gbp_per_h=l_per_h * price,
-        fuel_cost_gbp_per_kWh=bsfc / 1000.0 / density * price,
-        fuel_cost_gbp_per_1000h=l_per_h * price * 1000.0,
+        fuel_cost_gbp_per_h=l_per_h * price if l_per_h is not None else None,
+        fuel_cost_gbp_per_kWh=bsfc / 1000.0 / density * price if bsfc is not None else None,
+        fuel_cost_gbp_per_1000h=l_per_h * price * 1000.0 if l_per_h is not None else None,
     )
 
 
@@ -671,7 +673,8 @@ def analyse(payload: PistonSimulateInput) -> FeasibilityReport:
     changed = [rc for rc in all_recs if rc.resolved]
     if changed:
         dp = (after.brake_power_kW / before.brake_power_kW - 1) * 100 if before.brake_power_kW else 0.0
-        db = (after.bsfc_g_per_kWh / before.bsfc_g_per_kWh - 1) * 100 if before.bsfc_g_per_kWh else 0.0
+        db = ((after.bsfc_g_per_kWh / before.bsfc_g_per_kWh - 1) * 100
+              if before.bsfc_g_per_kWh and after.bsfc_g_per_kWh is not None else 0.0)
         moves = "; ".join(f"{rc.lever_label.lower()} {_fmt_lever(rc.lever, rc.from_value)} to {_fmt_lever(rc.lever, rc.to_value)}"
                           for rc in changed)
         parts.append(f"Recommended: {moves}. Re-solved together, the engine is "

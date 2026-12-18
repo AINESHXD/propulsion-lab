@@ -87,3 +87,32 @@ def test_range_limit_helper():
     assert thermo.at_range_limit(thermo.VALID_MAX_K)
     assert thermo.at_range_limit(thermo.VALID_MIN_K)
     assert not thermo.at_range_limit(2000.0)
+
+
+def test_no_brake_work_point_is_served_with_null_bsfc():
+    """P8 and a found bug: a point where friction exceeds indicated work returned BSFC = inf, which broke
+    the JSON response (500); sweeps sent -1. Both are now null with a warning."""
+    import json
+    from fastapi.encoders import jsonable_encoder
+    from app.main import piston_simulate
+    r = piston_simulate(PistonSimulateInput(fuel="gasoline", intake_pressure_Pa=0.15e5, rpm=7000))
+    assert r.brake_power_W < 0
+    assert r.bsfc_g_per_kWh is None
+    assert any(w.kind == "no_brake_work" for w in r.operating_warnings)
+    json.dumps(jsonable_encoder(r), allow_nan=False)
+
+
+def test_sweep_has_no_bsfc_sentinel():
+    from app.schemas_piston import PistonSweepMetrics
+    r = simulate_piston_cycle(PistonSimulateInput(fuel="gasoline", intake_pressure_Pa=0.15e5, rpm=7000).to_cycle_inputs())
+    assert PistonSweepMetrics.from_result(r).bsfc_g_per_kWh is None
+
+
+def test_unburned_zone_carries_the_residual():
+    """P7: residual gas is burned gas, so the unburned zone is not pure air."""
+    kw = dict(volume_m3=4e-4, internal_energy_J=400.0, mass_kg=6e-4, burned_fraction=0.3,
+              unburned_reference_temperature_K=400.0, unburned_reference_pressure_Pa=1e5,
+              pressure_guess_Pa=3e6)
+    p_air, _, _ = thermo.two_zone_state(**kw)
+    p_res, _, _ = thermo.two_zone_state(**kw, unburned_composition=0.1)
+    assert p_res != pytest.approx(p_air, rel=1e-6)

@@ -284,7 +284,7 @@ function snapshotRows(b, a) {
     ["Peak cylinder pressure", b.peak_pressure_bar, a.peak_pressure_bar, "bar", 0],
   ];
   return rows.map(([k, x, y, u, d]) => {
-    const ch = x ? (y / x - 1) * 100 : 0;
+    const ch = x && y != null ? (y / x - 1) * 100 : 0;
     return `<tr><td>${k}</td><td class="num">${n(x, d)} ${u}</td><td class="num">${n(y, d)} ${u}</td>
       <td class="num ${Math.abs(ch) < 0.05 ? "" : ch > 0 ? "up" : "down"}">${Math.abs(ch) < 0.05 ? "unchanged" : `${ch > 0 ? "+" : ""}${n(ch, 1)}%`}</td></tr>`;
   }).join("");
