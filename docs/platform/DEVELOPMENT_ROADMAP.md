@@ -24,6 +24,7 @@ are written beside it. Existing working capabilities are kept.
 | 2026-12-18 | PropulsionLab | P2-1: Level 1 separate-flow two-spool turbofan (`thermo/turbofan_l1.py`), residuals about 1e-13, 1 ms; independent check: zero-bypass ideal turbofan reproduces the Level 1 turbojet to 1e-7. VAL-1 at Level 1 on unchanged assumptions: +8.0 % (5.2 to 10.8), rank 0.82; validation page has a Level 0 / Level 1 switch | tests/test_turbofan_l1.py |
 | 2026-12-18 | ThrustLab | P2-4 (partial): turbine gas from Cantera equilibrium where it applies (`scripts/build_turbine_gas.py`); out-of-table temperatures refused, not clamped; gas source shown per turbine on the console | tests/test_turbine_gas.py |
 | 2026-12-18 | PropulsionLab | P2-2: shared Level 1 components (`thermo/components_l1.py`); bleed and HP-turbine cooling air at Level 1 with the Level 0 definitions, mixing done as an exact enthalpy sum (lean frozen products plus air are the products at the leaner overall ratio). Checks: residuals below 1e-9 with bleed and cooling; mix temperature equals Cantera constant-H,P mixing to 0.05 K; zero-bypass turbofan with bleed and cooling reproduces the turbojet to 1e-7. Still refused at Level 1: afterburner, mixed exhaust, third stream, equilibrium combustion, inlet-area mass flow | tests/test_l1_secondary_air.py |
+| 2026-12-18 | PropulsionLab | P2-3 (turbojet): full component matching (N, compressor beta, turbine beta; turbine flow, shaft power, nozzle flow), continuation from design, bicubic map reading, explicit failure; design deck reproduced to 1e-12. Finding: the default synthetic compressor map folds the operating line a few per cent below design throttle, so the console keeps the constant-ratio matcher. The old map-match route now reports failed throttle points (`failed_points`) instead of dropping them | tests/test_turbojet_matching.py |
 
 ## Phase 0: audit parity
 
@@ -44,7 +45,7 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
 |---|---|---|---|---|
 | P2-1 | PropulsionLab | Turbofan at Level 1; re-run VAL-1 and record old and new figures | M | done (2026-12-18: separate-flow two-spool; VAL-1 +19.2 % to +8.0 %) |
 | P2-2 | PropulsionLab | Level 1 components shared by turbojet and turbofan; cooling and bleed | M | done (2026-12-18) |
-| P2-3 | PropulsionLab | Nonlinear off-design matching on maps, explicit failure | L | P2-2 |
+| P2-3 | PropulsionLab | Nonlinear off-design matching on maps, explicit failure | L | partly done (2026-12-18: turbojet solver and endpoint; blocked from the console by the synthetic map fold; two-spool turbofan to do) |
 | P2-4 | ThrustLab | Turbine gas from preburner/gas-generator equilibrium in the same tables instead of representative values | M | partly done (2026-12-18: oxygen-rich gas for every pair and hydrogen-rich LOX/LH2 from equilibrium; fuel-rich RP-1, methane and hydrazine kept representative and labelled, since equilibrium does not describe them) |
 | P2-5 | ThrustLab | Level 2 nozzle: finite-rate estimate between the bounds (sudden freezing), computed divergence and boundary-layer losses with cited correlations | L | done |
 | P2-6 | ThrustLab | Solids: chamber filling ODE (ignition and tail-off), erosive burning, variable gamma from tables where the chemistry allows | M | none |

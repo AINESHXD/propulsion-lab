@@ -102,6 +102,7 @@ from app.engine_core.map_matching import (
     default_maps_for_reference,
     match_turbojet_on_maps,
 )
+from app.engine_core.turbojet_matching import match_turbojet, prepare_design as prepare_matching_design
 from app.engine_core.turbofan_map_matching import (
     default_maps_for_turbofan,
     match_turbofan_on_maps,
@@ -707,6 +708,7 @@ def root() -> dict[str, Any]:
             "POST /simulate/turbojet/sweep",
             "POST /simulate/turbojet/off-design",
             "POST /simulate/turbojet/map-match",
+            "POST /simulate/turbojet/map-match-full",
             "POST /simulate/turbofan/map-match",
             "POST /simulate/turbojet/variable-geometry",
             "POST /simulate/turbojet/from-profile",
@@ -1677,6 +1679,7 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
         throttles = sorted({round(design_tt4 * f, 4) for f in fractions} | {design_tt4})
 
     points: list[dict[str, Any]] = []
+    failed_points: list[dict[str, Any]] = []
     for throttle_K in throttles:
         try:
             result = match_turbojet_on_maps(
@@ -1687,7 +1690,9 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
                 compressor_map=compressor_map,
                 turbine_map=turbine_map,
             )
-        except CycleCalculationError:
+        except CycleCalculationError as exc:
+            # reported, not dropped: the running line has a gap here and the reason is given
+            failed_points.append({"throttle_K": throttle_K, "reason": str(exc)})
             continue
         comp = result["maps"]["compressor"]
         points.append(
@@ -1726,7 +1731,32 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
         "synthetic": bool(compressor_map.is_synthetic),
         "compressor_map": compressor_map.to_dict(),
         "points": points,
+        "failed_points": failed_points,
+        "method": "constant turbine and nozzle ratios; compressor efficiency read off the map",
     }
+
+
+@app.post("/simulate/turbojet/map-match-full")
+def map_match_turbojet_full(inputs: MapMatchInput) -> dict[str, Any]:
+    """Full component matching on the maps (roadmap P2-3): shaft speed and both map positions solved together.
+
+    Every requested throttle is returned, matched or not; an unmatched point carries `converged: false` and a
+    `failure_reason` and no performance figures. Not yet the console's running line: on the default synthetic
+    map the operating line folds a few per cent below design throttle (see `turbojet_matching.py`).
+    """
+    try:
+        design = prepare_matching_design(inputs.design.to_cycle_inputs())
+    except CycleCalculationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    altitude_m = inputs.altitude_m if inputs.altitude_m is not None else design.altitude_m
+    mach = inputs.mach if inputs.mach is not None else design.mach
+    throttles = list(inputs.throttles_K) if inputs.throttles_K else [
+        round(design.Tt4 * (0.94 + 0.01 * k), 4) for k in range(13)]
+    results = [match_turbojet(design, altitude_m=altitude_m, mach=mach, turbine_inlet_temperature_K=t)
+               for t in throttles]
+    return {"engine_type": "turbojet", "altitude_m": altitude_m, "mach": mach, "design_throttle_K": design.Tt4,
+            "synthetic_maps": bool(design.compressor_map.is_synthetic and design.turbine_map.is_synthetic),
+            "matched": sum(r["converged"] for r in results), "requested": len(results), "points": results}
 
 
 @app.post("/simulate/turbofan/map-match")
