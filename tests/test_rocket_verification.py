@@ -122,3 +122,13 @@ def test_solid_separation_is_warned():
     assert any("Summerfield" in w for w in big.warnings)
     ok = run_solid(ThrustSolidInput(propellant="APCP", segments=[seg] * 3, throat_diameter_m=0.0105, area_ratio=6.0))
     assert not any("Summerfield" in w for w in ok.warnings)
+
+
+def test_fitted_figures_are_declared():
+    """T5: a published figure the model was chosen to reproduce must be marked, so the UI can label it a fit."""
+    from app.engine_core.rocket.gallery import ELECTRIC_THRUSTERS, SOLID_MOTORS
+    rsrm = next(m for m in SOLID_MOTORS if m["id"] == "rsrm")
+    assert set(rsrm["fitted"]) == {"burn_time_s", "peak_pressure_Pa"}
+    assert all(k in rsrm["published"] for k in rsrm["fitted"])
+    ions = [t for t in ELECTRIC_THRUSTERS if t["kind"] == "ion"]
+    assert ions and all(t.get("partly_fitted") for t in ions)

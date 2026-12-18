@@ -55,7 +55,9 @@ SOLID_MOTORS = [
                    dict(kind="bates", outer_diameter=3.71, length=8.8, core_diameter=1.7, inhibit_ends=True)],
          throat_diameter_m=53.86 * 0.0254, area_ratio=7.72, divergence=0.99,
          published=dict(burn_time_s=123.6, peak_pressure_Pa=6.30e6, propellant_mass_kg=502_000.0, peak_thrust_N=14.7e6,
-                        isp_vacuum_s=268.6, isp_sea_level_s=242.0, total_impulse_vacuum_Ns=1.32e9)),
+                        isp_vacuum_s=268.6, isp_sea_level_s=242.0, total_impulse_vacuum_Ns=1.32e9),
+         # Published figures the grain was chosen to reproduce: a fit, not a check. Shown as such.
+         fitted=["burn_time_s", "peak_pressure_Pa"]),
     dict(id="apcp54", name="54 mm APCP, 3 grains", vehicle="High-power hobby rocket (J class)", propellant="APCP",
          segments=[dict(kind="bates", outer_diameter=0.0485, length=0.072, core_diameter=0.018) for _ in range(3)],
          throat_diameter_m=0.0105, area_ratio=6.0, published=None),
@@ -81,9 +83,11 @@ HYBRID_MOTORS = [
 # Electric thrusters at a published operating point, with the published thrust, Isp and input power.
 ELECTRIC_THRUSTERS = [
     dict(id="nstar", name="NSTAR", vehicle="Deep Space 1, Dawn", kind="ion", propellant="Xe", voltage_V=1100.0, current_A=1.76,
-         published=dict(thrust_N=92.7e-3, isp_s=3120.0, power_W=2325.0), note="Full-power throttle point TH15."),
+         published=dict(thrust_N=92.7e-3, isp_s=3120.0, power_W=2325.0), note="Full-power throttle point TH15.",
+         partly_fitted="The typical ion efficiencies sit close to this thruster's own, so this comparison is partly a fit, not an independent check."),
     dict(id="next", name="NEXT", vehicle="DART", kind="ion", propellant="Xe", voltage_V=1800.0, current_A=3.52,
-         published=dict(thrust_N=236e-3, isp_s=4190.0, power_W=6900.0), note="Full-power point."),
+         published=dict(thrust_N=236e-3, isp_s=4190.0, power_W=6900.0), note="Full-power point.",
+         partly_fitted="The typical ion efficiencies sit close to this thruster's own, so this comparison is partly a fit, not an independent check."),
     dict(id="spt100", name="SPT-100", vehicle="Geostationary satellites", kind="hall", propellant="Xe", voltage_V=300.0, current_A=4.5,
          published=dict(thrust_N=83e-3, isp_s=1600.0, power_W=1350.0), note="Nominal point."),
     dict(id="pps5000", name="PPS-5000", vehicle="All-electric geostationary satellites", kind="hall", propellant="Xe", voltage_V=400.0, current_A=12.5,

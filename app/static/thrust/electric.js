@@ -64,6 +64,7 @@
         row("Isp", `${fmt(r.isp_s)} vs ${fmt(P.isp_s)} s (${err(r.isp_s, P.isp_s)})`),
         row("Input power", `${fmt(r.power_W)} vs ${fmt(P.power_W)} W (${err(r.power_W, P.power_W)})`));
       if (g.note) rows.push(`<p class="plot-note">${esc(g.note)}</p>`);
+      if (g.partly_fitted) rows.push(`<p class="plot-note">${esc(g.partly_fitted)}</p>`);
     }
     $("eRows").innerHTML = rows.join("");
     $("eVeh").textContent = g ? g.vehicle : "Custom thruster";

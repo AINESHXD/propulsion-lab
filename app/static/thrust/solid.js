@@ -127,12 +127,14 @@
     const g = presets.find((p) => p.id === presetId);
     if (g?.published && segs) {
       const pub = g.published, err = (a, b) => `${a >= b ? "+" : "−"}${fmt(Math.abs(a / b - 1) * 100, 1)}%`;
+      // A figure the grain was chosen to reproduce is a fit, not a prediction: say which is which.
+      const tag = (k) => ((g.fitted || []).includes(k) ? " (fitted)" : " (predicted)");
       rows.push(`<div class="row-group">Against the published ${esc(g.name)}</div>`,
-        row("Burn time", `${fmt(r.burn_time_s, 1)} s vs ${fmt(pub.burn_time_s, 1)} s (${err(r.burn_time_s, pub.burn_time_s)})`),
-        row("Peak pressure", `${fmt(r.peak_pressure_Pa / 1e6, 2)} vs ${fmt(pub.peak_pressure_Pa / 1e6, 2)} MPa (${err(r.peak_pressure_Pa, pub.peak_pressure_Pa)})`),
-        row("Peak thrust", `${fmt(r.peak_thrust_N / 1e6, 2)} vs ${fmt(pub.peak_thrust_N / 1e6, 1)} MN (${err(r.peak_thrust_N, pub.peak_thrust_N)})`),
-        row("Vacuum Isp", `${fmt(r.isp_vacuum_s, 1)} vs ${fmt(pub.isp_vacuum_s, 1)} s (${err(r.isp_vacuum_s, pub.isp_vacuum_s)})`),
-        row("Propellant", `${fmt(r.propellant_mass_kg / 1e3)} vs ${fmt(pub.propellant_mass_kg / 1e3)} t (${err(r.propellant_mass_kg, pub.propellant_mass_kg)})`));
+        row("Burn time" + tag("burn_time_s"), `${fmt(r.burn_time_s, 1)} s vs ${fmt(pub.burn_time_s, 1)} s (${err(r.burn_time_s, pub.burn_time_s)})`),
+        row("Peak pressure" + tag("peak_pressure_Pa"), `${fmt(r.peak_pressure_Pa / 1e6, 2)} vs ${fmt(pub.peak_pressure_Pa / 1e6, 2)} MPa (${err(r.peak_pressure_Pa, pub.peak_pressure_Pa)})`),
+        row("Peak thrust" + tag("peak_thrust_N"), `${fmt(r.peak_thrust_N / 1e6, 2)} vs ${fmt(pub.peak_thrust_N / 1e6, 1)} MN (${err(r.peak_thrust_N, pub.peak_thrust_N)})`),
+        row("Vacuum Isp" + tag("isp_vacuum_s"), `${fmt(r.isp_vacuum_s, 1)} vs ${fmt(pub.isp_vacuum_s, 1)} s (${err(r.isp_vacuum_s, pub.isp_vacuum_s)})`),
+        row("Propellant" + tag("propellant_mass_kg"), `${fmt(r.propellant_mass_kg / 1e3)} vs ${fmt(pub.propellant_mass_kg / 1e3)} t (${err(r.propellant_mass_kg, pub.propellant_mass_kg)})`));
     }
     $("sRows").innerHTML = rows.join("");
     $("sMotorTag").textContent = g ? g.vehicle : "Custom motor";
