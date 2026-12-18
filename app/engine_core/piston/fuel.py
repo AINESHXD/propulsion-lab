@@ -80,7 +80,19 @@ class Fuel:
 
 
 # Educational fuel set. Surrogate formulae chosen so the derived stoichiometric
-# AFR lands on the well-known value; LHV and density are public reference data.
+# AFR lands on the well-known value.
+#
+# LHV provenance:
+# * Ethanol and methanol are pure compounds, so their LHV is derived from read
+#   data (NIST Chemistry WebBook, SRD 69, read 2026-12-18): liquid enthalpy of
+#   combustion (Chao and Rossini 1965 rows: ethanol -1367.6 +/- 0.3 kJ/mol,
+#   methanol -725.7 +/- 0.1 kJ/mol) minus the vaporisation of the product water,
+#   taken as dfH(H2O, l) - dfH(H2O, g) = -285.830 - (-241.826) = 44.004 kJ/mol
+#   (CODATA, Cox, Wagman et al. 1984). That gives 26.82 and 19.90 MJ/kg; the
+#   values below agree to 0.1 % (tests/test_piston_audit.py recomputes them).
+# * Gasoline and diesel are blends, so their LHV is a typical value for the
+#   class, not traced to a single read source. Densities and RON are typical
+#   values likewise (docs/platform/ENGINEERING_AUDIT.md, P1-3).
 FUELS: dict[str, Fuel] = {
     # C8H16 -> AFR ~= 14.7; pump-grade RON ~95, spark ignition.
     "gasoline": Fuel("Gasoline", 8.0, 16.0, 0.0, 43.5e6, 745.0, 95.0, "spark"),

@@ -116,3 +116,15 @@ def test_unburned_zone_carries_the_residual():
     p_air, _, _ = thermo.two_zone_state(**kw)
     p_res, _, _ = thermo.two_zone_state(**kw, unburned_composition=0.1)
     assert p_res != pytest.approx(p_air, rel=1e-6)
+
+
+@pytest.mark.parametrize("fuel,dch_kJ_mol,molar_mass,n_h2o", [
+    ("ethanol", 1367.6, 46.0684, 3),   # NIST WebBook, Chao and Rossini 1965
+    ("methanol", 725.7, 32.0419, 2),
+])
+def test_alcohol_lhv_matches_nist_derivation(fuel, dch_kJ_mol, molar_mass, n_h2o):
+    """P1-3: alcohol LHV from NIST liquid enthalpy of combustion minus product-water vaporisation (CODATA)."""
+    from app.engine_core.piston.fuel import get_fuel
+    dvap = 285.830 - 241.826                                   # kJ/mol, CODATA dfH(l) - dfH(g)
+    lhv = (dch_kJ_mol - n_h2o * dvap) / molar_mass * 1e6       # J/kg
+    assert get_fuel(fuel).lower_heating_value_J_per_kg == pytest.approx(lhv, rel=1e-3)

@@ -32,7 +32,7 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
 |---|---|---|---|---|
 | P1-1 | PropulsionLab | Static efficiencies as `null` with a reason (B3); clamped turbine efficiency warned (B4); skipped transient samples reported and transients labelled quasi-steady (B5, B6); off-design continuity residual restated (B2) | S | done 2026-12-18 |
 | P1-2 | ThrustLab | Cite or replace each eta_c* default and turbine-gas value (T7); separate calibration from prediction in the console's validation table (T5) | M | T5 done 2026-12-18; T7 open (needs sources read, not recalled) |
-| P1-3 | PistonLab | BSFC null instead of -1 in sweeps (P8); residual gas blended as burned gas (P7); cite or replace the LHV, density and Woschni constants with read sources | S | P7, P8 done 2026-12-18; citations open (as T7) |
+| P1-3 | PistonLab | BSFC null instead of -1 in sweeps (P8); residual gas blended as burned gas (P7); cite or replace the LHV, density and Woschni constants with read sources | S | P7, P8 done 2026-12-18; ethanol and methanol LHV traced to NIST (REFERENCES_READ.md); gasoline/diesel LHV, densities and Woschni constants open |
 | P1-4 | all | Result envelope (`valid`, `invalid_reason`, `residuals`, `diagnostics`) on every route; UI shows fidelity level and validity beside headline numbers | M | done 2026-12-18 as `model_status` (single-point routes; sweeps and transients not yet) |
 
 ## Phase 2: foundations
