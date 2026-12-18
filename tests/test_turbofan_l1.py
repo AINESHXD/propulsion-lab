@@ -44,7 +44,7 @@ def test_zero_bypass_ideal_turbofan_is_the_level1_turbojet():
 
 
 @pytest.mark.parametrize("kw", [dict(nozzle_configuration="mixed"), dict(use_afterburner=True),
-                                dict(bleed_fraction_hpc_exit=0.05), dict(cooling_fraction_hpt_inlet=0.1)])
+                                dict(use_equilibrium_combustion=True)])
 def test_unmodelled_features_refuse(kw):
     with pytest.raises(CycleCalculationError, match="Level 1 does not model"):
         simulate_turbofan_l1(TurbofanInput(**kw))

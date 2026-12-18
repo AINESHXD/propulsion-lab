@@ -153,8 +153,8 @@ def test_l1_shows_the_expected_direction_of_the_property_effect():
 def test_l1_refuses_features_it_does_not_model():
     with pytest.raises(CycleCalculationError, match="afterburner"):
         simulate_turbojet_l1(TurbojetCycleInputs(afterburner_exit_temperature_K=2000.0))
-    with pytest.raises(CycleCalculationError, match="bleed"):
-        simulate_turbojet_l1(TurbojetCycleInputs(bleed_fraction_hpc_exit=0.05))
+    with pytest.raises(CycleCalculationError, match="equilibrium combustion"):
+        simulate_turbojet_l1(TurbojetCycleInputs(use_equilibrium_combustion=True))
 
 
 def test_l1_reports_unreachable_tt4_instead_of_clamping():

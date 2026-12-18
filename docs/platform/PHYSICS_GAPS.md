@@ -23,7 +23,7 @@ No literature magnitudes are quoted that have not been checked against a source.
 
 | # | Gap | Where | Effect on reported results | Measured? | Fix (fidelity level) |
 |---|---|---|---|---|---|
-| 1 | Constant cp, two gases | all gas-turbine cycles | Turbojet TSFC 4 to 7 % high, thrust 1.4 to 3.1 % low against Level 1 at the two test points below | yes, `compare_levels` | Level 1 kernel (done for the turbojet design point) |
+| 1 | Constant cp, two gases | all gas-turbine cycles | Turbojet TSFC 4 to 7 % high, thrust 1.4 to 3.1 % low against Level 1 at the two test points below | yes, `compare_levels` | Level 1 kernel (done for the turbojet and separate-flow turbofan design points, with bleed and cooling air, on shared components `thermo/components_l1.py`) |
 | 2 | Combustor balance on mixed cp, no fuel enthalpy | `combustor.py` | Fuel-air ratio 1.0 to 5.6 % high against the Level 1 sensible-enthalpy balance at the same points | yes | Level 1 (done for the turbojet) |
 | 3 | "Real gas" option changes no performance figure | `turbojet.py:265`, `real_gas.py` | Users can read it as a fidelity upgrade; it is a temperature comparison only | n/a (wording) | Wording fixed; replace with Level 1 in the UI |
 | 4 | No dissociation or equilibrium products | all except the optional Cantera combustor | Small at lean gas-turbine Tt4; grows above about 2000 K | not quantified; check: Level 2 (equilibrium) against Level 1 over a Tt4 sweep | Level 2 |
