@@ -772,6 +772,25 @@ def simulate_turbojet_fidelity_compare(inputs: TurbojetInput) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.post("/simulate/ramjet/fidelity-compare")
+def simulate_ramjet_fidelity_compare(inputs: RamjetInput) -> dict[str, Any]:
+    """Ramjet Level 0 (constant cp) and Level 1 (NASA-polynomial variable properties) for the same inputs.
+
+    Level 1 refuses a convergent-divergent nozzle and equilibrium combustion with a 400 rather than ignoring them."""
+
+    from app.engine_core.thermo.ramjet_l1 import compare_ramjet_levels
+
+    try:
+        out = compare_ramjet_levels(inputs)
+    except (CycleCalculationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    l1 = out["level1"]
+    out["model_status"] = model_status(
+        "PropulsionLab", "ramjet design point: variable-property ideal gas, frozen complete-combustion products", 1,
+        validation="uncompared", invalid_reason=l1["invalid_reason"])
+    return out
+
+
 @app.post("/simulate/turbojet/sweep", response_model=TurbojetSweepOutput)
 def simulate_turbojet_sweep(inputs: TurbojetSweepInput) -> TurbojetSweepOutput:
     """Run a one-parameter sweep for the v1 educational turbojet cycle."""
