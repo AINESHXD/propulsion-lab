@@ -507,6 +507,7 @@ function renderSummary(r) {
   else if (warns.some((w) => w.kind === "lean_misfire")) line += `⚠ The mixture is too lean to fire cleanly.`;
   else if (warns.some((w) => w.kind === "no_brake_work")) line += `⚠ Friction and pumping outweigh the combustion work here: the engine cannot run itself at this point.`;
   else if (warns.some((w) => w.kind === "model_range" || w.kind === "solver")) line += `⚠ This point is outside what the gas model covers, so read the figures as indicative.`;
+  else if (warns.some((w) => w.kind === "rich_mixture")) line += `It is running rich: there is not enough air to burn all the fuel, so the extra fuel leaves unburned. In this model it costs fuel without adding power.`;
   else line += `No knock or smoke flags: a healthy operating point.`;
   el.innerHTML = line;
 }

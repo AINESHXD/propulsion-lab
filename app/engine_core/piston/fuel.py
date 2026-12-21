@@ -151,13 +151,14 @@ def specific_heat_release_J_per_kg_charge(
 ) -> float:
     """Heat released per kilogram of (air) charge for a named fuel.
 
-    ``q = f * LHV * eta_combustion`` with ``f`` the fuel-air ratio. This is the
-    quantity that replaces the old raw ``heat_release_J_per_kg`` input: it is the
-    chemical energy actually liberated into the trapped charge.
+    ``q = min(f, f_stoich) * LHV * eta_combustion``. Complete combustion is limited by the oxygen in the charge: a
+    rich mixture (phi > 1) burns only the stoichiometric share of its fuel to CO2 and H2O, and the excess fuel's
+    energy is not released (frozen model; no CO or H2). Before 2026-12-21 every kilogram of fuel released its full
+    LHV however little oxygen there was, so rich mixtures released energy the charge could not supply.
     """
 
     if not 0.0 < combustion_efficiency <= 1.0:
         raise ValueError("combustion_efficiency must be in (0, 1].")
     fuel = get_fuel(name)
-    f = fuel_air_ratio(name, equivalence_ratio)
+    f = fuel_air_ratio(name, min(equivalence_ratio, 1.0))
     return f * fuel.lower_heating_value_J_per_kg * combustion_efficiency

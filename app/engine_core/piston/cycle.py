@@ -976,6 +976,14 @@ def _solve_cycle(inputs: PistonCycleInputs,
             "message": ("Friction and pumping take more work than the gas delivers: the engine cannot "
                         "turn itself at this point, so brake power is negative and BSFC is undefined."),
         })
+    if inputs.fuel is not None and phi > 1.0 + 1e-9:
+        op_warnings.append({
+            "kind": "rich_mixture", "severity": "info",
+            "message": (f"Rich charge (phi {phi:.2f}): heat release is limited by the oxygen, so only the "
+                        "stoichiometric share of the fuel burns; the rest leaves unburned and is counted in the fuel "
+                        "flow and BSFC. The frozen model has no CO or H2 in the burned gas, so the extra power "
+                        "real engines make slightly rich is not represented."),
+        })
     if health["at_limit"]:
         op_warnings.append({
             "kind": "model_range", "severity": "warning",

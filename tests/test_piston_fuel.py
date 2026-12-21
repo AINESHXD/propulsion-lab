@@ -119,9 +119,14 @@ def test_lambda_sweep_is_monotonic_and_sane() -> None:
     runs = [simulate_piston_cycle(PistonCycleInputs(fuel="gasoline", equivalence_ratio=p)) for p in phis]
     heats = [r.heat_released_J for r in runs]
     imeps = [r.imep_Pa for r in runs]
-    # Strictly increasing fuelling -> strictly increasing heat and work.
-    assert all(b > a for a, b in zip(heats, heats[1:]))
-    assert all(b > a for a, b in zip(imeps, imeps[1:]))
+    # Strictly increasing heat and work up to stoichiometric; above it the oxygen limits combustion, so the heat
+    # released stays at the stoichiometric figure (frozen complete combustion; 2026-12-21).
+    k = phis.index(1.0)
+    assert all(b > a for a, b in zip(heats[:k + 1], heats[1:k + 1]))
+    assert all(b > a for a, b in zip(imeps[:k + 1], imeps[1:k + 1]))
+    assert all(h == pytest.approx(heats[k], rel=0.02) for h in heats[k:])
+    bsfc = [r.bsfc_g_per_kWh for r in runs]
+    assert all(b > a for a, b in zip(bsfc[k:], bsfc[k + 1:]))     # unburned fuel is paid for
     # Every case stays physical and closes the first law.
     for r in runs:
         assert r.indicated_work_J > 0.0
@@ -168,3 +173,15 @@ def test_fuel_inputs_validated() -> None:
         PistonCycleInputs(equivalence_ratio=0.0)
     with pytest.raises(ValueError):
         PistonCycleInputs(combustion_efficiency=1.5)
+
+
+def test_rich_heat_release_is_oxygen_limited() -> None:
+    """Above phi 1 only the stoichiometric share of the fuel can burn (frozen complete combustion); fuel flow
+    still counts all of it, so efficiency falls and BSFC rises."""
+    from app.engine_core.piston.fuel import specific_heat_release_J_per_kg_charge as q
+    assert q("gasoline", 1.3, 0.98) == pytest.approx(q("gasoline", 1.0, 0.98))
+    stoich = simulate_piston_cycle(PistonCycleInputs(fuel="gasoline", equivalence_ratio=1.0))
+    rich = simulate_piston_cycle(PistonCycleInputs(fuel="gasoline", equivalence_ratio=1.2))
+    assert rich.heat_released_J == pytest.approx(stoich.heat_released_J, rel=0.02)
+    assert rich.fuel_mass_per_cycle_kg == pytest.approx(1.2 * stoich.fuel_mass_per_cycle_kg, rel=1e-6)
+    assert any(w["kind"] == "rich_mixture" for w in rich.operating_warnings)
