@@ -40,3 +40,13 @@ def test_equilibrium_refused_and_route():
     assert out["model_status"].fidelity_level == 1
     with pytest.raises(HTTPException):
         simulate_turboprop_fidelity_compare(TurbopropInput(use_equilibrium_combustion=True))
+
+
+def test_turbofan_fidelity_compare_route():
+    from app.main import simulate_turbofan_fidelity_compare
+    from app.schemas import TurbofanInput
+    out = simulate_turbofan_fidelity_compare(TurbofanInput(nozzle_configuration="separate"))
+    assert out["level1"]["valid"] and out["model_status"].fidelity_level == 1
+    assert out["differences"]["TSFC_kg_per_kN_hr"]["delta_percent"] < 0     # Level 0 reads high (gap 1)
+    with pytest.raises(HTTPException):
+        simulate_turbofan_fidelity_compare(TurbofanInput(nozzle_configuration="mixed"))

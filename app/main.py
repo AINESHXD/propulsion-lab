@@ -809,6 +809,30 @@ def simulate_turboprop_fidelity_compare(inputs: TurbopropInput) -> dict[str, Any
     return out
 
 
+@app.post("/simulate/turbofan/fidelity-compare")
+def simulate_turbofan_fidelity_compare(inputs: TurbofanInput) -> dict[str, Any]:
+    """Separate-flow turbofan Level 0 (constant cp) and Level 1 (NASA-polynomial variable properties).
+
+    Level 1 refuses mixed exhaust, afterburner, third stream and equilibrium combustion with a 400."""
+
+    from app.engine_core.thermo.turbofan_l1 import simulate_turbofan_l1
+    from app.engine_core.turbofan import simulate_turbofan_cycle
+
+    try:
+        l1 = simulate_turbofan_l1(inputs)
+        l0 = simulate_turbofan_cycle(inputs)
+    except (CycleCalculationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    diff = {}
+    for k in ["thrust_kN", "TSFC_kg_per_kN_hr", "fuel_air_ratio", "specific_thrust_N_per_kg_s"]:
+        v0, v1 = l0.get(k), l1.get(k)
+        if isinstance(v0, (int, float)) and isinstance(v1, (int, float)) and v0:
+            diff[k] = {"level0": v0, "level1": v1, "delta_percent": 100.0 * (v1 - v0) / abs(v0)}
+    return {"level0": l0, "level1": l1, "differences": diff, "model_status": model_status(
+        "PropulsionLab", "turbofan design point: variable-property ideal gas, frozen complete-combustion products", 1,
+        validation="turbofan", invalid_reason=l1["invalid_reason"])}
+
+
 @app.post("/simulate/turbojet/sweep", response_model=TurbojetSweepOutput)
 def simulate_turbojet_sweep(inputs: TurbojetSweepInput) -> TurbojetSweepOutput:
     """Run a one-parameter sweep for the v1 educational turbojet cycle."""
