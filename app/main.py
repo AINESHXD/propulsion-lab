@@ -760,7 +760,7 @@ def simulate_turbojet_fidelity_compare(inputs: TurbojetInput) -> dict[str, Any]:
     """Level 0 (constant cp) and Level 1 (NASA-polynomial variable properties) for the same inputs.
 
     Level 1 needs no Cantera, so it runs the same on the hosted site as locally. It refuses features it does not
-    model yet (afterburner, bleed, cooling, inlet-area mass flow) with a 400 rather than ignoring them."""
+    model yet (afterburner, inlet-area mass flow, equilibrium combustion) with a 400 rather than ignoring them."""
 
     from app.engine_core.thermo.cycle_l1 import compare_levels
 
