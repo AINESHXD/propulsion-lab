@@ -413,14 +413,16 @@ function renderConfig(r) {
   }
   if (r.peak_burned_temperature_K != null) {
     add("Burned zone peak", `${fmt(uconv("temp", r.peak_burned_temperature_K), 0)} ${ulabel("temp")}`,
-      "Gas temperature behind the flame front, which runs hotter than the cylinder mean. Frozen composition: real dissociation absorbs energy and would cap this nearer 2800–3000 K, so treat it as an over-estimate.");
+      r.equilibrium_burned_gas
+        ? "Gas temperature behind the flame front, with the burned gas at chemical equilibrium: dissociation (CO, H2, OH, H, O, NO from a Cantera table) absorbs energy at the peak and returns it as the gas recombines in expansion."
+        : "Gas temperature behind the flame front, which runs hotter than the cylinder mean. Frozen composition: real dissociation absorbs energy and lowers this; switch the burned gas to equilibrium (Level 2) to include it.");
     add("End-gas peak", `${fmt(uconv("temp", r.peak_unburned_temperature_K), 0)} ${ulabel("temp")}`,
       "Unburned charge ahead of the flame, compressed but not yet burned. This is the gas that knocks, and it is what the knock margin is now judged on.");
   }
   if (r.mean_gamma != null) {
     add("Mean γ", fmt(r.mean_gamma, 4),
       "Cycle-average ratio of specific heats. Real γ falls from about 1.40 in the cool fresh charge to about 1.25 in hot products, which is why a single fixed value over-predicts peak temperature.");
-    add("Gas model", r.two_zone_combustion ? "variable cp · two-zone" : "variable cp · single zone",
+    add("Gas model", (r.two_zone_combustion ? "variable cp · two-zone" : "variable cp · single zone") + (r.equilibrium_burned_gas ? " · equilibrium burned gas" : ""),
       "Specific heats follow temperature and composition, fitted to Cantera. Two-zone tracks burned and unburned gas separately so the end-gas temperature is computed rather than estimated.");
   }
   document.getElementById("configRows").innerHTML = rows.join("");

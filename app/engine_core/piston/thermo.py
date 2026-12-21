@@ -299,7 +299,8 @@ def two_zone_state(volume_m3: float,
                    max_iterations: int = 12,
                    burned_composition: float = 1.0,
                    unburned_composition: float = 0.0,
-                   diagnostics: dict | None = None) -> tuple[float, float, float]:
+                   diagnostics: dict | None = None,
+                   burned_props=None) -> tuple[float, float, float]:
     """Split the cylinder into burned and unburned zones at a common pressure.
 
     A flame front does not raise the whole cylinder to one temperature. Behind
@@ -327,6 +328,9 @@ def two_zone_state(volume_m3: float,
     excess air. If ``diagnostics`` is given it receives ``converged``, the relative
     energy ``residual`` and ``at_limit`` (a zone temperature on the fit's edge), so
     the caller can report a split that did not close instead of using it silently.
+
+    ``burned_props(T, p, composition) -> (du, dR)``, when given, adds the burned gas's dissociation (Level 2): its
+    temperature then solves p v_b = m_b (R_b + dR) T_b, and its energy carries du.
     """
 
     x = _clamp_fraction(burned_fraction)
@@ -351,7 +355,18 @@ def two_zone_state(volume_m3: float,
             v_b = 1.0e-12 * volume_m3
         t_b = pressure * v_b / (m_b * r_b)
         t_b = min(max(t_b, VALID_MIN_K), VALID_MAX_K)
-        total = m_u * internal_energy_J_per_kg(t_u, comp_u) + m_b * internal_energy_J_per_kg(t_b, comp_b)
+        du_b = 0.0
+        if burned_props is not None:
+            for _ in range(30):
+                du_b, dr_b = burned_props(t_b, pressure, comp_b)
+                t_next = min(max(pressure * v_b / (m_b * (r_b + dr_b)), VALID_MIN_K), VALID_MAX_K)
+                if abs(t_next - t_b) < 1e-9 * t_b:
+                    t_b = t_next
+                    break
+                t_b = t_next
+            du_b, _ = burned_props(t_b, pressure, comp_b)
+        total = (m_u * internal_energy_J_per_kg(t_u, comp_u)
+                 + m_b * (internal_energy_J_per_kg(t_b, comp_b) + du_b))
         return total, t_u, t_b
 
     p0 = max(pressure_guess_Pa, 1.0)

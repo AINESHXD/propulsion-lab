@@ -176,6 +176,8 @@ class PistonSimulateInput(BaseModel):
     # them off so a direct solver call is unchanged. ---
     variable_specific_heats: bool = True
     two_zone_combustion: bool = True
+    # Level 2, opt-in: burned gas at chemical equilibrium (dissociation) rather than frozen products.
+    equilibrium_burned_gas: bool = False
 
     # Numerical control
     #
@@ -272,6 +274,7 @@ class PistonSimulateInput(BaseModel):
             ),
             variable_specific_heats=self.variable_specific_heats,
             two_zone_combustion=self.two_zone_combustion,
+            equilibrium_burned_gas=self.equilibrium_burned_gas,
         )
 
 
@@ -352,13 +355,16 @@ def piston_model_status(result: PistonCycleResult) -> ModelStatus:
     parts.append("variable properties" if level1 else "constant properties")
     if result.two_zone_combustion:
         parts.append("two zones")
+    if result.equilibrium_burned_gas:
+        parts.append("equilibrium (dissociating) burned gas")
     unclosed = any(w.get("kind") == "solver" for w in result.operating_warnings)
     reason = None
     if result.property_range_exceeded:
         reason = "A gas temperature reached the edge of the property fit; figures at this point are bounds, not solutions."
     elif unclosed:
         reason = "The two-zone pressure split did not close at every step."
-    return status("PistonLab", ", ".join(parts), 1 if level1 else 0, validation="piston", invalid_reason=reason)
+    level = 2 if result.equilibrium_burned_gas else (1 if level1 else 0)
+    return status("PistonLab", ", ".join(parts), level, validation="piston", invalid_reason=reason)
 
 
 class PistonSimulateOutput(BaseModel):
@@ -406,6 +412,7 @@ class PistonSimulateOutput(BaseModel):
     mixed_temperature_K: float | None = None
     variable_specific_heats: bool = False
     two_zone_combustion: bool = False
+    equilibrium_burned_gas: bool = False
     mean_gamma: float | None = None
     peak_unburned_temperature_K: float | None = None
     peak_burned_temperature_K: float | None = None

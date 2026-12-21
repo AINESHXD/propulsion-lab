@@ -78,7 +78,7 @@ runs at Level 1 (roadmap item P2-1).
 
 | # | Gap | Where | Effect on reported results | Measured? | Fix (level) |
 |---|---|---|---|---|---|
-| E1 | No dissociation (frozen composition) | `thermo.py` | Burned-zone temperatures read high (about 3070 to 3100 K on the petrol presets); pressure and work less affected | not quantified; check: equilibrium burned zone against frozen on the presets | Level 2, equilibrium tables shared with ThrustLab |
+| E1 | No dissociation (frozen composition) | `thermo.py` | Burned-zone temperatures read high (about 3070 to 3100 K on the petrol presets); pressure and work less affected | yes (2026-12-21): stoichiometric gasoline default deck, burned-zone peak 3061 K frozen to 2808 K at equilibrium, peak pressure 63.0 to 59.3 bar, thermal efficiency 0.405 to 0.396, exhaust 1645 to 1684 K; at phi 0.8 the burned zone moves only 88 K | Level 2 done 2026-12-21 as an opt-in (`piston/dissociation.py`, table from `scripts/build_piston_dissociation.py`); lean and stoichiometric only (rich refused, E2). The table is for the gasoline products the frozen model already uses for every fuel |
 | E2 | Rich mixtures use stoichiometric products | `cycle.py` | No CO or H2 in the burned gas at phi > 1 | no | Level 2 |
 | E3 | Knock threshold is a rule of thumb | `limits.py` | Knock flags are trends, not predictions | n/a | Livengood-Wu integral of a cited ignition-delay correlation |
 | E4 | Wiebe constants typical, not fitted to any engine | `wiebe.py` | Burn rate drives peak pressure and efficiency directly | not quantified | UQ over a, m and duration; fit to cited pressure traces when VAL-4 has data |

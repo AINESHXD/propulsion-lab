@@ -37,6 +37,7 @@ from app.engine_core.piston.aspiration import (
     supercharger_power_W,
     turbine_back_pressure_Pa,
 )
+from app.engine_core.piston import dissociation
 from app.engine_core.piston.friction import chen_flynn_fmep_Pa
 from app.engine_core.piston.fuel import (
     fuel_air_ratio,
@@ -163,6 +164,9 @@ class PistonCycleInputs:
     # the burn, so the end-gas temperature that drives knock is a computed
     # quantity rather than a proxy. Implies variable specific heats.
     two_zone_combustion: bool = False
+    # Level 2: burned gas at chemical equilibrium (dissociation from the Cantera table in `dissociation.py`) instead
+    # of frozen products. Needs variable specific heats; lean and stoichiometric charges only.
+    equilibrium_burned_gas: bool = False
 
     def __post_init__(self) -> None:
         if self.bore_m <= 0 or self.stroke_m <= 0:
@@ -296,6 +300,7 @@ class PistonCycleResult:
     # --- Variable specific heats / two-zone combustion. ---
     variable_specific_heats: bool = False
     two_zone_combustion: bool = False
+    equilibrium_burned_gas: bool = False
     mean_gamma: float | None = None          # cycle-average ratio of specific heats
     peak_unburned_temperature_K: float | None = None   # the end-gas that knocks
     peak_burned_temperature_K: float | None = None     # behind the flame front
@@ -364,6 +369,7 @@ class PistonCycleResult:
             "mixed_temperature_K": self.mixed_temperature_K,
             "variable_specific_heats": self.variable_specific_heats,
             "two_zone_combustion": self.two_zone_combustion,
+            "equilibrium_burned_gas": self.equilibrium_burned_gas,
             "mean_gamma": self.mean_gamma,
             "peak_unburned_temperature_K": self.peak_unburned_temperature_K,
             "peak_burned_temperature_K": self.peak_burned_temperature_K,
@@ -608,6 +614,43 @@ def _solve_cycle(inputs: PistonCycleInputs,
         inputs.wiebe_a, inputs.wiebe_m,
     )
 
+    eq = inputs.equilibrium_burned_gas and inputs.variable_specific_heats
+    if eq and inputs.fuel is not None and phi > 1.0 + 1e-9:
+        raise ValueError("Equilibrium burned gas (Level 2) covers lean and stoichiometric charges; this charge is rich "
+                         f"(phi {phi:.3f}).")
+
+    def u_full(temp: float, burned: float, pres: float) -> float:
+        """Specific internal energy including dissociation (equal to u_at when Level 2 is off)."""
+        if not eq:
+            return u_at(temp, burned)
+        return u_at(temp, burned) + dissociation.correction(temp, pres, _composition(burned))[0]
+
+    def state_at(energy: float, vol: float, burned: float, guess_T: float) -> tuple[float, float]:
+        """Temperature and pressure of the charge from its specific internal energy and volume. Frozen: the energy
+        inversion and the ideal-gas law. Level 2: u and R depend on pressure too, so both are solved together."""
+        if not eq:
+            t_new = T_at(energy, burned, guess_T)
+            return t_new, mass * R_at(burned) * t_new / vol
+        c = _composition(burned)
+        t_new = T_at(energy, burned, guess_T)
+        pres = mass * R_at(burned) * t_new / vol
+        for _ in range(60):
+            for _ in range(40):     # R depends weakly on p: settle p at this T
+                du, dR = dissociation.correction(t_new, pres, c)
+                p_next = mass * (R_at(burned) + dR) * t_new / vol
+                if abs(p_next - pres) <= 1e-14 * pres:
+                    break
+                pres = p_next
+            slope = cv_at(t_new, burned) + (dissociation.correction(t_new + 0.5, pres, c)[0]
+                                            - dissociation.correction(t_new - 0.5, pres, c)[0])
+            step = (u_at(t_new, burned) + du - energy) / slope
+            t_new -= step
+            if abs(step) < 1e-11 * t_new:
+                return t_new, pres
+        raise ValueError("Equilibrium charge state did not converge.")
+
+    burned_props = ((lambda temp, pres, comp: dissociation.correction(temp, pres, comp)) if eq else None)
+
     # March.
     theta = theta_start_deg
     end = theta_end_deg
@@ -617,7 +660,8 @@ def _solve_cycle(inputs: PistonCycleInputs,
     V = v_start
     x_burn = burn(theta)                       # burned mass fraction at IVC
     p = mass * R_at(x_burn) * T / V
-    U0 = mass * u_at(T, x_burn)
+    U0 = mass * u_full(T, x_burn, p)
+    p_bulk = p
     U = U0                                     # internal energy is what we march
 
     # Wall heat-transfer setup (Woschni). dt per crank-angle step from the
@@ -714,11 +758,10 @@ def _solve_cycle(inputs: PistonCycleInputs,
         U_mid = U + dQ_half - 0.5 * dQ_wall - p * (V_mid - V)
         # Explicit estimate of the new temperature, used to seed the
         # inversion so Newton usually converges in a single step.
-        T_mid = T_at(U_mid / mass, x_mid, T + (U_mid - U) / (mass * cv_at(T, x_burn)))
+        T_mid, p_mid = state_at(U_mid / mass, V_mid, x_mid, T + (U_mid - U) / (mass * cv_at(T, x_burn)))
         if T_mid <= 0.0:
             raise ValueError("Integration produced non-positive temperature; "
                              "check heat release and step size.")
-        p_mid = mass * R_at(x_mid) * T_mid / V_mid
         if two_zone and thermo.TWO_ZONE_MIN_FRACTION < x_mid < 1.0 - thermo.TWO_ZONE_MIN_FRACTION:
             # The work must use the same pressure the loop is drawn with: the
             # two-zone split, not the bulk single-zone estimate (they differ by a
@@ -732,6 +775,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
                 burned_composition=product_share,
                 unburned_composition=residual_share * product_share,
                 diagnostics=tz_diag,
+                burned_props=burned_props,
             )
             _note_two_zone(tz_diag, x_mid)
 
@@ -739,7 +783,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
         # the work tally, so energy closes exactly).
         dU = dQ_full - dQ_wall - p_mid * dV
         U += dU
-        T = T_at(U / mass, x_next, T + dU / (mass * cv_at(T, x_burn)))
+        T, p_new = state_at(U / mass, V_next, x_next, T + dU / (mass * cv_at(T, x_burn)))
         if T <= 0.0:
             raise ValueError("Integration produced non-positive temperature; "
                              "check heat release and step size.")
@@ -748,7 +792,8 @@ def _solve_cycle(inputs: PistonCycleInputs,
 
         V = V_next
         x_burn = x_next
-        p = mass * R_at(x_burn) * T / V
+        p = p_new
+        p_bulk = p_new          # single-zone pressure of this state; the two-zone split below may refine p
 
         if two_zone:
             if thermo.TWO_ZONE_MIN_FRACTION < x_burn < 1.0 - thermo.TWO_ZONE_MIN_FRACTION:
@@ -763,6 +808,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
                     burned_composition=product_share,
                     unburned_composition=residual_share * product_share,
                     diagnostics=tz_diag,
+                    burned_props=burned_props,
                 )
                 _note_two_zone(tz_diag, x_burn)
                 v_unburned = (1.0 - x_burn) * mass * thermo.R_AIR * T_unburned / p
@@ -807,7 +853,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
             trace.append(point)
 
     heat_released = q_total * (x_prev - burn(theta_start_deg))
-    U_end = mass * u_at(T, x_prev)
+    U_end = mass * u_full(T, x_prev, p_bulk)
     # First-law closure: heat_in == work + wall_loss + delta_U (residual ~0).
     energy_residual = work - (heat_released - wall_loss - (U_end - U0))
 
@@ -985,6 +1031,7 @@ def _solve_cycle(inputs: PistonCycleInputs,
         mixed_temperature_K=t_ivc if residual_fraction is not None else None,
         variable_specific_heats=inputs.variable_specific_heats,
         two_zone_combustion=two_zone,
+        equilibrium_burned_gas=eq,
         mean_gamma=(gamma_sum / gamma_count) if inputs.variable_specific_heats else None,
         peak_unburned_temperature_K=peak_unburned_T if two_zone else None,
         peak_burned_temperature_K=peak_burned_T if two_zone else None,
