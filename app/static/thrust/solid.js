@@ -124,6 +124,17 @@
       row("Throat / exit diameter", `${fmt(last.b.throat_diameter_m * 1000, 1)} / ${fmt(r.exit_diameter_m * 1000, 1)} mm`),
       row("Kn (burning area over throat area)", `${fmt(r.kn_initial)} to ${fmt(r.kn_max)}`), row("Average chamber pressure", `${fmt(r.average_pressure_Pa / 1e6, 2)} MPa`),
       row("Web thickness", `${fmt(r.web_m * 1000, 1)} mm`), row("Impulse and Isp in vacuum", `${impulse(r.total_impulse_vacuum_Ns).join(" ")} · ${fmt(r.isp_vacuum_s, 1)} s`)];
+    const tr = r.transient;
+    if (tr && tr.solved) {
+      const ms = (s) => (s < 1 ? `${fmt(s * 1000, s < 0.01 ? 1 : 0)} ms` : `${fmt(s, 2)} s`);
+      const dI = (tr.total_impulse_Ns / r.total_impulse_Ns - 1) * 100;
+      rows.push(`<div class="row-group">Ignition and tail-off (chamber filling, dashed on the chart)</div>`,
+        row("Rise to 90% of the starting pressure", tr.ignition_rise_time_s == null ? "not reached" : ms(tr.ignition_rise_time_s)),
+        row("Tail-off after web burnout", ms(tr.tail_off_s)),
+        row("Peak pressure with chamber storage", `${fmt(tr.peak_pressure_Pa / 1e6, 2)} MPa`),
+        row("Total impulse with chamber storage", `${impulse(tr.total_impulse_Ns).join(" ")} (${dI >= 0 ? "+" : "−"}${fmt(Math.abs(dI), 2)}%)`),
+        row("Assumed", esc(tr.assumptions.join("; "))));
+    }
     const g = presets.find((p) => p.id === presetId);
     if (g?.published && segs) {
       const pub = g.published, err = (a, b) => `${a >= b ? "+" : "−"}${fmt(Math.abs(a / b - 1) * 100, 1)}%`;
@@ -156,7 +167,8 @@
     const box = $("sChart"), W = box.clientWidth, H = box.clientHeight;
     if (!W) return;
     const r = last.r, c = r.curve, m = { l: 52, r: 52, t: 16, b: 30 };
-    const T = r.burn_time_s * 1.04 || 1, Fm = r.peak_thrust_N * 1.12 || 1, Pm = r.peak_pressure_Pa * 1.12 || 1;
+    const tr = r.transient && r.transient.solved ? r.transient : null;
+    const T = Math.max(r.burn_time_s, tr ? tr.end_time_s : 0) * 1.04 || 1, Fm = r.peak_thrust_N * 1.12 || 1, Pm = r.peak_pressure_Pa * 1.12 || 1;
     const X = (v) => m.l + (v / T) * (W - m.l - m.r), YF = (v) => H - m.b - (v / Fm) * (H - m.t - m.b), YP = (v) => H - m.b - (v / Pm) * (H - m.t - m.b);
     const [, fu] = force(r.peak_thrust_N), fk = fu === "MN" ? 1e6 : fu === "kN" ? 1e3 : 1;
     let g = "";
@@ -168,6 +180,7 @@
     g += `<text x="${m.l}" y="${m.t - 4}">THRUST, ${fu.toUpperCase()}</text><text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" fill="var(--c-torque)">PRESSURE, MPA</text><text x="${W - m.r}" y="${H - 1}" text-anchor="end">TIME, S</text>`;
     const line = (key, Y, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${c.map((q) => `${X(q.time_s).toFixed(1)},${Y(q[key]).toFixed(1)}`).join(" ")}"/>`;
     g += line("chamber_pressure_Pa", YP, "var(--c-torque)", 1.3) + line("thrust_N", YF, "var(--accent)", 1.8);
+    if (tr) g += `<polyline fill="none" stroke="var(--text)" stroke-width="1.1" stroke-dasharray="4 3" opacity="0.8" points="${tr.curve.map((q) => `${X(q.time_s).toFixed(1)},${YF(q.thrust_N).toFixed(1)}`).join(" ")}"/>`;
     g += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line-emphasis)" stroke-dasharray="2 4"/>`;
     box.innerHTML = `<svg>${g}</svg>`;
   }

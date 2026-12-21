@@ -10,6 +10,8 @@ rated, and ``cycle_error`` says why the cycle has no solution, so the console ca
 
 from __future__ import annotations
 
+import math
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -175,6 +177,7 @@ def gallery() -> list[dict]:
 
 from app.engine_core.rocket.gallery import SOLID_MOTORS  # noqa: E402
 from app.engine_core.rocket.solid import PROPELLANTS as SOLID_PROPELLANTS, Segment, solid_motor  # noqa: E402
+from app.engine_core.rocket.solid_transient import chamber_filling  # noqa: E402
 
 
 class SolidSegmentInput(BaseModel):
@@ -214,6 +217,9 @@ class ThrustSolidInput(BaseModel):
     divergence: float | None = Field(None, ge=0.9, le=1.0, description="Contoured nozzle's divergence factor")
     half_angle_deg: float = Field(15.0, ge=5.0, le=30.0, description="Conical nozzle half-angle")
     altitude_m: float = Field(0.0, ge=0.0, le=200_000.0)
+    chamber_free_volume_m3: float = Field(0.0, ge=0.0, le=50.0,
+                                          description="Free volume beyond the grain ports (heads, convergent), for the "
+                                                      "chamber-filling solution")
 
     @model_validator(mode="after")
     def _check(self) -> "ThrustSolidInput":
@@ -258,6 +264,7 @@ class ThrustSolidOutput(BaseModel):
     ambient_pressure_Pa: float
     warnings: list[str]
     curve: list[SolidCurvePoint]
+    transient: dict | None = None
     model_status: ModelStatus | None = None
 
 
@@ -280,6 +287,12 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
         warn.append("Chamber pressure under 1 MPa: many propellants burn erratically or chuff this low. Close the throat.")
     if m["kn_max"] > 1.3 * m["kn_initial"]:
         warn.append("Strongly progressive: the burning area grows a lot as the grain burns, so pressure and thrust climb.")
+    P = SOLID_PROPELLANTS[p.propellant]
+    lam = p.divergence if p.divergence is not None else 0.5 * (1 + math.cos(math.radians(p.half_angle_deg)))
+    tr = chamber_filling(p.propellant, segs, p.throat_diameter_m, p.area_ratio, ambient_Pa=pa,
+                         nozzle_factor=lam * P.eta_cf, extra_free_volume_m3=p.chamber_free_volume_m3)
+    if not tr["solved"]:
+        warn.append("Ignition and tail-off not computed: " + tr["failure_reason"])
     keep = {k: m[k] for k in ThrustSolidOutput.model_fields if k in m}
     curve = [SolidCurvePoint(**{k: q[k] for k in SolidCurvePoint.model_fields}) for q in m["curve"]]
     # Invalid only when separation carries a material part of the impulse; tail-off separation,
@@ -289,7 +302,8 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
                 invalid_reason=(f"The nozzle flow is separated (Summerfield) while {sep * 100:.0f}% of the impulse is "
                                 "delivered; the attached-flow thrust is not reliable there." if sep > SOLID_SEPARATION_LIMIT
                                 else None))
-    return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve, "model_status": ms})
+    return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve, "transient": tr,
+                                "model_status": ms})
 
 
 def solid_catalogue() -> dict:
