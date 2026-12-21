@@ -49,6 +49,25 @@ VALIDATION = {
 }
 
 
+def sweep_status(points: list[ModelStatus], refused: int, *, division: str, model: str, level: int,
+                 validation: str) -> ModelStatus:
+    """The envelope of a sweep: the model and level of its points, and invalid if any computed point is.
+
+    Points the solver refused are listed with their reasons by each route and are not counted as invalid; a
+    computed point outside what the model represents is, and the count and the first reason are given."""
+    n = len(points) + refused
+    if points:
+        level = max(p.fidelity_level for p in points)
+        model = points[0].model
+    bad = [p for p in points if not p.valid]
+    desc = f"{model}; sweep of {n} point{'s' if n != 1 else ''}" + (f", {refused} refused" if refused else "")
+    reason = (f"{len(bad)} of {len(points)} computed points are outside what the model represents; first: "
+              f"{bad[0].invalid_reason}" if bad else None)
+    return ModelStatus(division=division, model=desc, fidelity_level=level, fidelity_label=FIDELITY_LABELS[level],
+                       valid=reason is None, invalid_reason=reason,
+                       validation=points[0].validation if points else VALIDATION[validation])
+
+
 def status(division: str, model: str, level: int, *, validation: str,
            invalid_reason: str | None = None) -> ModelStatus:
     return ModelStatus(division=division, model=model, fidelity_level=level, fidelity_label=FIDELITY_LABELS[level],

@@ -28,7 +28,7 @@ from app.engine_core.piston import (
 from app.engine_core.piston.geometry import bore_stroke_from_displacement
 from app.engine_core.piston.layout import EngineLayout
 from app.engine_core.piston.valvetrain import ValveGeometry, ValveTiming
-from app.model_status import ModelStatus, status
+from app.model_status import ModelStatus, status, sweep_status
 
 AspirationMode = Literal["naturally_aspirated", "turbocharged", "supercharged"]
 FuelName = Literal["gasoline", "diesel", "ethanol", "methanol"]
@@ -530,6 +530,7 @@ class PistonSweepOutput(BaseModel):
     sweep_parameter: str
     cases: list[PistonSweepCaseOutput]
     summary: PistonSweepSummary
+    model_status: ModelStatus | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -712,6 +713,7 @@ def run_piston_sweep(payload: PistonSweepInput) -> PistonSweepOutput:
     torques: list[float] = []
     bsfcs: list[float] = []
     knock = 0
+    sts: list[ModelStatus] = []
     for value in payload.values:
         merged = payload.base_input.model_copy(update={payload.sweep_parameter: value})
         try:
@@ -720,6 +722,7 @@ def run_piston_sweep(payload: PistonSweepInput) -> PistonSweepOutput:
             cases.append(PistonSweepCaseOutput(input_value=value, success=False, error=str(exc)))
             continue
         metrics = PistonSweepMetrics.from_result(result)
+        sts.append(piston_model_status(result))
         cases.append(PistonSweepCaseOutput(input_value=value, success=True, output=metrics))
         powers.append(metrics.brake_power_W)
         torques.append(metrics.brake_torque_Nm)
@@ -736,4 +739,6 @@ def run_piston_sweep(payload: PistonSweepInput) -> PistonSweepOutput:
         min_bsfc_g_per_kWh=min(bsfcs) if bsfcs else None,
         knock_cases=knock,
     )
-    return PistonSweepOutput(sweep_parameter=payload.sweep_parameter, cases=cases, summary=summary)
+    ms = sweep_status(sts, summary.failed_cases, division="PistonLab", model="crank-angle first-law cycle", level=1,
+                      validation="piston")
+    return PistonSweepOutput(sweep_parameter=payload.sweep_parameter, cases=cases, summary=summary, model_status=ms)

@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.engine_core.rocket.cycles import CYCLES, engine_cycle
 from app.engine_core.rocket.gallery import ENGINES, ambient_pressure_Pa
 from app.engine_core.rocket.liquid import G0, liquid_performance
-from app.model_status import ModelStatus, status
+from app.model_status import ModelStatus, status, sweep_status
 from app.engine_core.rocket.thermo import pairs, reactant, tables
 from app.engine_core.types import CycleCalculationError
 
@@ -143,18 +143,23 @@ class ThrustSweepPoint(BaseModel):
 class ThrustSweepOutput(BaseModel):
     parameter: str
     points: list[ThrustSweepPoint]
+    model_status: ModelStatus | None = None
 
 
 def run_thrust_sweep(s: ThrustSweepInput) -> ThrustSweepOutput:
-    pts = []
+    pts, sts = [], []
     for v in s.values:
         try:
             r = run_thrust_simulation(s.base.model_copy(update={s.parameter: v}))
+            if r.model_status is not None:
+                sts.append(r.model_status)
             pts.append(ThrustSweepPoint(value=v, ok=True, isp_vacuum_s=r.isp_vacuum_s, isp_sea_level_s=r.isp_sea_level_s,
                                         chamber_temperature_K=r.chamber["chamber_temperature_K"], cstar_m_s=r.chamber["cstar_m_s"]))
         except (CycleCalculationError, ValueError) as exc:
             pts.append(ThrustSweepPoint(value=v, ok=False, error=str(exc)))
-    return ThrustSweepOutput(parameter=s.parameter, points=pts)
+    ms = sweep_status(sts, sum(1 for q in pts if not q.ok), division="ThrustLab", model="liquid engine", level=1,
+                      validation="liquid")
+    return ThrustSweepOutput(parameter=s.parameter, points=pts, model_status=ms)
 
 
 def propellant_catalogue() -> dict:

@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import Body, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from app.model_status import status as model_status
+from app.model_status import status as model_status, sweep_status
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import seo
 from app.schemas_rocket import (
@@ -803,8 +803,10 @@ def simulate_turbojet_sweep(inputs: TurbojetSweepInput) -> TurbojetSweepOutput:
         min_TSFC_kg_per_kN_hr=min((o.TSFC_kg_per_kN_hr for o in successful), default=None),
         choked_cases=sum(1 for o in successful if o.nozzle_choked),
     )
+    ms = sweep_status([o.model_status for o in successful if o.model_status is not None], summary.failed_cases,
+                      division="PropulsionLab", model="turbojet design point", level=0, validation="uncompared")
     return TurbojetSweepOutput(
-        sweep_parameter=inputs.sweep_parameter, cases=cases, summary=summary
+        sweep_parameter=inputs.sweep_parameter, cases=cases, summary=summary, model_status=ms
     )
 
 
@@ -1243,7 +1245,18 @@ def simulate_turbojet_transient(inputs: TurbojetTransientInput) -> TurbojetTrans
     if accel:
         notes.append("Throttle slam (idle → command): watch thrust lag the fuel.")
     notes.extend(_operating_line_notes(result))
-    return TurbojetTransientOutput(notes=notes, **result)
+    return TurbojetTransientOutput(notes=notes, model_status=_transient_status("single-spool", result), **result)
+
+
+def _transient_status(kind: str, result: dict[str, Any]):
+    """Reduced-order spool transient: Level 0. Unmatched throttle settings on the steady operating line are
+    interpolated across (said in the notes); the response is invalid only if most of the line is unmatched."""
+    failed = int(result.get("operating_line_failed") or 0)
+    total = failed + int(result.get("operating_line_points") or 0)
+    reason = (f"{failed} of {total} throttle settings on the steady operating line could not be matched, so most of "
+              "the response is interpolated rather than solved." if total and failed > total / 2 else None)
+    return model_status("PropulsionLab", f"{kind} reduced-order spool transient on the Level 0 operating line", 0,
+                        validation="uncompared", invalid_reason=reason)
 
 
 def _operating_line_notes(result: dict[str, Any]) -> list[str]:
@@ -1295,6 +1308,7 @@ def simulate_turbofan_transient(inputs: TurbofanTransientInput) -> dict[str, Any
         f"LP tau0 = {result['tau0_lp_s']:.2f} s.",
         *_operating_line_notes(result),
     ]
+    result["model_status"] = _transient_status("two-spool", result).model_dump()
     return result
 
 
@@ -1470,8 +1484,11 @@ def _run_advanced_sweep(
         max_thrust_N=max((o.thrust_N for o in successful), default=None),
         min_TSFC_kg_per_kN_hr=min((o.TSFC_kg_per_kN_hr for o in successful), default=None),
     )
+    ms = sweep_status([o.model_status for o in successful if o.model_status is not None], summary.failed_cases,
+                      division="PropulsionLab", model=f"{engine_type} design point", level=0,
+                      validation="turbofan" if engine_type == "turbofan" else "uncompared")
     return AdvancedEngineSweepOutput(
-        engine_type=engine_type, sweep_parameter=sweep_parameter, cases=cases, summary=summary
+        engine_type=engine_type, sweep_parameter=sweep_parameter, cases=cases, summary=summary, model_status=ms
     )
 
 
@@ -1742,8 +1759,16 @@ def map_match_turbojet(inputs: MapMatchInput) -> dict[str, Any]:
         "compressor_map": compressor_map.to_dict(),
         "points": points,
         "failed_points": failed_points,
+        "model_status": _map_status(),
         "method": "constant turbine and nozzle ratios; compressor efficiency read off the map",
     }
+
+
+def _map_status() -> dict[str, Any]:
+    """Map matching runs the Level 0 component definitions on synthetic, illustrative maps; unmatched throttle
+    points are listed with their reasons, not counted as invalid."""
+    return model_status("PropulsionLab", "off-design matching on synthetic (illustrative) component maps, Level 0 "
+                        "components", 0, validation="uncompared").model_dump()
 
 
 def _map_match_turbojet_full_line(inputs: MapMatchInput, design: Any) -> dict[str, Any]:
@@ -1773,6 +1798,7 @@ def _map_match_turbojet_full_line(inputs: MapMatchInput, design: Any) -> dict[st
     return {"engine_type": "turbojet", "altitude_m": altitude_m, "mach": mach, "design_throttle_K": design.Tt4,
             "design_index": design_index, "synthetic": bool(design.compressor_map.is_synthetic),
             "compressor_map": design.compressor_map.to_dict(), "points": points, "failed_points": failed_points,
+            "model_status": _map_status(),
             "method": "full component matching: shaft speed and both map positions solved together"}
 
 
@@ -1796,7 +1822,8 @@ def map_match_turbojet_full(inputs: MapMatchInput) -> dict[str, Any]:
                for t in throttles]
     return {"engine_type": "turbojet", "altitude_m": altitude_m, "mach": mach, "design_throttle_K": design.Tt4,
             "synthetic_maps": bool(design.compressor_map.is_synthetic and design.turbine_map.is_synthetic),
-            "matched": sum(r["converged"] for r in results), "requested": len(results), "points": results}
+            "matched": sum(r["converged"] for r in results), "requested": len(results), "points": results,
+            "model_status": _map_status()}
 
 
 @app.post("/simulate/turbofan/map-match")
@@ -1883,6 +1910,7 @@ def map_match_turbofan(inputs: TurbofanMapMatchInput) -> dict[str, Any]:
         "compressor_map": hpc_map.to_dict(),
         "points": points,
         "failed_points": failed_points,
+        "model_status": _map_status(),
         "method": "constant turbine ratios projected onto the maps (bypass ratio held at design)",
         "notes": [
             "Two-spool running line projected onto synthetic fan + HPC maps. Bypass "
@@ -1920,6 +1948,7 @@ def _map_match_turbofan_full_line(inputs: TurbofanMapMatchInput, design: Any) ->
             "synthetic": all(getattr(m, "is_synthetic", False) for m in design.maps.values()),
             "fan_map": design.maps["fan"].to_dict(), "compressor_map": design.maps["hpc"].to_dict(),
             "points": points, "failed_points": failed_points,
+            "model_status": _map_status(),
             "method": "full component matching: two shaft speeds, four map positions and the bypass ratio solved together",
             "notes": ["Two-spool running line from full component matching on synthetic (illustrative) fan, core "
                       "compressor and turbine maps; the bypass ratio follows the match."]}

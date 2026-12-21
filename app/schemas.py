@@ -430,6 +430,7 @@ class TurbojetSweepOutput(BaseModel):
     sweep_parameter: SweepParameterName
     cases: list[TurbojetSweepCaseOutput]
     summary: TurbojetSweepSummary
+    model_status: ModelStatus | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -488,6 +489,7 @@ class AdvancedEngineSweepOutput(BaseModel):
     sweep_parameter: str
     cases: list[AdvancedSweepCaseOutput]
     summary: AdvancedSweepSummary
+    model_status: ModelStatus | None = None
 
 
 class EngineSpec(BaseModel):
@@ -988,6 +990,7 @@ class TurbojetTransientOutput(BaseModel):
     operating_line_points: int | None = None
     operating_line_failed: int = 0
     notes: list[str] = Field(default_factory=list)
+    model_status: ModelStatus | None = None
 
 
 # ---------------------------------------------------------------------------
