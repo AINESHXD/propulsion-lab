@@ -154,6 +154,18 @@ class Segment:
             self._table = (ws, area, per)
         return self._table
 
+    def port_area(self, w: float) -> float:
+        """Flow area of the port after a web w has burned (0 for an end-burner, which has no port)."""
+
+        R = self.outer_diameter / 2
+        if self.kind == "endburner":
+            return 0.0
+        if self.kind == "star":
+            ws, area, _ = self._star()
+            return float(np.interp(min(w, self.web()), ws, area))
+        rc = min(self.core_diameter / 2 + w, R)
+        return math.pi * rc * rc
+
     def burning_area(self, w: float) -> float:
         """Burning surface after a web w has burned (0 once the segment has burned out)."""
 
@@ -262,6 +274,55 @@ def solid_motor(
         "separated_steps": separated_steps,
         "separated_impulse_fraction": separated_impulse_fraction,
     }
+
+
+# Core mass flux design criteria for mass-flux-based erosive burning, Rogers, "The Solid Rocket Motor - Part 6:
+# Erosive Burning Design Criteria for High Power and Experimental/Amateur Solid Rocket Motors", High Power Rocketry,
+# January 2005 (read 2026-12-21, REFERENCES_READ.md). From the data of a representative composite propellant; lb/s-in^2.
+# Non-erosive: 1.0 at 400-600 psia, 1.75 at 800 psia, 2.0 at 1400 psia. Maximum recommended erosivity (about a 20 %
+# burn-rate increase): 2.0 at 400 psia, 2.5 at 600 psia, 3.0 at 800 psia and above. The author proposes that 1.0 is
+# likely non-erosive for all solid propellants at all chamber pressures.
+LB_S_IN2 = 0.45359237 / INCH ** 2       # 1 lb/(s in^2) in kg/(s m^2)
+_ROGERS_NON_EROSIVE = ((0.0, 1.0), (800.0, 1.75), (1400.0, 2.0))       # (from this pressure in psia, limit)
+_ROGERS_MAX = ((0.0, 2.0), (600.0, 2.5), (800.0, 3.0))
+
+
+def _step(table: tuple, psia: float) -> float:
+    """The criterion of the highest stated pressure at or below psia (no interpolation between the stated points;
+    below 400 psia the 400 psia figure, outside the stated range)."""
+    return [v for p0, v in table if psia >= p0][-1]
+
+
+def erosive_burning_check(curve: list[dict], segments: list[Segment]) -> dict:
+    """Core mass flux at the aft end of the port through the burn, against Rogers' (2005) design criteria.
+
+    The aft end is the last segment in the list (segments are listed forward to aft); all the gas the grain makes
+    passes through its port. This is a check, not a model: the burn rate itself carries no erosive augmentation."""
+    aft = segments[-1]
+    if aft.kind == "endburner":
+        return {"applicable": False, "reason": "The aft segment is an end-burner, with no port for the core flow."}
+    worst, worst_ratio = None, -1.0
+    for q in curve:
+        Ap = aft.port_area(q["web_m"])
+        if Ap <= 0.0 or q["mass_flow_kg_s"] <= 0.0:
+            continue
+        G = q["mass_flow_kg_s"] / Ap / LB_S_IN2
+        psia = q["chamber_pressure_Pa"] / PSI
+        ratio = G / _step(_ROGERS_NON_EROSIVE, psia)
+        if ratio > worst_ratio:
+            worst_ratio = ratio
+            worst = {"time_s": q["time_s"], "core_mass_flux_lb_s_in2": G, "core_mass_flux_kg_s_m2": G * LB_S_IN2,
+                     "chamber_pressure_psia": psia, "non_erosive_limit_lb_s_in2": _step(_ROGERS_NON_EROSIVE, psia),
+                     "max_recommended_lb_s_in2": _step(_ROGERS_MAX, psia)}
+    if worst is None:
+        return {"applicable": False, "reason": "No port flow during the burn."}
+    G, lim, mx = worst["core_mass_flux_lb_s_in2"], worst["non_erosive_limit_lb_s_in2"], worst["max_recommended_lb_s_in2"]
+    verdict = "non-erosive" if G <= lim else ("erosive, within the maximum recommended" if G <= mx else
+                                             "beyond the maximum recommended erosivity")
+    return {"applicable": True, "verdict": verdict, "worst": worst,
+            "burn_rate_augmented": False,
+            "source": "Rogers, The Solid Rocket Motor - Part 6: Erosive Burning Design Criteria, High Power Rocketry, "
+                      "January 2005 (criteria from a representative composite propellant)"}
 
 
 def impulse_class(I: float) -> str:

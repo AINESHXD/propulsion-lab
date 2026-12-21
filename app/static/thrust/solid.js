@@ -135,6 +135,13 @@
         row("Total impulse with chamber storage", `${impulse(tr.total_impulse_Ns).join(" ")} (${dI >= 0 ? "+" : "−"}${fmt(Math.abs(dI), 2)}%)`),
         row("Assumed", esc(tr.assumptions.join("; "))));
     }
+    const ero = r.erosive_burning;
+    if (ero) {
+      rows.push(`<div class="row-group">Erosive burning check (not modelled in the burn rate)</div>`);
+      if (!ero.applicable) rows.push(row("Core flow", esc(ero.reason)));
+      else rows.push(row("Peak aft core mass flux", `${fmt(ero.worst.core_mass_flux_lb_s_in2, 2)} lb/s·in² at ${fmt(ero.worst.chamber_pressure_psia)} psia`),
+        row("Against Rogers (2005)", `${esc(ero.verdict)} (non-erosive to ${ero.worst.non_erosive_limit_lb_s_in2}, recommended maximum ${ero.worst.max_recommended_lb_s_in2})`));
+    }
     const g = presets.find((p) => p.id === presetId);
     if (g?.published && segs) {
       const pub = g.published, err = (a, b) => `${a >= b ? "+" : "−"}${fmt(Math.abs(a / b - 1) * 100, 1)}%`;

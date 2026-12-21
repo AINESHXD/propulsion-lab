@@ -176,7 +176,7 @@ def gallery() -> list[dict]:
 # ------------------------------------------------------------------ solid rocket motors
 
 from app.engine_core.rocket.gallery import SOLID_MOTORS  # noqa: E402
-from app.engine_core.rocket.solid import PROPELLANTS as SOLID_PROPELLANTS, Segment, solid_motor  # noqa: E402
+from app.engine_core.rocket.solid import PROPELLANTS as SOLID_PROPELLANTS, Segment, erosive_burning_check, solid_motor  # noqa: E402
 from app.engine_core.rocket.solid_transient import chamber_filling  # noqa: E402
 
 
@@ -265,6 +265,7 @@ class ThrustSolidOutput(BaseModel):
     warnings: list[str]
     curve: list[SolidCurvePoint]
     transient: dict | None = None
+    erosive_burning: dict | None = None
     model_status: ModelStatus | None = None
 
 
@@ -293,6 +294,14 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
                          nozzle_factor=lam * P.eta_cf, extra_free_volume_m3=p.chamber_free_volume_m3)
     if not tr["solved"]:
         warn.append("Ignition and tail-off not computed: " + tr["failure_reason"])
+    ero = erosive_burning_check(m["curve"], segs)
+    if ero["applicable"] and ero["verdict"] != "non-erosive":
+        w0 = ero["worst"]
+        warn.append(f"Core mass flux at the aft end of the port reaches {w0['core_mass_flux_lb_s_in2']:.2f} lb/s-in^2 at "
+                    f"{w0['chamber_pressure_psia']:.0f} psia ({ero['verdict']}; Rogers' non-erosive limit there is "
+                    f"{w0['non_erosive_limit_lb_s_in2']:g}, maximum recommended {w0['max_recommended_lb_s_in2']:g}). "
+                    "Rogers' figures come from a composite propellant's data. Erosive burning is not modelled, so the early "
+                    "pressure and thrust shown are likely low. Open the port or the throat.")
     keep = {k: m[k] for k in ThrustSolidOutput.model_fields if k in m}
     curve = [SolidCurvePoint(**{k: q[k] for k in SolidCurvePoint.model_fields}) for q in m["curve"]]
     # Invalid only when separation carries a material part of the impulse; tail-off separation,
@@ -303,7 +312,7 @@ def run_solid(p: ThrustSolidInput) -> ThrustSolidOutput:
                                 "delivered; the attached-flow thrust is not reliable there." if sep > SOLID_SEPARATION_LIMIT
                                 else None))
     return ThrustSolidOutput(**{**keep, "ambient_pressure_Pa": pa, "warnings": warn, "curve": curve, "transient": tr,
-                                "model_status": ms})
+                                "erosive_burning": ero, "model_status": ms})
 
 
 def solid_catalogue() -> dict:

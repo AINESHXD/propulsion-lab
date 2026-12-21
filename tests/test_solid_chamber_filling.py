@@ -73,3 +73,39 @@ def test_route_carries_the_transient_block():
     out = run_solid(ThrustSolidInput(propellant=m["propellant"], segments=m["segments"],
                                      throat_diameter_m=m["throat_diameter_m"], area_ratio=m["area_ratio"]))
     assert out.transient["solved"] and out.transient["tail_off_s"] > 0
+
+
+# ------------------------------------------------------------------ erosive burning check (Rogers 2005 criteria)
+
+from app.engine_core.rocket.solid import LB_S_IN2, PSI, erosive_burning_check  # noqa: E402
+
+
+def _pt(mdot, pc_psia, w=0.0, t=0.0):
+    return {"time_s": t, "web_m": w, "mass_flow_kg_s": mdot, "chamber_pressure_Pa": pc_psia * PSI}
+
+
+def test_core_mass_flux_is_flow_over_aft_port_area():
+    seg = Segment(kind="bates", outer_diameter=0.1, length=0.2, core_diameter=0.04)
+    Ap = math.pi * 0.02 ** 2
+    G = 0.9   # lb/s-in^2
+    out = erosive_burning_check([_pt(G * LB_S_IN2 * Ap, 500.0)], [seg])
+    assert out["worst"]["core_mass_flux_lb_s_in2"] == pytest.approx(G, rel=1e-12)
+    assert out["verdict"] == "non-erosive" and out["burn_rate_augmented"] is False
+
+
+@pytest.mark.parametrize("psia, G, verdict", [
+    (500.0, 1.5, "erosive, within the maximum recommended"),        # limit 1.0, maximum 2.0
+    (500.0, 2.1, "beyond the maximum recommended erosivity"),
+    (900.0, 1.7, "non-erosive"),                                    # limit 1.75 from 800 psia
+    (1500.0, 2.0, "non-erosive"),                                   # limit 2.0 from 1400 psia
+    (1500.0, 3.1, "beyond the maximum recommended erosivity"),      # maximum 3.0 from 800 psia
+])
+def test_rogers_criteria_steps(psia, G, verdict):
+    seg = Segment(kind="tube", outer_diameter=0.1, length=0.2, core_diameter=0.04)
+    out = erosive_burning_check([_pt(G * LB_S_IN2 * math.pi * 0.02 ** 2, psia)], [seg])
+    assert out["verdict"] == verdict
+
+
+def test_end_burner_has_no_core_flow_to_check():
+    out = erosive_burning_check([_pt(1.0, 500.0)], [Segment(kind="endburner", outer_diameter=0.05, length=0.1)])
+    assert out["applicable"] is False
