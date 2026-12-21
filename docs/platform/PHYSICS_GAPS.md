@@ -35,6 +35,7 @@ No literature magnitudes are quoted that have not been checked against a source.
 | 10 | Station states hold T and p only | `types.py` | No exergy, no species check, no property propagation in Level 0 | n/a | Level 1 station state (done) |
 | 11 | No Reynolds-number or tip-clearance effects | component efficiencies | Altitude performance at fixed efficiency | not quantified | Map scaling, Level 2+ |
 | 12 | Emissions calibrated to the quantity they are compared with | `emissions.py` | The EINOx band agreement cannot count as validation | n/a | Separate calibration and validation sets |
+| 13 | Scramjet inlet recovery from kinetic-energy efficiency may be wrong (suspected 2026-12-21, not yet confirmed from a read source) | `scramjet.py` `_inlet_compression` | Level 0 uses pi = [1 - (1 - eta_KE)(1 - 1/theta)]^(g/(g-1)), theta = Tt0/T0. If eta_KE is the kinetic energy reached by isentropic re-expansion to freestream pressure over the freestream kinetic energy (the usual definition, seen so far only in search snippets), constant cp gives pi = [1/(theta - eta_KE (theta - 1))]^(g/(g-1)): at Mach 5, eta_KE 0.94 that is 0.40 against Level 0's 0.84, so Level 0 thrust would be high | no | Read the definition in a source (Heiser and Pratt, or a readable NASA/NATO inlet report), then fix Level 0 and port the scramjet to Level 1 on the exact definition (h(Tt0) - h(Tx) = eta_KE V0^2/2). Scramjet Level 1 is held until then |
 
 ## The two measured points (gap 1 and 2)
 
