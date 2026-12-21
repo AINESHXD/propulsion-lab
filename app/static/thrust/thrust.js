@@ -105,6 +105,10 @@
     ["Chamber temp", (r) => fmt(r.chamber.chamber_temperature_K) + u("K")],
     ["c*", (r) => fmt(r.chamber.cstar_m_s) + u("m/s")],
     ["Chamber Isp vac, frozen to shifting", (r) => (r.chamber.isp_vacuum_frozen_s ? `${fmt(r.chamber.isp_vacuum_frozen_s, 0)}–${fmt(r.chamber.isp_vacuum_s, 0)}` + u("s") : "n/a")],
+    ["Chamber Isp vac, finite-rate (Level 2)", (r) => {
+      const f = r.chamber.finite_rate;
+      return f && f.available ? `${fmt(f.isp_vacuum_s_range[0], 1)}–${fmt(f.isp_vacuum_s_range[1], 1)}` + u("s") : "gallery engines only";
+    }],
   ];
 
   function flowState(r) {

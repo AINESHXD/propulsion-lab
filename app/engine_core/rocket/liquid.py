@@ -15,7 +15,10 @@ criterion); the attached-flow thrust is then not reliable.
 
 from __future__ import annotations
 
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -76,6 +79,44 @@ def area_ratio_for_exit_pressure(pair: str, of: float, pc_Pa: float, pe_Pa: floa
         raise CycleCalculationError("That exit pressure is outside the tabulated expansion.")
     return float(math.exp(np.interp(xq, xs[::-1], ys[::-1])))
 
+
+
+_FR_PATH = Path(__file__).resolve().parent / "data" / "finite_rate.json"
+
+
+@lru_cache(maxsize=1)
+def _finite_rate_table() -> dict:
+    return json.loads(_FR_PATH.read_text())
+
+
+def finite_rate_estimate(pair: str, of: float, pc_Pa: float, area_ratio: float, isp_frozen: float | None,
+                         isp_shifting: float) -> dict:
+    """Level 2 finite-rate vacuum Isp for a gallery engine, from `scripts/build_finite_rate_nozzle.py`.
+
+    The build integrates the quasi-1D nozzle flow with finite-rate kinetics and stores where the result falls between
+    its own frozen and shifting bounds (phi); that position is applied here to this model's bounds, for a 30 and a
+    15 degree conical divergence (a contour bracket). Computed for the gallery engines' operating points only (O/F
+    within 0.005, chamber pressure and area ratio within 0.5 %): any other point returns `available: False` and the
+    reason, not an estimate."""
+    from app.engine_core.rocket.gallery import ENGINES
+
+    t = _finite_rate_table()
+    for e in ENGINES:
+        # matched within the console's slider resolution (log sliders round pc by up to 0.21 % and the area
+        # ratio by up to 0.28 %); phi moves far less than that over such a step
+        if (e["propellants"] == pair and abs(e["mixture_ratio"] - of) <= 0.005
+                and abs(e["chamber_pressure_Pa"] / pc_Pa - 1) <= 0.005 and abs(e["area_ratio"] / area_ratio - 1) <= 0.005
+                and e["id"] in t["engines"]):
+            if isp_frozen is None:
+                break
+            r = t["engines"][e["id"]]
+            lo, hi = sorted((r["phi_30deg"], r["phi_15deg"]))
+            return {"available": True, "engine": e["id"], "phi_range": [lo, hi],
+                    "isp_vacuum_s_range": [isp_frozen + lo * (isp_shifting - isp_frozen),
+                                           isp_frozen + hi * (isp_shifting - isp_frozen)],
+                    "source": t["source"], "assumptions": t["assumptions"]}
+    return {"available": False,
+            "reason": "The finite-rate expansion is computed offline for the gallery engines' operating points only."}
 
 def liquid_performance(
     pair: str,
@@ -139,7 +180,7 @@ def liquid_performance(
     F = lambda pa: F_vac - pa * Ae  # noqa: E731
 
     # Frozen-chemistry limit at the same nozzle, efficiencies and sizing: the true performance lies between this and
-    # the shifting-equilibrium figures above (finite-rate recombination is not modelled), so both are reported.
+    # the shifting-equilibrium figures above, so both are reported (and, for gallery engines, a finite-rate estimate).
     ef = expansion(pair, of, pc_Pa, frozen=True)
     xtf, Gtf = _throat(ef)
     xsf, ysf = _supersonic(ef, xtf, Gtf)
@@ -151,6 +192,9 @@ def liquid_performance(
         uef = math.sqrt(2.0 * dhf)
         cf_vac_f = (lam * uef + math.exp(xef) * pc_Pa / (_density(ef, xef) * uef)) * Gtf / pc_Pa
         isp_vac_frozen = eta_cstar * (pc_Pa / Gtf) * cf_vac_f / G0
+
+    isp_vac_shift = F_vac / mdot / G0
+    finite_rate = finite_rate_estimate(pair, of, pc_Pa, area_ratio, isp_vac_frozen, isp_vac_shift)
 
     ox, fu = (tables()["pairs"][pair][k] for k in ("ox", "fuel"))
     rho_ox, rho_fu = reactant(ox)["rho"], reactant(fu)["rho"]
@@ -187,6 +231,7 @@ def liquid_performance(
         "ambient_pressure_Pa": ambient_Pa,
         "isp_vacuum_s": F_vac / mdot / G0,
         "isp_vacuum_frozen_s": isp_vac_frozen,
+        "finite_rate": finite_rate,
         "chemistry_model": "shifting equilibrium (upper limit); frozen-composition figure given as the lower limit",
         "isp_sea_level_s": F(P_SEA_LEVEL) / mdot / G0,
         "isp_ambient_s": F(ambient_Pa) / mdot / G0,

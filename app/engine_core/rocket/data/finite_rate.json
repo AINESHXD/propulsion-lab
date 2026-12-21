@@ -1,0 +1,115 @@
+{
+ "source": "Cantera 3.2.0: GRI-Mech 3.0 reactions among the rocket tables' 21 product species (64 reactions), NASA thermo (nasa_gas.yaml) for those species",
+ "assumptions": [
+  "equilibrium (shifting) flow up to the start area ratio past the throat",
+  "conical divergence from the throat; 15 and 30 degree half-angles bracket the contour",
+  "throat sized from the published thrust and vacuum Isp",
+  "1D, adiabatic, inviscid",
+  "GRI-Mech 3.0 rate constants used above the temperatures they were fitted for"
+ ],
+ "start_area_ratio": 1.1,
+ "half_angles_deg": [
+  15.0,
+  30.0
+ ],
+ "engines": {
+  "rs25": {
+   "Tc_K": 3608.5,
+   "isp_vac_shifting_s": 462.78817351262563,
+   "isp_vac_frozen_s": 445.37504853211146,
+   "isp_vac_finite_rate_15deg_s": 462.62913478629497,
+   "phi_15deg": 0.9908667326221668,
+   "isp_vac_finite_rate_30deg_s": 462.53133502388783,
+   "phi_30deg": 0.985250293153858,
+   "throat_radius_m": 0.13563626249364694,
+   "check_fast_rates_x30_phi": 0.9990686231457928,
+   "check_slow_rates_isp_s": 454.0151184761128,
+   "frozen_from_start_isp_s": 453.97186404783406,
+   "check_start_1p3_phi": 0.990874861510667
+  },
+  "rd180": {
+   "Tc_K": 3893.8,
+   "isp_vac_shifting_s": 358.4564471017253,
+   "isp_vac_frozen_s": 336.43686182872204,
+   "isp_vac_finite_rate_15deg_s": 358.2982626548351,
+   "phi_15deg": 0.9928161931785289,
+   "isp_vac_finite_rate_30deg_s": 358.18215789076237,
+   "phi_30deg": 0.9875433979540374,
+   "throat_radius_m": 0.16441500186160118,
+   "check_fast_rates_x30_phi": 0.9995499974940677,
+   "check_slow_rates_isp_s": 345.3179334995565,
+   "frozen_from_start_isp_s": 345.2521535212925,
+   "check_start_1p3_phi": 0.9928206406894128
+  },
+  "raptor2": {
+   "Tc_K": 3765.8,
+   "isp_vac_shifting_s": 367.85543123239705,
+   "isp_vac_frozen_s": 346.05225171568566,
+   "isp_vac_finite_rate_15deg_s": 367.61087026272,
+   "phi_15deg": 0.9887832428527427,
+   "isp_vac_finite_rate_30deg_s": 367.4374359658269,
+   "phi_30deg": 0.9808287013254309,
+   "throat_radius_m": 0.11755884615165613,
+   "check_fast_rates_x30_phi": 0.9993553250035477,
+   "check_slow_rates_isp_s": 354.36656998255387,
+   "frozen_from_start_isp_s": 354.31396002039514,
+   "check_start_1p3_phi": 0.9887886807893321
+  },
+  "rl10b2": {
+   "Tc_K": 3421.8,
+   "isp_vac_shifting_s": 481.4287504184605,
+   "isp_vac_frozen_s": 452.78065062957796,
+   "isp_vac_finite_rate_15deg_s": 479.2123526622675,
+   "phi_15deg": 0.9226336904532472,
+   "isp_vac_finite_rate_30deg_s": 478.22021200177494,
+   "phi_30deg": 0.8880017020210653,
+   "throat_radius_m": 0.06332954025627437,
+   "check_fast_rates_x30_phi": 0.9883410462368636,
+   "check_slow_rates_isp_s": 465.5345376214159,
+   "frozen_from_start_isp_s": 465.5267806009085,
+   "check_start_1p3_phi": 0.9227334650983618
+  },
+  "merlin1d": {
+   "Tc_K": 3648.1,
+   "isp_vac_shifting_s": 336.58902863711563,
+   "isp_vac_frozen_s": 321.36841828461854,
+   "isp_vac_finite_rate_15deg_s": 336.34325340253235,
+   "phi_15deg": 0.9838524718200305,
+   "isp_vac_finite_rate_30deg_s": 336.186438927238,
+   "phi_30deg": 0.9735497000084746,
+   "throat_radius_m": 0.13477197838909594,
+   "check_fast_rates_x30_phi": 0.9986714255352402,
+   "check_slow_rates_isp_s": 329.3092249911919,
+   "frozen_from_start_isp_s": 329.29787115954673,
+   "check_start_1p3_phi": 0.9839161713826062
+  },
+  "f1": {
+   "Tc_K": 3560.2,
+   "isp_vac_shifting_s": 334.3812225196476,
+   "isp_vac_frozen_s": 319.9127494915002,
+   "isp_vac_finite_rate_15deg_s": 334.2165127100634,
+   "phi_15deg": 0.9886159507458882,
+   "isp_vac_finite_rate_30deg_s": 334.11451340961065,
+   "phi_30deg": 0.9815661881168747,
+   "throat_radius_m": 0.4722409129936801,
+   "check_fast_rates_x30_phi": 0.9989429441751808,
+   "check_slow_rates_isp_s": 327.781380577969,
+   "frozen_from_start_isp_s": 327.75758696777456,
+   "check_start_1p3_phi": 0.9886530002175783
+  },
+  "vulcain2": {
+   "Tc_K": 3558.6,
+   "isp_vac_shifting_s": 459.13125163017764,
+   "isp_vac_frozen_s": 438.6069793438583,
+   "isp_vac_finite_rate_15deg_s": 458.779106143066,
+   "phi_15deg": 0.982842486096502,
+   "isp_vac_finite_rate_30deg_s": 458.57420073020586,
+   "phi_30deg": 0.9728589207840959,
+   "throat_radius_m": 0.14329651541408134,
+   "check_fast_rates_x30_phi": 0.9981751255527832,
+   "check_slow_rates_isp_s": 448.35305901034724,
+   "frozen_from_start_isp_s": 448.322069633849,
+   "check_start_1p3_phi": 0.982859149546255
+  }
+ }
+}
