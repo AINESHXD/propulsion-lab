@@ -791,6 +791,24 @@ def simulate_ramjet_fidelity_compare(inputs: RamjetInput) -> dict[str, Any]:
     return out
 
 
+@app.post("/simulate/turboprop/fidelity-compare")
+def simulate_turboprop_fidelity_compare(inputs: TurbopropInput) -> dict[str, Any]:
+    """Turboprop Level 0 (constant cp) and Level 1 (NASA-polynomial variable properties) for the same inputs.
+
+    Level 1 refuses equilibrium combustion with a 400 rather than ignoring it."""
+
+    from app.engine_core.thermo.turboprop_l1 import compare_turboprop_levels
+
+    try:
+        out = compare_turboprop_levels(inputs)
+    except (CycleCalculationError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    out["model_status"] = model_status(
+        "PropulsionLab", "turboprop design point: variable-property ideal gas, frozen complete-combustion products", 1,
+        validation="uncompared", invalid_reason=out["level1"]["invalid_reason"])
+    return out
+
+
 @app.post("/simulate/turbojet/sweep", response_model=TurbojetSweepOutput)
 def simulate_turbojet_sweep(inputs: TurbojetSweepInput) -> TurbojetSweepOutput:
     """Run a one-parameter sweep for the v1 educational turbojet cycle."""

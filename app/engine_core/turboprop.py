@@ -231,7 +231,9 @@ def simulate_turboprop_cycle(inputs: Any) -> dict[str, Any]:
     # Shaft power available at the prop shaft = m_dot_gas * cp_gas * drop_PT * eta_mech * eta_gb
     # m_dot_gas through the turbine is the HPT inlet flow (combustion gas +
     # re-introduced cooling air), reduced by any customer bleed.
-    shaft_specific_work_J_kg = cp_gas * drop_pt_K * cycle.power_turbine_efficiency
+    # drop_pt_K is the actual stagnation-temperature drop (its isentropic counterpart is drop_pt_K / eta_pt), so
+    # the work is cp * drop; multiplying by eta_pt again counted the turbine loss twice (fixed 2026-12-21)
+    shaft_specific_work_J_kg = cp_gas * drop_pt_K
     shaft_power_W = (
         secondary.hpt_inlet_kg_s
         * shaft_specific_work_J_kg
