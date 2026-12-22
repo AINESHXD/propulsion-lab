@@ -5,7 +5,7 @@ const pw = require(process.env.PLAYWRIGHT || 'playwright');
 const kind = process.argv[2] || 'chromium';
 const results = [];
 (async () => {
-  const b = await pw[kind].launch(kind === 'chromium' ? {args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  const b = await pw[kind].launch(kind === 'chromium' ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
   const run = async (name, opts, f) => {
     const c = await b.newContext(opts);
     const p = await c.newPage();

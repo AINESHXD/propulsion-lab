@@ -12,7 +12,7 @@ const PAGES = {
 };
 const results = [];
 (async () => {
-  const b = await pw[kind].launch(kind === 'chromium' ? {args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  const b = await pw[kind].launch(kind === 'chromium' ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
   const run = async ([name, P]) => {
     const c = await b.newContext({viewport: {width: 1100, height: 720}, acceptDownloads: true, reducedMotion: 'reduce'});
     const p = await c.newPage();

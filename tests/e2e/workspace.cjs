@@ -10,7 +10,7 @@ const LABS = {
 };
 const results = [];
 (async () => {
-  const b = await pw[kind].launch(kind === 'chromium' ? {args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  const b = await pw[kind].launch(kind === 'chromium' ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
   await Promise.all(Object.entries(LABS).filter(([k]) => !only.length || only.includes(k)).map(async ([lab, L]) => {
     const c = await b.newContext({viewport: {width: 1440, height: 900}, acceptDownloads: true});
     await c.addInitScript(() => ['pl_tour_seen_v4', 'pl_tour_seen_v1', 'plab_tour_seen_v1'].forEach((k) => localStorage.setItem(k, '1')));
