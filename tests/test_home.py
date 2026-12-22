@@ -60,9 +60,16 @@ def test_the_page_names_a_bundle_that_exists_and_is_complete() -> None:
 @pytest.mark.parametrize("scene", SCENES)
 def test_each_engine_has_a_light_still_for_devices_without_3d(scene: str) -> None:
     assert f'data-scene="{scene}"' in HTML
-    for kind in ("wide", "tall"):
+    for kind in ("wide", "tall", "entry-wide", "entry-tall"):
         assert f"/lab/home/{scene}-{kind}.webp" in HTML
-        assert 5_000 < (STATIC_PATH / "home" / f"{scene}-{kind}.webp").stat().st_size < 90_000
+        assert 5_000 < (STATIC_PATH / "home" / f"{scene}-{kind}.webp").stat().st_size < 120_000
+
+
+def test_the_entry_offers_all_three_labs() -> None:
+    entry = HTML.split('data-scene="entry"')[1].split("</section>")[0]
+    for href, scene in (("/lab/", "jet"), ("/piston/", "piston"), ("/thrust/", "rocket")):
+        assert f'href="{href}" data-show="{scene}"' in entry
+    assert "Rockets, in development" in entry
 
 
 def test_3d_is_skipped_for_reduced_motion_and_data_saving() -> None:

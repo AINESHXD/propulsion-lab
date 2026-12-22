@@ -30,7 +30,9 @@ Before this, PistonLab's accent `#e8923e` and the caution colour `#d4a155` were 
   and wireframe drawing; ghosting or isolating around a selected part; three movable section planes with hatched cut
   faces; clickable station planes (jet and rocket); a live cross-section; and comparison of a changed point with the
   design point as an outline and a table.
-- **Home page:** the CFM56-7B, F136 and Merlin 1D models, driven by scroll: camera, section plane, shaft angle and
+- **Entry:** one engine fills the screen under a single light that the pointer moves; choosing a lab cuts that engine
+  away along its axis and brings in the lab's own. Without 3D, the same views are stills.
+- **Home page, below the entry:** the CFM56-7B, F136 and Merlin 1D models, driven by scroll: camera, section plane, shaft angle and
   exploded assembly. ThrustLab is marked "In development".
 - **Workstation layer (consoles and those viewers):** command palette (Ctrl K), shortcut list (?), presentation mode
   (Shift P), PNG export of canvas charts and SVG export of vector charts.

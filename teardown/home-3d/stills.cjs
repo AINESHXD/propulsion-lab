@@ -15,10 +15,13 @@ const out = path.join(__dirname, '..', '..', 'app', 'static', 'home');
     await p.waitForFunction(() => window.HOME, null, {timeout: 30000});
     await p.evaluate(() => window.HOME.ready);
     for (const id of ['jet', 'piston', 'rocket']) {
-      const url = await p.evaluate((k) => window.HOME.still(k, 0), id);
-      const buf = Buffer.from(url.split(',')[1], 'base64');
-      fs.writeFileSync(path.join(out, `${id}-${kind}.webp`), buf);
-      console.log(`${id}-${kind}.webp  ${(buf.length / 1024).toFixed(0)} KB`);
+      for (const entry of [false, true]) {
+        const url = await p.evaluate(([k, e]) => window.HOME.still(k, 0, e), [id, entry]);
+        const buf = Buffer.from(url.split(',')[1], 'base64');
+        const name = `${id}-${entry ? 'entry-' : ''}${kind}.webp`;
+        fs.writeFileSync(path.join(out, name), buf);
+        console.log(`${name}  ${(buf.length / 1024).toFixed(0)} KB`);
+      }
     }
     await p.close();
   }

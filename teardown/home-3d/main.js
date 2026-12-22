@@ -6,6 +6,7 @@
 // Each section already shows a still of its first pose, so the page is complete before, or without, this script.
 import * as THREE from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {ENVIRONMENTS} from '../shared/environments.js';
@@ -43,6 +44,11 @@ export function start({canvas, sections}) {
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}));
   const pass = new RenderPass(new THREE.Scene(), camera);
   composer.addPass(pass);
+  // contact shading in the gaps between blades and casings; the first thing dropped on a slow device
+  const gtao = new GTAOPass(pass.scene, camera, 4, 4);
+  gtao.blendIntensity = 1;
+  gtao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16});
+  composer.addPass(gtao);
   composer.addPass(new OutputPass());
   const studio = ENVIRONMENTS.studio;
   const pm = new THREE.PMREMGenerator(renderer);
@@ -80,9 +86,23 @@ export function start({canvas, sections}) {
     sun.shadow.normalBias = 0.002;
     const rim = new THREE.DirectionalLight(studio.rim.color, studio.rim.intensity);
     rim.position.set(2.5, 1.2, -2.5);
-    scene.add(sun, sun.target, rim, new THREE.HemisphereLight('#dfe6ee', '#15171b', studio.hemi));
+    const hemi = new THREE.HemisphereLight('#dfe6ee', '#15171b', studio.hemi);
+    // the entry's lamp: one hard light the pointer carries over the metal. Off (but present) everywhere else
+    const lamp = new THREE.DirectionalLight('#f4f7ff', 0);
+    lamp.target.position.copy(center);
+    scene.add(sun, sun.target, rim, hemi, lamp, lamp.target);
+    const light = (low) => {
+      scene.environmentIntensity = low ? 0.16 : 0.95;
+      sun.intensity = low ? 0.25 : studio.sun.intensity;
+      hemi.intensity = low ? 0.02 : studio.hemi;
+      rim.intensity = low ? 2.8 : studio.rim.intensity;
+      for (const id of model.entry.hide) eng.setLayer(id, !low);
+      const g = model.entry.lamp ?? 1; // a pale nozzle needs less light than black castings
+      lamp.intensity = low ? 3.6 * g : 0;
+      if (low) rim.intensity *= g;
+    };
     // the plume and the opened assembly reach past the hardware box, so the sweep covers a wider span
-    return {...model, scene, center, R, z0: center.z - 3.2 * R, z1: center.z + 3.2 * R, zb: [box.min.z, box.max.z]};
+    return {...model, scene, center, lamp, light, R, z0: center.z - 3.2 * R, z1: center.z + 3.2 * R, zb: [box.min.z, box.max.z]};
   };
 
   const stages = {};
@@ -114,25 +134,40 @@ export function start({canvas, sections}) {
       if (a >= -0.5 && a < span - 0.5) {
         return {
           id: s.dataset.scene,
+          a,
           p: clamp(a / Math.max(0.01, span - 1)),
-          into: s === sections[0] ? 1 : clamp((a + 0.5) / 0.6),
-          out: clamp((a - (span - 1) + 0.05) / 0.5),
+          into: s === sections[0] ? clamp(turn * 2 - 1) || (turn < 0.5 ? 1 : 0) : clamp((a + 0.5) / 0.6),
+          out: s === sections[0] ? turn < 0.5 ? turn * 2 : 0 : clamp((a - (span - 1) + 0.05) / 0.5),
         };
       }
     }
     return null;
   };
 
+  // the entry: which engine is on show, the change from one to the next, and where the pointer holds the lamp
+  let choice = 'jet';
+  let next = null;
+  let turn = 1;
+  const hand = {x: -0.25, y: 0.45, tx: -0.25, ty: 0.45};
+  const right = new V3();
+  const up = new V3();
+  const back = new V3();
+
   const draw = (w) => {
-    const S = w && stages[w.id];
+    const entry = w?.id === 'entry';
+    // the entry's engine leaves with its page; the later ones hold still while their copy goes by
+    canvas.style.transform = entry && w.a > 0 ? `translateY(${-w.a * size.h}px)` : '';
+    canvas.style.opacity = entry && w.a > 0 ? 1 - clamp(w.a / 0.45) : 1;
+    const S = w && stages[entry ? choice : w.id];
     if (!S) {
       renderer.setRenderTarget(null);
       renderer.clear();
       return;
     }
     const narrow = size.w < 820;
-    const c = poseAt(narrow ? S.narrow : S.wide, w.p);
-    S.pose(w.p, c.e);
+    const c = entry ? (w.pose ?? S.entry[narrow ? 'narrow' : 'wide']) : poseAt(narrow ? S.narrow : S.wide, w.p);
+    S.pose(entry ? S.entry.p : w.p, c.e);
+    S.light(entry);
     const vf = (camera.fov * Math.PI) / 360;
     const hf = Math.atan(Math.tan(vf) * camera.aspect);
     const d = (S.R / Math.sin(Math.min(vf, hf))) * 1.02 * c.k;
@@ -142,6 +177,11 @@ export function start({canvas, sections}) {
     camera.position.set(x + d * Math.cos(c.el) * Math.sin(c.az), y + d * Math.sin(c.el), z + d * Math.cos(c.el) * Math.cos(c.az));
     camera.lookAt(x, y, z);
     camera.setViewOffset(size.w, size.h, -c.sx * size.w, -c.sy * size.h, size.w, size.h);
+    if (entry) {
+      camera.updateMatrixWorld();
+      camera.matrixWorld.extractBasis(right, up, back);
+      S.lamp.position.copy(S.center).addScaledVector(right, hand.x * 5 * S.R).addScaledVector(up, hand.y * 5 * S.R).addScaledVector(back, 1.1 * S.R);
+    }
     // a section plane travels along the engine's axis to bring it in and take it out
     const cut = w.into < 1 || w.out > 0;
     sweep.normal.set(0, 0, -1);
@@ -162,7 +202,8 @@ export function start({canvas, sections}) {
       return;
     }
     renderer.shadowMap.needsUpdate = true;
-    pass.scene = S.scene;
+    pass.scene = gtao.scene = S.scene;
+    if (gtao.R !== S.R) gtao.updateGtaoMaterial({radius: 0.08 * (gtao.R = S.R), distanceExponent: 1.4, thickness: 0.6, scale: 1, samples: 16});
     composer.render();
   };
 
@@ -178,16 +219,30 @@ export function start({canvas, sections}) {
     const to = scrollY;
     y += (to - y) * (1 - Math.exp(-dt / 90));
     if (Math.abs(to - y) < 0.4) y = to;
+    hand.x += (hand.tx - hand.x) * (1 - Math.exp(-dt / 120));
+    hand.y += (hand.ty - hand.y) * (1 - Math.exp(-dt / 120));
+    const held = Math.abs(hand.tx - hand.x) + Math.abs(hand.ty - hand.y) < 0.002;
+    if (next && turn >= 1 && next !== choice && stages[next]) turn = 0;
+    if (turn < 1) {
+      turn = Math.min(1, turn + Math.min(dt, 34) / 900);
+      if (turn >= 0.5 && next) {
+        choice = next;
+        next = null;
+      }
+    }
     draw(where(y));
     // a device that cannot keep up gets fewer pixels, never a different picture
     if (dt < 250) slow = slow * 0.9 + dt * 0.1;
-    if (slow > 30 && pr > 0.75) {
+    if (slow > 30 && gtao.enabled) {
+      gtao.enabled = false;
+      slow = 16;
+    } else if (slow > 30 && pr > 0.75) {
       prMax = pr = Math.max(0.75, pr * 0.8);
       slow = 16;
       applySize();
     } else if (slow > 70) return stills(); // still under 15 frames a second at the lowest resolution
     raf = 0;
-    if (y !== to) raf = requestAnimationFrame(tick);
+    if (y !== to || !held || turn < 1 || (next && next !== choice && stages[next])) raf = requestAnimationFrame(tick);
     else last = 0;
   };
   function wake() {
@@ -202,7 +257,7 @@ export function start({canvas, sections}) {
     renderer.setRenderTarget(composer.renderTarget2);
     await renderer.compileAsync(S.scene, camera).catch(() => {});
     renderer.setRenderTarget(null);
-    pass.scene = S.scene;
+    pass.scene = gtao.scene = S.scene;
     S.pose(0, 0.5);
     camera.position.set(S.center.x + 3 * S.R, S.center.y + S.R, S.center.z + 3 * S.R);
     camera.lookAt(S.center);
@@ -213,6 +268,7 @@ export function start({canvas, sections}) {
     if (off) return;
     stages[id] = S;
     sections.find((s) => s.dataset.scene === id)?.classList.add('ready');
+    if (id === choice) sections[0].classList.add('ready');
     wake();
   };
   // back to the stills, for good: the page is complete without the canvas
@@ -225,11 +281,17 @@ export function start({canvas, sections}) {
   canvas.addEventListener('webglcontextlost', stills);
   addEventListener('resize', resize);
   addEventListener('scroll', wake, {passive: true});
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || scrollY > size.h) return;
+    hand.tx = (e.clientX / size.w) * 2 - 1;
+    hand.ty = 1 - (e.clientY / size.h) * 2;
+    wake();
+  }, {passive: true});
   resize();
   const ready = (async () => {
     // the section on screen first, then the rest in the background
     const first = where(scrollY)?.id;
-    const ids = Object.keys(LOAD).sort((a, b) => (b === first) - (a === first));
+    const ids = Object.keys(LOAD).sort((a, b) => (b === first) - (a === first)); // the entry opens on the jet, which is first
     for (const id of ids) {
       await load(id);
       await new Promise((r) => (self.requestIdleCallback ? requestIdleCallback(r, {timeout: 1500}) : setTimeout(r, 200)));
@@ -237,9 +299,15 @@ export function start({canvas, sections}) {
   })();
   return {
     ready,
+    /** put another lab's engine on show in the entry */
+    show(id) {
+      next = id === choice && turn >= 0.5 ? null : id;
+      wake();
+    },
     /** one frame of a section at progress p, as a transparent WebP: the stills are made with this */
-    still(id, p) {
-      draw({id, p, into: 1, out: 0});
+    still(id, p, entry, pose) {
+      if (entry) choice = id;
+      draw({id: entry ? 'entry' : id, p, pose, into: 1, out: 0});
       return canvas.toDataURL('image/webp', 0.86);
     },
   };

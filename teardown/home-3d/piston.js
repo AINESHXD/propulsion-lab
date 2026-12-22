@@ -18,6 +18,7 @@ export const model = ({input, output, hardware}) => {
       eng.update(th0 + 720 * p);
       eng.setExplode(e);
     },
+    entry: {p: 0, hide: [], wide: {az: 0.5, el: 0.12, k: 0.52, sx: 0.23, sy: -0.05, dz: 0.1, e: 0}, narrow: {az: 0.5, el: 0.12, k: 0.8, sx: 0, sy: -0.18, dz: 0.1, e: 0}},
     wide: [
       {p: 0, az: 0.62, el: 0.24, k: 1.0, sx: 0.17, sy: 0, dz: 0, e: 0},
       {p: 0.5, az: 0.3, el: 0.12, k: 0.72, sx: 0.17, sy: 0, dz: 0.2, e: 0},
