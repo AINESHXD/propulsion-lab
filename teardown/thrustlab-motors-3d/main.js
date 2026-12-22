@@ -1,0 +1,380 @@
+// ThrustLab 3D motors: the solid, hybrid and electric presets, each solved by its ThrustLab route and posed from the
+// solved burn. A solid grain burns back along the solver's web, a hybrid port opens along the solver's port
+// diameter, and the plume follows the solved thrust. Time runs through the burn; the scrubber holds any instant.
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ENVIRONMENTS, backdrop} from '../shared/environments.js';
+import {ACCENT, buildElectric, buildHybrid, buildSolid, interp, materials} from './motors.js';
+
+const KEYS = {
+  solid: ['propellant', 'segments', 'throat_diameter_m', 'area_ratio', 'divergence', 'half_angle_deg', 'altitude_m'],
+  hybrid: ['propellants', 'ox_mass_flow_kg_s', 'ox_mass_kg', 'port_diameter_m', 'grain_outer_diameter_m', 'grain_length_m', 'ports', 'throat_diameter_m', 'area_ratio', 'altitude_m'],
+  electric: ['kind', 'propellant', 'voltage_V', 'current_A'],
+};
+const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
+const el = (tag, cls, html) => Object.assign(document.createElement(tag), cls ? {className: cls} : {}, html ? {innerHTML: html} : {});
+const fmt = (v, d = 3) => (Math.abs(v) >= 1e4 ? v.toExponential(2) : Number(v.toPrecision(d)).toString());
+const kN = (N) => (N >= 1e6 ? `${fmt(N / 1e6)} MN` : N >= 1e3 ? `${fmt(N / 1e3)} kN` : N >= 1 ? `${fmt(N)} N` : `${fmt(N * 1e3)} mN`);
+const MPa = (p) => `${fmt(p / 1e6)} MPa`;
+const mm = (m) => (m >= 1 ? `${fmt(m)} m` : `${fmt(m * 1000)} mm`);
+
+const app = document.getElementById('app');
+const canvas = el('canvas');
+canvas.id = 'gl';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', 'Interactive 3D motor cutaway. Drag to orbit, scroll to zoom.');
+app.appendChild(canvas);
+
+// ---------------------------------------------------------------- stage
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.3;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.01, 100);
+const E = ENVIRONMENTS.studio;
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(E.build(), 0.02).texture;
+scene.environmentIntensity = 0.95;
+scene.background = backdrop(E.bg);
+const sun = new THREE.DirectionalLight(E.sun.color, E.sun.intensity);
+sun.position.set(-1.2, 3.2, 1.6);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 8});
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 10;
+sun.shadow.bias = -0.0004;
+scene.add(sun, new THREE.HemisphereLight('#dfe6ee', '#15171b', E.hemi));
+const rim = new THREE.DirectionalLight(E.rim.color, E.rim.intensity);
+rim.position.set(2.5, 1.2, -2.5);
+scene.add(rim);
+const shade = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4}));
+shade.rotation.x = -Math.PI / 2;
+shade.receiveShadow = true;
+const grid = new THREE.GridHelper(20, 200, '#2a2e35', '#1b1e23');
+grid.material.transparent = true;
+grid.material.opacity = 0.55;
+scene.add(shade, grid);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.5, 0.85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.minDistance = 0.4;
+controls.maxDistance = 8;
+controls.maxPolarAngle = Math.PI * 0.49;
+const mats = materials();
+
+// ---------------------------------------------------------------- overlay
+const ui = el('div', 'ui');
+app.appendChild(ui);
+ui.innerHTML = `
+  <div class="labels" id="labels" aria-hidden="true"></div>
+  <header class="bar">
+    <a class="brand" href="/" aria-label="DAS LABS home">
+      <img class="brand-mark" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='<b class=&quot;brand-txt&quot;>DAS LABS</b>'">
+      <span class="brand-dot"></span>
+      <img class="brand-product" src="/lab/assets/thrustlab_wordmark.png?v=20261202h" alt="ThrustLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>ThrustLab</span>'">
+      <span class="pill">3D</span>
+    </a>
+    <div class="pl-title"><b id="t-name">Motor</b><span id="t-sub"></span></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="View">
+        <button id="b-cut" aria-pressed="true">Cutaway</button>
+        <button id="b-labels" aria-pressed="false">Labels</button>
+      </div>
+      <a class="ghost" href="/thrust/3d/">Liquid engines</a>
+      <a class="ghost" href="/thrust/">Console</a>
+    </div>
+  </header>
+  <nav class="pl-side panel" id="side" aria-label="Motors"><div id="list"></div><dl class="facts" id="facts"></dl></nav>
+  <section class="rightcol"><div class="panel cyl" aria-live="polite">
+    <div class="lbl" id="r-lbl">At this instant</div>
+    <div class="stroke"><b id="r-t">0.00 s</b><span class="mono" id="r-state"></span></div>
+    <div class="grid mono" id="r-grid"></div>
+    <canvas class="chart" id="chart" aria-label="Solved curve with the current instant marked"></canvas>
+    <p class="note" id="r-note"></p>
+  </div></section>
+  <div class="bottom panel" id="bottom">
+    <div class="play"><button id="b-play" aria-label="Pause">Pause</button></div>
+    <label class="speed scrub"><span class="lbl">Burn time</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time through the burn"></label>
+  </div>
+  <div class="mobtabs"><button id="m-list" aria-expanded="false" aria-controls="side">Motors</button></div>
+  <div class="msg panel" id="msg" hidden></div>`;
+const $ = (id) => document.getElementById(id);
+window.MOTORS = {state: null, scene, camera, controls};
+
+// ---------------------------------------------------------------- motors
+const state = {kind: null, preset: null, res: null, model: null, t: 0, playing: true, cut: true, labels: false};
+window.MOTORS.state = state;
+let presets = {solid: [], hybrid: [], electric: []};
+
+async function loadPresets() {
+  const get = (k) => fetch(`/thrust/${k}/presets`).then((r) => (r.ok ? r.json() : []));
+  const [solid, hybrid, electric] = await Promise.all([get('solid'), get('hybrid'), get('electric')]);
+  presets = {solid, hybrid, electric};
+  const list = $('list');
+  for (const [kind, title] of [['solid', 'Solid motors'], ['hybrid', 'Hybrid motors'], ['electric', 'Electric thrusters']]) {
+    list.appendChild(el('div', 'lbl grp', title));
+    for (const p of presets[kind]) {
+      const b = el('button', 'eng', `<b>${p.name}</b><small>${p.vehicle ?? ''}</small>`);
+      b.dataset.id = `${kind}:${p.id}`;
+      b.onclick = () => {
+        $('side').classList.remove('open');
+        $('m-list').setAttribute('aria-expanded', 'false');
+        select(kind, p);
+      };
+      list.appendChild(b);
+    }
+  }
+}
+
+function showMsg(text) {
+  $('msg').hidden = !text;
+  $('msg').textContent = text ?? '';
+}
+
+async function select(kind, p) {
+  history.replaceState(null, '', `#m=${kind}:${p.id}`);
+  document.querySelectorAll('.eng').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === `${kind}:${p.id}`)));
+  showMsg(null);
+  let res;
+  try {
+    const r = await fetch(`/thrust/${kind}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pick(p, KEYS[kind]))});
+    res = await r.json();
+    if (!r.ok) throw new Error(typeof res.detail === 'string' ? res.detail : `The ${kind} solver refused this motor (${r.status}).`);
+  } catch (e) {
+    showMsg(`Could not solve ${p.name}: ${e.message}`);
+    return;
+  }
+  Object.assign(state, {kind, preset: p, res, t: 0});
+  rebuild();
+  facts();
+}
+
+function rebuild() {
+  const {kind, preset: p, res} = state;
+  if (state.model) {
+    scene.remove(state.holder);
+    state.model.root.traverse((o) => o.geometry?.dispose());
+  }
+  const m = kind === 'solid' ? buildSolid(p, res, mats, state.cut) : kind === 'hybrid' ? buildHybrid(p, res, mats, state.cut) : buildElectric(p, res, mats, state.cut);
+  if (kind === 'electric') m.root.rotation.y = Math.PI;              // fire toward the nozzle side like the others
+  m.root.traverse((o) => {
+    if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = o.receiveShadow = true;
+  });
+  // scale the motor to a common display length, lay it on its axis just above the floor, nozzle to the right
+  // frame the hardware, not the plume (Box3.setFromObject counts hidden meshes, so add the solids one by one)
+  m.root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  m.root.traverse((o) => o.isMesh && !o.material.isShaderMaterial && box.expandByObject(o));
+  const size = box.getSize(new THREE.Vector3());
+  const s = 1.6 / Math.max(size.z, size.x * 2.2, 1e-6);
+  const holder = new THREE.Group();
+  holder.add(m.root);
+  holder.scale.setScalar(s);
+  holder.rotation.y = -Math.PI / 2;
+  const c = box.getCenter(new THREE.Vector3());
+  m.root.position.set(-c.x, -c.y, -c.z);
+  holder.position.y = (size.y / 2) * s + 0.06;
+  scene.add(holder);
+  Object.assign(state, {model: m, holder, scale: s, extent: Math.max(size.z, size.x) * s, height: size.y * s});
+  controls.target.set(0, holder.position.y, 0);
+  frame();
+  $('t-name').textContent = p.name;
+  $('t-sub').textContent = kind === 'electric' ? `${p.kind === 'hall' ? 'Hall' : 'Gridded ion'} thruster, ${p.vehicle}` : p.vehicle ?? '';
+  $('bottom').hidden = kind === 'electric';
+  drawLabels();
+}
+
+// back the camera off until the motor fills the gap between the side panels
+function frame() {
+  const free = Math.max(0.45, (innerWidth - (innerWidth > 980 ? 640 : 40)) / innerWidth);
+  const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  // width between the panels, and height between the top bar and the bottom panel
+  const d = Math.max(0.9, (state.extent * 1.25) / free / (2 * Math.tan(hfov / 2)), (state.height * 2.4) / (2 * Math.tan(vfov / 2)));
+  const dir = new THREE.Vector3(-0.22, 0.32, 1).normalize();
+  camera.position.copy(controls.target).addScaledVector(dir, d);
+  controls.maxDistance = d * 2.5;
+}
+
+function facts() {
+  const {kind, res, preset: p} = state;
+  const rows = kind === 'solid'
+    ? [['Burn time', `${fmt(res.burn_time_s)} s`], ['Total impulse', `${fmt(res.total_impulse_Ns)} N s (${res.impulse_class})`], ['Peak thrust', kN(res.peak_thrust_N)],
+      ['Peak pressure', MPa(res.peak_pressure_Pa)], ['Isp (sea level)', `${fmt(res.isp_s)} s`], ['Propellant', `${fmt(res.propellant_mass_kg)} kg ${res.propellant}`]]
+    : kind === 'hybrid'
+      ? [['Burn time', `${fmt(res.burn_time_s)} s`], ['Total impulse', `${fmt(res.total_impulse_Ns)} N s`], ['Average thrust', kN(res.average_thrust_N)],
+        ['Peak pressure', MPa(res.peak_pressure_Pa)], ['Isp', `${fmt(res.isp_s)} s`], ['O/F, start to end', `${fmt(res.initial_mixture_ratio)} to ${fmt(res.final_mixture_ratio)}`]]
+      : [['Thrust', kN(res.thrust_N)], ['Isp', `${fmt(res.isp_s)} s`], ['Input power', `${fmt(res.power_W)} W`], ['Efficiency', `${fmt(res.efficiency * 100)} %`],
+        ['Ion velocity', `${fmt(res.ion_velocity_m_s / 1000)} km/s`], ['Thrust per power', `${fmt(res.thrust_per_power_mN_kW)} mN/kW`]];
+  const ms = res.model_status;
+  const note = kind === 'electric'
+    ? 'Drawn at schematic proportions: the solver models performance, not the thruster\'s dimensions. The plume brightness follows the solved power.'
+    : 'Grain, throat and nozzle exit sized from the preset; the case wall, closures and nozzle convergence are schematic.' +
+      (kind === 'hybrid' ? ' Tank volume from the oxidiser mass at 750 kg/m³.' : '');
+  $('facts').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd class="mono">${b}</dd>`).join('') +
+    `<p class="note">${ms ? `${ms.fidelity_label}. ${ms.valid ? '' : `Not valid: ${ms.invalid_reason}. `}${ms.validation}` : ''}</p><p class="note">${note}</p>`;
+  if (kind === 'electric' && p.published) {
+    const P = p.published;
+    $('facts').innerHTML += `<p class="note">Published: ${kN(P.thrust_N)}, ${fmt(P.isp_s)} s, ${fmt(P.power_W)} W. ${p.note ?? ''} ${p.partly_fitted ?? ''}</p>`;
+  }
+}
+
+// ---------------------------------------------------------------- readouts and chart
+function readouts(pt) {
+  const {kind, res} = state;
+  let cells;
+  if (kind === 'electric') {
+    $('r-lbl').textContent = 'Operating point';
+    $('r-t').textContent = `${fmt(state.preset.voltage_V)} V`;
+    $('r-state').textContent = `${fmt(state.preset.current_A)} A`;
+    cells = [['Thrust', kN(res.thrust_N)], ['Isp', `${fmt(res.isp_s)} s`], ['Power', `${fmt(res.power_W)} W`],
+      ['Mass flow', `${fmt(res.mass_flow_kg_s * 1e6)} mg/s`], ['Beam current', `${fmt(res.beam_current_A)} A`], ['Efficiency', `${fmt(res.efficiency * 100)} %`]];
+    $('r-note').textContent = 'Thrust against voltage at this current, from the same solver.';
+  } else {
+    const burning = state.t < res.burn_time_s;
+    $('r-lbl').textContent = 'At this instant';
+    $('r-t').textContent = `${state.t.toFixed(2)} s`;
+    $('r-t').className = burning ? 'hot' : '';
+    $('r-state').textContent = burning ? 'burning' : 'burnt out';
+    cells = kind === 'solid'
+      ? [['Thrust', kN(pt.thrust_N)], ['Chamber p', MPa(pt.chamber_pressure_Pa)], ['Web burned', mm(pt.web_m)],
+        ['Burn rate', `${fmt(pt.burn_rate_m_s * 1000)} mm/s`], ['Kn', fmt(pt.kn)], ['Mass flow', `${fmt(pt.mass_flow_kg_s)} kg/s`]]
+      : [['Thrust', kN(pt.thrust_N)], ['Chamber p', MPa(pt.chamber_pressure_Pa)], ['Port', mm(pt.port_diameter_m)],
+        ['O/F', fmt(pt.mixture_ratio)], ['Regression', `${fmt(pt.regression_rate_m_s * 1000)} mm/s`], ['Ox flux', `${fmt(pt.ox_flux_kg_m2_s)} kg/m²s`]];
+    $('r-note').textContent = kind === 'solid' ? 'The port shown is the solver\'s burned web at this instant.' : 'The port shown is the solver\'s port diameter at this instant.';
+  }
+  $('r-grid').innerHTML = cells.map(([a, b]) => `<div><span class="lbl">${a}</span><span class="v">${b}</span></div>`).join('');
+}
+
+function chart() {
+  const c = $('chart');
+  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (c.width !== w * dpr) [c.width, c.height] = [w * dpr, h * dpr];
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const {kind, res} = state;
+  const pts = kind === 'electric' ? res.sweep.map((s) => [s.voltage_V, s.thrust_N]) : res.curve.map((s) => [s.time_s, s.thrust_N]);
+  const x0 = pts[0][0], x1 = pts[pts.length - 1][0] * (kind === 'electric' ? 1 : 1.04);
+  const y1 = Math.max(...pts.map((p) => p[1])) * 1.1 || 1;
+  const X = (x) => 6 + ((x - x0) / (x1 - x0)) * (w - 12), Y = (y) => h - 16 - (y / y1) * (h - 26);
+  g.strokeStyle = 'rgba(255,255,255,0.08)';
+  g.beginPath();
+  g.moveTo(6, h - 16);
+  g.lineTo(w - 6, h - 16);
+  g.stroke();
+  g.strokeStyle = ACCENT;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+  g.stroke();
+  const cx = kind === 'electric' ? state.preset.voltage_V : Math.min(state.t, x1);
+  const cy = kind === 'electric' ? res.thrust_N : interp(res.curve, state.t).thrust_N;
+  g.fillStyle = '#f4f4f5';
+  g.beginPath();
+  g.arc(X(cx), Y(cy), 3.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(244,244,245,0.42)';
+  g.font = '10px JetBrains Mono, monospace';
+  g.fillText(kind === 'electric' ? `thrust vs voltage, ${Math.round(x0)}-${Math.round(pts[pts.length - 1][0])} V` : `thrust vs time, peak ${kN(y1 / 1.1)}`, 6, h - 3);
+}
+
+// ---------------------------------------------------------------- labels
+function drawLabels() {
+  const box = $('labels');
+  box.innerHTML = '';
+  if (!state.labels || !state.model) return;
+  state.labelEls = state.model.labels.map((l) => {
+    const d = el('span', 'tag', l.name);
+    box.appendChild(d);
+    return [d, l.at];
+  });
+}
+function placeLabels() {
+  if (!state.labels || !state.labelEls) return;
+  const v = new THREE.Vector3();
+  for (const [d, at] of state.labelEls) {
+    v.copy(at);
+    state.model.root.localToWorld(v);
+    v.project(camera);
+    d.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
+    d.hidden = v.z > 1;
+  }
+}
+
+// ---------------------------------------------------------------- controls
+const toggle = (b, key, after) => (b.onclick = () => {
+  state[key] = !state[key];
+  b.setAttribute('aria-pressed', String(state[key]));
+  after();
+});
+toggle($('b-cut'), 'cut', () => state.model && rebuild());
+toggle($('b-labels'), 'labels', drawLabels);
+$('m-list').onclick = () => {
+  const open = $('side').classList.toggle('open');
+  $('m-list').setAttribute('aria-expanded', String(open));
+};
+$('b-play').onclick = () => {
+  state.playing = !state.playing;
+  $('b-play').textContent = state.playing ? 'Pause' : 'Play';
+  $('b-play').setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
+};
+$('scrub').oninput = (e) => {
+  state.playing = false;
+  $('b-play').textContent = 'Play';
+  state.t = (e.target.value / 1000) * cycleLength();
+};
+const cycleLength = () => (state.res?.burn_time_s ?? 1) * 1.15;
+
+function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  if (state.model) frame();
+}
+addEventListener('resize', resize);
+resize();
+
+// a whole burn plays in about 12 s of wall time whatever its real length; the clock shows solver time
+let last = performance.now(), wall = 0;
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  wall += dt;
+  if (state.model) {
+    if (state.kind !== 'electric' && state.playing) {
+      state.t += (dt * cycleLength()) / 12;
+      if (state.t > cycleLength()) state.t = 0;
+      $('scrub').value = String(Math.round((state.t / cycleLength()) * 1000));
+    }
+    const pt = state.model.pose(state.kind === 'electric' ? wall : state.t);
+    readouts(pt);
+    chart();
+    placeLabels();
+  }
+  controls.update();
+  composer.render();
+  requestAnimationFrame(tick);
+}
+
+loadPresets().then(() => {
+  const want = /#m=(\w+):([\w-]+)/.exec(location.hash);
+  const kind = want && presets[want[1]] ? want[1] : 'solid';
+  const p = presets[kind].find((x) => x.id === want?.[2]) ?? presets[kind][0] ?? presets.solid[0];
+  if (p) select(kind, p);
+  else showMsg('The motor presets could not be loaded. Check the connection and reload.');
+}).catch(() => showMsg('The motor presets could not be loaded. Check the connection and reload.'));
+requestAnimationFrame(tick);

@@ -83,6 +83,10 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
 - A V&V page per division rendering VALIDATION_PLAN.md from test results, with calibration and validation separated.
 - ThrustLab launch (THRUSTLAB_PLAN.md phase 6), and 3D models for solid, hybrid and electric at the standard the
   liquid, jet and piston viewers set.
+  - First pass done: /thrust/3d/motors/ (teardown/thrustlab-motors-3d). Solid grains burn back along the solver's
+    web (star ports by the solver's own distance rule), hybrid ports open along the solved port diameter, the plume
+    follows the solved thrust. Electric thrusters are schematic (the solver models no dimensions). Still short of the
+    liquid viewer: no test stand, part inspector, explode or photo mode, and the plume is a simple glow.
 - Research deliverables (REFERENCES.bib, LITERATURE_REVIEW.md, MODEL_EQUATIONS.md, MODEL_REGISTRY.json,
   ASSUMPTIONS_REGISTER.md, DATASET_PROVENANCE.md, VERIFICATION_MATRIX.md, VALIDATION_REPORT.md,
   SCIENTIFIC_LIMITATIONS.md, THIRD_PARTY_LICENSES.md) covering all three divisions, written only from sources that have

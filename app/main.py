@@ -268,7 +268,7 @@ async def cache_control(request, call_next):
     if path.endswith(".html") or path in ("/", "/lab", "/lab/", "/pro", "/pro/",
                                           "/piston", "/piston/", "/piston/3d", "/piston/3d/",
                                           "/jet/3d", "/jet/3d/",
-                                          "/thrust", "/thrust/", "/thrust/3d", "/thrust/3d/",
+                                          "/thrust", "/thrust/", "/thrust/3d", "/thrust/3d/", "/thrust/3d/motors", "/thrust/3d/motors/",
                                           "/m", "/m/",
                                           "/privacy", "/privacy/",
                                           "/inverse", "/inverse/",
@@ -438,6 +438,14 @@ def thrust_3d() -> FileResponse:
     """Serve the ThrustLab 3D engine page (built from teardown/thrustlab-3d)."""
 
     return FileResponse(STATIC_PATH / "thrust" / "3d" / "index.html")
+
+
+@app.get("/thrust/3d/motors", include_in_schema=False)
+@app.get("/thrust/3d/motors/", include_in_schema=False)
+def thrust_3d_motors() -> FileResponse:
+    """Serve the ThrustLab 3D motors page: solid, hybrid and electric (built from teardown/thrustlab-motors-3d)."""
+
+    return FileResponse(STATIC_PATH / "thrust" / "3d" / "motors" / "index.html")
 
 
 @app.post("/thrust/simulate", response_model=ThrustSimulateOutput, include_in_schema=False)

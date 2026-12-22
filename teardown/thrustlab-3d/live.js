@@ -87,6 +87,7 @@ export function runLive() {
         <button id="b-photo" title="Photo mode: presets, focal length, depth of field, high-resolution stills">Photo</button>
         <button id="b-labels" aria-pressed="false" title="Name the main parts">Labels</button>
       </div>
+      <a class="ghost" href="/thrust/3d/motors/">Motors</a>
       <a class="ghost" href="/thrust/">Console</a>
     </div>`;
   ui.appendChild(top);
