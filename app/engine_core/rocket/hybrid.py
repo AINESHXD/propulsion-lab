@@ -115,7 +115,8 @@ def hybrid_motor(
         curve.append({"time_s": t, "chamber_pressure_Pa": pc, "thrust_N": max(0.0, Fa), "thrust_vacuum_N": Fv, "mixture_ratio": of,
                       "port_diameter_m": 2 * rp, "ox_flux_kg_m2_s": G, "regression_rate_m_s": r, "fuel_mass_flow_kg_s": mf,
                       "isp_s": max(0.0, Fa) / (mdot * G0), "separated": perf["separated_at_ambient"],
-                      "exit_pressure_Pa": perf["exit_pressure_Pa"], "cstar_m_s": perf["cstar_m_s"], "chamber_temperature_K": perf["chamber_temperature_K"]})
+                      "exit_pressure_Pa": perf["exit_pressure_Pa"], "cstar_m_s": perf["cstar_m_s"], "chamber_temperature_K": perf["chamber_temperature_K"],
+                      "exit_mach": perf["exit_mach"], "exit_velocity_m_s": perf["exit_velocity_m_s"], "chamber_gamma": perf["chamber_gamma"]})
         if perf["separated_at_ambient"]:
             warnings.add("The nozzle is overexpanded enough at this altitude for the flow to separate (Summerfield).")
         if t + dt > t_burn_ox + 1e-9 or rp + r * dt >= r_max:

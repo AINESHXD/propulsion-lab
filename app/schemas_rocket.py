@@ -265,6 +265,7 @@ class ThrustSolidOutput(BaseModel):
     chamber_temperature_K: float
     gamma: float
     web_m: float
+    exit_mach: float | None = None
     impulse_class: str
     ambient_pressure_Pa: float
     warnings: list[str]
@@ -373,6 +374,9 @@ class HybridCurvePoint(BaseModel):
     exit_pressure_Pa: float
     cstar_m_s: float
     chamber_temperature_K: float
+    exit_mach: float | None = None
+    exit_velocity_m_s: float | None = None
+    chamber_gamma: float | None = None
 
 
 class ThrustHybridOutput(BaseModel):

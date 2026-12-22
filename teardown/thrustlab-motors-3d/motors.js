@@ -12,6 +12,8 @@
 //  * electric: no physical dimensions are modelled or published here, so both thruster types are drawn at schematic
 //    proportions and say so. The plume brightness follows the solved beam power.
 import * as THREE from 'three';
+import {COLOURS, beamPlume, rocketPlume} from './plume.js';
+import {horizontalStand, pedestalStand, standMaterials} from './stand.js';
 
 export const ACCENT = '#a78bfa';
 const TAU = Math.PI * 2;
@@ -158,24 +160,6 @@ function grainGeometry(seg, w, cut) {
   return g;
 }
 
-// ---------------------------------------------------------------- plume
-function plumeMesh(re, len, color) {
-  const g = new THREE.ConeGeometry(re * 1.25, len, 48, 1, true);
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0, -len / 2);
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: {uI: {value: 1}, uC: {value: new THREE.Color(color)}, uT: {value: 0}, uL: {value: len}},
-    vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP=position; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: 'uniform float uI; uniform vec3 uC; uniform float uT; uniform float uL; varying vec3 vP; varying vec3 vN; varying vec3 vV;' +
-      'void main(){ float s=clamp(-vP.z/uL,0.,1.); float f=pow(abs(dot(vN,vV)),1.5); float flick=0.9+0.1*sin(uT*37.);' +
-      ' float a=0.4*uI*f*pow(1.-s,3.)*flick; gl_FragColor=vec4(uC*a*1.3,a); }',
-  });
-  const m = new THREE.Mesh(g, mat);
-  m.layers.enable(1);
-  return m;
-}
-
 // ---------------------------------------------------------------- builders
 /** each builder returns {root, pose(state), labels: [{name, at: Vector3}], len} */
 export function buildSolid(motor, res, mats, cut) {
@@ -214,10 +198,12 @@ export function buildSolid(motor, res, mats, cut) {
     root.add(m);
     return m;
   });
-  // burning surface glow: a thin bright skin just inside each port
-  const plume = plumeMesh(re, Math.max(re * 9, Ltot * 0.35), '#ffb066');
-  plume.position.z = noz.ze;
-  root.add(plume);
+  const smokeOf = {PBAN: 0.9, APCP: 0.75, KNSU: 0.85};
+  const plume = rocketPlume({re, ze: noz.ze, colour: motor.propellant === 'KNSU' ? COLOURS.KNSU : COLOURS.aluminised, smoke: smokeOf[motor.propellant] ?? 0.7});
+  root.add(plume.group);
+  const stand = horizontalStand({supports: [{z: zTop - Ltot * 0.18, r: R + t}, {z: zBot + Ltot * 0.18, r: R + t}], zFwd: zTop + R * 0.45 + t, zAft: noz.ze, M: standMaterials()});
+  stand.group.userData.stand = true;
+  root.add(stand.group);
   let lastW = -1;
   const curve = res.curve;
   const tB = res.burn_time_s;
@@ -229,8 +215,9 @@ export function buildSolid(motor, res, mats, cut) {
       {name: 'Propellant grain', at: new THREE.Vector3(0, R * 0.8, centres[0])},
       {name: 'Throat', at: new THREE.Vector3(0, -rt, noz.zt)},
       {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze)},
+      ...stand.labels,
     ],
-    pose(time) {
+    pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.web_m - lastW) > 0.002 * segs[0].outer_diameter || (p.web_m === 0 && lastW !== 0)) {
         lastW = p.web_m;
@@ -240,8 +227,8 @@ export function buildSolid(motor, res, mats, cut) {
           grains[i].geometry = g ?? new THREE.BufferGeometry();
         });
       }
-      plume.material.uniforms.uI.value = time < tB ? Math.max(0.08, p.thrust_N / peakF) : 0;
-      plume.material.uniforms.uT.value = time;
+      plume.update({pc: p.chamber_pressure_Pa, pe: p.exit_pressure_Pa, pa: res.ambient_pressure_Pa, gamma: res.gamma, me: res.exit_mach,
+        strength: time < tB ? Math.max(0.15, p.thrust_N / peakF) : 0, t: wall});
       return p;
     },
   };
@@ -291,9 +278,12 @@ export function buildHybrid(motor, res, mats, cut) {
   const re = rt * Math.sqrt(motor.area_ratio);
   const noz = nozzleMesh(R * 0.6, rt, re, zBot - R * 0.25, 15, t * 1.2, mats, cut);
   root.add(noz.group);
-  const plume = plumeMesh(re, Math.max(re * 9, Lg * 0.6), '#ff8a4c');
-  plume.position.z = noz.ze;
-  root.add(plume);
+  const plume = rocketPlume({re, ze: noz.ze, colour: motor.propellants.includes('PARAFFIN') ? COLOURS.PARAFFIN : COLOURS.HTPB, smoke: 0.3});
+  root.add(plume.group);
+  const stand = horizontalStand({
+    supports: [{z: zTop - (zTop - zBot) * 0.2, r: R + t}, {z: zBot + (zTop - zBot) * 0.2, r: R + t}, {z: zt0 + Rt * 0.5 + Lt * 0.2, r: Rt * 1.01}, {z: zt0 + Rt * 0.5 + Lt * 0.8, r: Rt * 1.01}],
+    zFwd: zt0 + Lt + Rt, zAft: noz.ze, M: standMaterials()});
+  root.add(stand.group);
   const curve = res.curve;
   const tB = res.burn_time_s;
   const peakF = res.peak_thrust_N;
@@ -306,16 +296,17 @@ export function buildHybrid(motor, res, mats, cut) {
       {name: 'Injector', at: new THREE.Vector3(0, R, zTop - 2 * t)},
       {name: 'Fuel grain', at: new THREE.Vector3(0, R * 0.8, 0)},
       {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze)},
+      ...stand.labels,
     ],
-    pose(time) {
+    pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.port_diameter_m - lastD) > 0.002 * R) {
         lastD = p.port_diameter_m;
         grain.geometry.dispose();
         grain.geometry = grainGeometry({...seg, core_diameter: p.port_diameter_m}, 0, cut) ?? new THREE.BufferGeometry();
       }
-      plume.material.uniforms.uI.value = time < tB ? Math.max(0.08, p.thrust_N / peakF) : 0;
-      plume.material.uniforms.uT.value = time;
+      plume.update({pc: p.chamber_pressure_Pa, pe: p.exit_pressure_Pa, pa: res.ambient_pressure_Pa, gamma: p.chamber_gamma ?? 1.2, me: p.exit_mach ?? 3,
+        strength: time < tB ? Math.max(0.15, p.thrust_N / peakF) : 0, t: wall});
       return p;
     },
   };
@@ -325,7 +316,7 @@ export function buildElectric(th, res, mats, cut) {
   const root = new THREE.Group();
   const D = 0.1;                                                       // schematic: 100 mm class, not a specification
   const labels = [];
-  let plume;
+  let plume, stand;
   if (th.kind === 'hall') {
     const ro = D / 2, ri = D * 0.3, depth = D * 0.25;
     // body and magnetic circuit
@@ -349,18 +340,15 @@ export function buildElectric(th, res, mats, cut) {
     cat.rotation.z = Math.PI / 2;
     cat.position.set(0, ro * 1.35 + D * 0.05, -depth * 0.3);
     root.add(cat);
-    // annular plume
-    const g = new THREE.CylinderGeometry(ro * 2.6, (ro + ri) * 0.5, D * 1.8, 64, 1, true);
-    g.rotateX(Math.PI / 2);
-    g.translate(0, 0, D * 0.9);
-    plume = glow(g, '#8a7dff');
+    plume = beamPlume({kind: 'hall', D, ro, ri});
+    stand = pedestalStand({r: ro * 1.35, zBack: -depth * 1.6, M: standMaterials()});
     labels.push({name: 'Discharge channel', at: new THREE.Vector3(0, ro, 0)},
       {name: 'Magnet coils', at: new THREE.Vector3(0, -ro * 1.55, -depth)},
       {name: 'Cathode', at: new THREE.Vector3(0, ro * 1.35 + D * 0.05, -depth * 0.3)},
       {name: 'Anode', at: new THREE.Vector3(0, -(ro + ri) / 2, -depth)});
   } else {
     const Rc = D / 2, L = D * 0.9;
-    root.add(new THREE.Mesh(lathe([[Rc * 0.3, -L], [Rc, -L * 0.8], [Rc, 0], [Rc * 1.08, 0], [Rc * 1.08, -L * 0.8], [Rc * 0.35, -L * 1.02]], cut), mats.caseM));
+    root.add(new THREE.Mesh(lathe([[Rc * 0.3, -L], [Rc, -L * 0.8], [Rc, 0], [Rc * 1.08, 0], [Rc * 1.08, -L * 0.8], [Rc * 0.35, -L * 1.02]], cut), mats.dark));
     // two grids: perforated discs drawn with a hole pattern texture
     const tex = holes();
     for (const [z, m] of [[0.004, 0.9], [0.010, 0.86]]) {
@@ -374,38 +362,23 @@ export function buildElectric(th, res, mats, cut) {
     neu.rotation.z = Math.PI / 2;
     neu.position.set(0, Rc * 1.08 + D * 0.04, -D * 0.12);
     root.add(neu);
-    const g = new THREE.CylinderGeometry(Rc * 1.5, Rc * 0.86, D * 2.2, 64, 1, true);
-    g.rotateX(Math.PI / 2);
-    g.translate(0, 0, D * 1.11);
-    plume = glow(g, '#6fa8ff');
+    plume = beamPlume({kind: 'ion', D, ro: Rc, ri: 0});
+    stand = pedestalStand({r: Rc * 1.08, zBack: -L * 1.02, M: standMaterials()});
     labels.push({name: 'Discharge chamber', at: new THREE.Vector3(0, Rc, -L * 0.5)},
       {name: 'Ion optics (grids)', at: new THREE.Vector3(0, -Rc * 0.8, 0.01)},
       {name: 'Neutraliser', at: new THREE.Vector3(0, Rc * 1.08 + D * 0.04, -D * 0.12)});
   }
-  root.add(plume);
-  const level = Math.min(1, 0.35 + 0.65 * Math.sqrt(res.power_W / 5000));
+  root.add(plume.group, stand.group);
+  labels.push(...stand.labels);
+  // brightness rises with the solved input power (visual)
+  const level = Math.min(0.75, 0.3 + 0.45 * Math.sqrt(res.power_W / 5000));
   return {
     root, len: D * 3, duration: 0, labels,
-    pose(time) {
-      plume.material.uniforms.uI.value = level;
-      plume.material.uniforms.uT.value = time;
+    pose(time, wall) {
+      plume.update({strength: level, t: wall});
       return null;
     },
   };
-}
-
-function glow(geo, color) {
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: {uI: {value: 1}, uC: {value: new THREE.Color(color)}, uT: {value: 0}},
-    vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP=position; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: 'uniform float uI; uniform vec3 uC; uniform float uT; varying vec3 vP; varying vec3 vN; varying vec3 vV;' +
-      'void main(){ float s=clamp(vP.z/0.22,0.,1.); float f=pow(abs(dot(vN,vV)),1.2); float a=uI*f*pow(1.-s,1.6)*(0.92+0.08*sin(uT*7.+vP.z*90.));' +
-      ' gl_FragColor=vec4(uC*a*1.4,a); }',
-  });
-  const m = new THREE.Mesh(geo, mat);
-  m.layers.enable(1);
-  return m;
 }
 
 function holes() {

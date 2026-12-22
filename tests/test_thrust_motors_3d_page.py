@@ -66,6 +66,8 @@ def test_every_solid_preset_solves_with_the_fields_the_page_sends(motor: dict) -
     assert all(p.web_m >= 0 for p in out.curve)
     # the page draws the grain from the preset's segments, and poses the port from the curve's burned web
     assert max(p.web_m for p in out.curve) <= max(s["outer_diameter"] / 2 for s in motor["segments"]) + 1e-9
+    # the plume's shape reads the exit Mach number and gamma
+    assert out.exit_mach is not None and out.exit_mach > 1.0 and 1.0 < out.gamma < 1.67
 
 
 @pytest.mark.parametrize("motor", HYBRID_MOTORS, ids=[m["id"] for m in HYBRID_MOTORS])
@@ -76,6 +78,11 @@ def test_every_hybrid_preset_solves_with_the_fields_the_page_sends(motor: dict) 
     assert ports[0] == pytest.approx(motor["port_diameter_m"])
     assert all(b >= a - 1e-12 for a, b in zip(ports, ports[1:]))     # the port only opens
     assert max(ports) <= motor["grain_outer_diameter_m"] + 1e-9
+    # the plume reshapes each instant from the solved exit pressure, exit Mach number and chamber gamma
+    for p in out.curve:
+        assert p.exit_mach is not None and p.exit_mach > 1.0
+        assert p.chamber_gamma is not None and 1.0 < p.chamber_gamma < 1.67
+        assert p.exit_pressure_Pa > 0
 
 
 @pytest.mark.parametrize("thruster", ELECTRIC_THRUSTERS, ids=[t["id"] for t in ELECTRIC_THRUSTERS])

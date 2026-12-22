@@ -184,7 +184,7 @@ function rebuild() {
   holder.rotation.y = -Math.PI / 2;
   const c = box.getCenter(new THREE.Vector3());
   m.root.position.set(-c.x, -c.y, -c.z);
-  holder.position.y = (size.y / 2) * s + 0.06;
+  holder.position.y = (size.y / 2) * s + 0.001;                    // the stand's feet on the floor
   scene.add(holder);
   Object.assign(state, {model: m, holder, scale: s, extent: Math.max(size.z, size.x) * s, height: size.y * s});
   controls.target.set(0, holder.position.y, 0);
@@ -203,6 +203,8 @@ function frame() {
   // width between the panels, and height between the top bar and the bottom panel
   const d = Math.max(0.9, (state.extent * 1.25) / free / (2 * Math.tan(hfov / 2)), (state.height * 2.4) / (2 * Math.tan(vfov / 2)));
   const dir = new THREE.Vector3(-0.22, 0.32, 1).normalize();
+  // chemical motors: aim a little downstream so the nozzle and the start of the plume sit in the open
+  if (state.kind !== 'electric') controls.target.x = state.extent * 0.12;
   camera.position.copy(controls.target).addScaledVector(dir, d);
   controls.maxDistance = d * 2.5;
 }
@@ -221,7 +223,8 @@ function facts() {
   const note = kind === 'electric'
     ? 'Drawn at schematic proportions: the solver models performance, not the thruster\'s dimensions. The plume brightness follows the solved power.'
     : 'Grain, throat and nozzle exit sized from the preset; the case wall, closures and nozzle convergence are schematic.' +
-      (kind === 'hybrid' ? ' Tank volume from the oxidiser mass at 750 kg/m³.' : '');
+      (kind === 'hybrid' ? ' Tank volume from the oxidiser mass at 750 kg/m³.' : '') +
+      ' The plume blooms or pinches into shock cells with the solved exit and outside pressures; its colour and smoke are illustrative. The test stand is drawn to suit, not a specific facility.';
   $('facts').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd class="mono">${b}</dd>`).join('') +
     `<p class="note">${ms ? `${ms.fidelity_label}. ${ms.valid ? '' : `Not valid: ${ms.invalid_reason}. `}${ms.validation}` : ''}</p><p class="note">${note}</p>`;
   if (kind === 'electric' && p.published) {
@@ -360,7 +363,7 @@ function tick(now) {
       if (state.t > cycleLength()) state.t = 0;
       $('scrub').value = String(Math.round((state.t / cycleLength()) * 1000));
     }
-    const pt = state.model.pose(state.kind === 'electric' ? wall : state.t);
+    const pt = state.model.pose(state.t, wall);
     readouts(pt);
     chart();
     placeLabels();

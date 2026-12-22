@@ -270,6 +270,7 @@ def solid_motor(
         "kn_initial": curve[0]["kn"], "kn_max": max(p["kn"] for p in curve),
         "throat_diameter_m": throat_diameter_m, "area_ratio": area_ratio, "exit_diameter_m": throat_diameter_m * math.sqrt(area_ratio),
         "cstar_m_s": cstar, "gamma": P.gamma, "chamber_temperature_K": P.T_c, "web_m": wmax,
+        "exit_mach": mach_from_area_ratio(area_ratio, P.gamma),
         "impulse_class": impulse_class(I), "curve": curve,
         "separated_steps": separated_steps,
         "separated_impulse_fraction": separated_impulse_fraction,
