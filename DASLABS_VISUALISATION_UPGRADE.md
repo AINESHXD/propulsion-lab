@@ -82,7 +82,7 @@ Measured on this machine (RTX 4070 Laptop GPU, local server, 1440x900, empty cac
 
 ## Scientific wording to review (nothing changed here)
 
-- `methodology.html` says every engine but the turbojet is constant-property throughout and that no engine has been compared with manufacturer data. The turbofan now has a Level 1 property model, and 26 turbofans are compared with the ICAO databank. The page is out of date.
+- Done: `methodology.html` now describes Level 1 and the ICAO comparison, and a test ties its figures to the solver.
 - Homepage and console quote the same turbofan comparison in two ways: mean absolute error (19% and 9%) and mean signed error (19% and 8%). Both are right; one form everywhere would be clearer.
 - PistonLab has not been compared with a measured engine.
 
@@ -90,4 +90,3 @@ Measured on this machine (RTX 4070 Laptop GPU, local server, 1440x900, empty cac
 
 1. Firefox and WebKit runs, and a real phone and tablet.
 2. A pass with a screen reader.
-3. Bring `methodology.html` up to date.

@@ -48,13 +48,19 @@
       <p><strong>Steady, one-dimensional, station-based.</strong> Each engine is a chain of stations
         (inlet, fan, compressor, combustor, turbine, nozzle) carrying stagnation temperature and
         pressure. There is no spatial flow field, no blade-row geometry, no swirl.</p>
-      <p><strong>Perfect gas with constant specific heats by region.</strong> The working fluid is air,
-        then combustion products, each with a fixed cp and gamma (a cold-side and a hot-side value). An
-        optional Cantera-backed real-gas correction recomputes the whole cycle (compressor, turbine and
-        nozzle) with temperature-dependent (variable-cp) properties and reports it side by side with the
-        constant-cp deck; the default, and the core station table, stay constant-cp. That correction is
-        <strong>turbojet only</strong>. Every other engine here, the turbofan included, is constant-cp
-        throughout and has no real-gas path at all.</p>
+      <p><strong>Level 0: constant specific heats by region.</strong> The working fluid is air, then
+        combustion products, each with a fixed cp and gamma (a cold-side and a hot-side value). This is
+        what the console runs by default for every engine.</p>
+      <p><strong>Level 1: properties that change with temperature.</strong> The turbojet, separate-flow
+        turbofan, turboprop and ramjet can also be solved with variable properties, taken from NASA
+        polynomials for air and for the products of complete combustion, with a fixed composition through
+        the turbine and nozzle. The console shows the two levels side by side for the same inputs. Where Level 1
+        does not model a feature it refuses and says which: reheat and inlet-area mass flow on the
+        turbojet; mixed exhaust, reheat and a third stream on the turbofan; a convergent-divergent nozzle
+        on the ramjet; and equilibrium combustion on any of them. The scramjet has no Level 1 yet.</p>
+      <p><strong>Optional real-gas correction.</strong> Separately, a Cantera-backed recompute of the whole
+        cycle is available for the <strong>turbojet only</strong>, and is reported next to the
+        constant-cp result.</p>
       <p><strong>Isentropic processes with component efficiencies.</strong> Compression and expansion are
         reversible-adiabatic, scaled by an isentropic efficiency you set; the combustor adds heat with an
         efficiency and a pressure loss. These are the standard preliminary-design idealisations.</p>
@@ -73,8 +79,8 @@
       <p><strong>Turbofan</strong> is separate-flow, two-spool, with a bypass stream and an optional
         third stream; off-design and map matching hold the bypass ratio at its design value. The
         optimisation, sensitivity and transient analysis tools also run on it; turbofan transient
-        is two-spool (light HP core leads, heavy LP fan lags, thrust follows the fan). It is
-        constant-cp only: there is no real-gas option on this deck.</p>
+        is two-spool (light HP core leads, heavy LP fan lags, thrust follows the fan). Those studies run
+        at Level 0; Level 1 covers the separate-flow design point.</p>
       <p><strong>Turboprop</strong> adds a free power turbine and a propeller model; reported power is
         shaft/equivalent-shaft power, and propeller efficiency is a simple model, not a blade-element one.</p>
       <p><strong>Ramjet and scramjet</strong> are high-speed, compressor-less cycles: the ramjet uses
@@ -100,9 +106,15 @@
         not installed.</p>
 
       <h2>What is <em>not</em> claimed</h2>
-      <p><strong>No manufacturer-level validation.</strong> The model has not been matched to flight-test
-        or manufacturer data for a named engine. Presets are public-estimate starting points, clearly
-        labelled "-like", not the real engine's deck.</p>
+      <p><strong>No manufacturer-level validation.</strong> One thing has been compared with real engines:
+        the turbofan's sea-level take-off fuel consumption, against 26 certified engines in the ICAO Aircraft
+        Engine Emissions Databank, with one fixed set of assumptions for all of them. The mean absolute error is
+        19% at Level 0, which reads high for every engine, and 9% at Level 1.
+        <a href="/validation/">Every case is shown</a>, including the worst. Turbine temperatures and component
+        efficiencies are assumed there, not published, so this tests the model as a whole and not its parts.</p>
+      <p>Nothing has been matched to flight-test data, to a manufacturer's performance deck or to measured
+        conditions inside an engine, and the other engine types have not been compared with measured data.
+        Presets are public-estimate starting points, clearly labelled "-like", not the real engine's deck.</p>
       <p><strong>Not certification-grade.</strong> Everything is reduced-order and educational. Treat
         every number as trend-correct, not a design figure: useful for understanding <em>why</em> thrust
         rises with turbine temperature or <em>how</em> bypass trades against specific thrust, not for
