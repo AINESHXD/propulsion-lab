@@ -10,7 +10,9 @@ import {partInfo} from './info.js';
 import {makeEngine, mod, strokeOf} from './kin.js';
 import {Vector3 as THREE_V3} from 'three';
 import {createStage} from './stage.js';
+import {ENVIRONMENTS} from '../shared/environments.js';
 import {initPhoto} from '../shared/photo.js';
+import {initRig} from '../shared/rig.js';
 import {initInspect} from '../shared/inspect.js';
 import {SHARED_CSS, buildBOM, renderBOM} from '../shared/bom.js';
 import {STATES as WEAR_STATES} from '../shared/wear.js';
@@ -97,7 +99,7 @@ export function runLive() {
   side.innerHTML = `
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-eng" aria-selected="true">Engines</button>
-      <button role="tab" id="tab-lay" aria-selected="false">Layers</button>
+      <button role="tab" id="tab-lay" aria-selected="false">Assembly</button>
       <button role="tab" id="tab-cyc" aria-selected="false">Cycle</button>
       <button role="tab" id="tab-bom" aria-selected="false">Parts</button>
       <button role="tab" id="tab-view" aria-selected="false">View</button>
@@ -119,7 +121,7 @@ export function runLive() {
       <div id="layers"></div>
       <div class="lbl envlbl">Service state</div>
       <div class="quick" id="wears"></div>
-      <div class="lbl envlbl">Environment</div>
+      <div class="lbl envlbl">Lighting</div>
       <div class="quick" id="envs"></div>
       <label class="envrow"><span class="lbl">Rotate</span><input type="range" id="env-rot" min="0" max="360" value="0" aria-label="Rotate the environment"></label>
       <label class="envrow"><span class="lbl">Exposure</span><input type="range" id="env-exp" min="60" max="200" value="130" aria-label="Exposure"></label>
@@ -159,7 +161,7 @@ export function runLive() {
     <label class="speed"><span class="lbl"><span class="long" id="s-lbl">Speed</span><span class="short" id="s-lbl2">Speed</span></span><input type="range" id="s-play" min="0" max="${PLAYS.length - 1}" step="1"></label>`;
   ui.appendChild(bottom);
   const mob = el('div', 'mobtabs');
-  mob.innerHTML = '<button id="m-eng" aria-expanded="false">Engines</button><button id="m-lay" aria-expanded="false">Layers</button>';
+  mob.innerHTML = '<button id="m-eng" aria-expanded="false">Engines</button><button id="m-lay" aria-expanded="false">Assembly</button>';
   ui.appendChild(mob);
   const hint = el('div', 'hint', 'Click a part to inspect it &middot; drag to orbit &middot; scroll to zoom');
   ui.appendChild(hint);
@@ -173,21 +175,26 @@ export function runLive() {
 
   // ------------------------------------------------------------ quality tiers
   const TIERS = [
+    {samples: 8, ao: true, shadow: 4096, pr: 3, glow: true, every: 1, detail: 1},
     {samples: 4, ao: true, shadow: 2048, pr: 2, glow: true, every: 3},
     {samples: 2, ao: false, shadow: 1024, pr: 1.5, glow: true, every: 8},
     {samples: 0, ao: false, shadow: 1024, pr: 1, glow: false, every: 0},
   ];
   const coarse = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
   // ?embed=1: a showcase inside another page's iframe. No controls, one quality tier down, the auto tour runs.
-  const embed = new URLSearchParams(location.search).has('embed');
+  // ?embed=ws: the 3D view inside a console, which keeps the inputs and results and leaves this page the model and its tools.
+  const as = new URLSearchParams(location.search).get('embed');
+  const ws = as === 'ws';
+  const embed = as !== null && !ws;
   if (embed) document.body.classList.add('embed');
-  let tier = coarse || embed ? 1 : 0;
+  let tier = coarse || embed ? 2 : 1;
+  let auto = true;
   const fit = () => st.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, TIERS[tier].pr));
   const applyTier = () => {
     const {pr, every, ...q} = TIERS[tier];
     st.setQuality(q);
     st.setShadowEvery(every);
-    st.setHaze?.(tier < 2);
+    st.setHaze?.(tier < 3);
     fit();
   };
   applyTier();
@@ -196,6 +203,7 @@ export function runLive() {
   // ------------------------------------------------------------ state
   let E = null;
   let th = 0;
+  let clock = null; // () => the console's crank angle, 0 at top dead centre before the intake stroke
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let paused = calm;
   let playI = 2;
@@ -358,7 +366,7 @@ export function runLive() {
   };
   renderWears();
   // the lighting environment: four presets, a rotation, an exposure
-  const ENVS = {studio: 'Studio', testcell: 'Test cell', hangar: 'Hangar', overcast: 'Overcast'};
+const ENVS = Object.fromEntries(Object.entries(ENVIRONMENTS).map(([id, e]) => [id, e.name]));
   const renderEnvs = () => {
     const box = $('envs');
     box.innerHTML = '';
@@ -453,19 +461,25 @@ export function runLive() {
     if (!hit) {
       pcard.hidden = true;
       right.classList.remove('has-part');
-      unfocus();
+      if (!ws) unfocus();
+      inspect.selected(null);
       return;
     }
-    const f = st.focusOf(hit.obj);
-    camTo.target = f.center;
-    if (!cam.target) cam.target = st.fit.center.clone();
-    camTo.k = clamp((Math.max(f.radius, 0.6 * E.bore) / st.fit.radius) * 2.2, 0.18, K0);
+    // in a console a click only selects: F flies there
+    if (!ws) {
+      const f = st.focusOf(hit.obj);
+      camTo.target = f.center;
+      if (!cam.target) cam.target = st.fit.center.clone();
+      camTo.k = clamp((Math.max(f.radius, 0.6 * E.bore) / st.fit.radius) * 2.2, 0.18, K0);
+    }
     const info = partInfo(hit.id, hit.meta, E);
     const lname = LAYERS.find((l) => l.id === info.layer)?.name ?? '';
     pcard.innerHTML = `<div class="phead"><div><div class="lbl">${esc(lname)}</div><b>${esc(info.name)}</b></div><button class="x" id="p-close" aria-label="Close part details">&times;</button></div><div class="pbody">${info.html}<div class="now" id="p-now-wrap" hidden><div class="lbl">Now, at this crank angle</div><dl id="p-now"></dl></div></div>`;
     pcard.hidden = false;
     right.classList.add('has-part');
     $('p-close').onclick = () => select(null);
+    inspect.card(pcard);
+    inspect.selected(hit);
   };
 
   // ------------------------------------------------------------ overlays: explode button, labels, dimensions
@@ -501,6 +515,7 @@ export function runLive() {
     });
   };
   const shownInScene = (o) => {
+    if (!o.layers.mask) return false;
     for (let x = o; x; x = x.parent) if (!x.visible) return false;
     return true;
   };
@@ -644,6 +659,7 @@ export function runLive() {
   };
 
   // ------------------------------------------------------------ solve and build
+  let shownId = null;
   let loadSeq = 0;
   const showMsg = (html, retry) => {
     msg.innerHTML = html + (retry ? '<br><button id="m-retry">Try again</button>' : '');
@@ -654,6 +670,7 @@ export function runLive() {
     const seq = ++loadSeq;
     if (!resolve) overrides = {};
     current = g;
+    if (inspect.tree) inspect.leaving();
     select(null);
     renderEngines();
     $('t-name').textContent = g.name;
@@ -679,18 +696,21 @@ export function runLive() {
       if (seq !== loadSeq) return;
       if (resolve) {
         $('cyc-stat').textContent = `The solver could not run this point: ${e.message || ''}`;
+        if (ws) showMsg(`The solver could not run this point. ${esc(e.message || '')}`);
         return;
       }
       return showMsg(`Could not solve this engine. ${esc(e.message || '')}`, () => load(g));
     }
     if (seq !== loadSeq) return;
     msg.hidden = true;
+    const keep = current.id === shownId;
+    shownId = current.id;
     E = makeEngine(body, out, g.hardware || {});
     if (!resolve) design = E;
     const eng = st.setEngine(E);
     for (const L of LAYERS) eng.setLayer(L.id, shownLayers[L.id]);
     eng.setExplode(explode);
-    track = E.order[0];
+    if (!keep || !E.order.includes(track)) track = E.order[0];
     th = E.cyl[0].fire - 30;
     const want = 60 / E.rpm;
     playI = PLAYS.reduce((bi, p, i) => (Math.abs(Math.log(p / want)) < Math.abs(Math.log(PLAYS[bi] / want)) ? i : bi), 0);
@@ -723,6 +743,7 @@ export function runLive() {
     }
   };
   const setTrack = (n) => {
+    if (track !== n) dispatchEvent(new CustomEvent('das:cylinder3d', {detail: {n}}));
     track = n;
     for (const b of $('order').children) b.setAttribute('aria-pressed', String(Number(b.dataset.n) === n));
     if (cut === 'Section') st.setCut('section', cylOf(n).z);
@@ -876,60 +897,10 @@ export function runLive() {
   };
 
   // orbit, zoom, pinch; a click that did not move picks a part
-  const ptrs = new Map();
-  let pinch0 = 0;
-  let down = null;
-  canvas.addEventListener('pointerdown', (e) => {
-    takeOver();
-    canvas.setPointerCapture(e.pointerId);
-    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    down = ptrs.size === 1 ? [e.clientX, e.clientY] : null;
-    canvas.classList.add('drag');
-    if (ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()];
-      pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    }
-  });
-  let hoverAt = null;
-  canvas.addEventListener('pointermove', (e) => {
-    if (!ptrs.has(e.pointerId)) {
-      if (e.pointerType === 'mouse') hoverAt = [e.clientX, e.clientY];
-      return;
-    }
-    const prev = ptrs.get(e.pointerId);
-    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 1) {
-      camTo.az -= (e.clientX - prev[0]) * 0.006;
-      camTo.el = clamp(camTo.el + (e.clientY - prev[1]) * 0.005, -0.2, 1.4);
-      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) {
-        down = null;
-        view = '';
-        refreshSegs();
-      }
-    } else if (ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch0 > 0) camTo.k = clamp(camTo.k * (pinch0 / d), 0.12, 1.8);
-      pinch0 = d;
-    }
-  });
-  const up = (e) => {
-    if (down && ptrs.size === 1 && E) select(st.pick(e.clientX, e.clientY));
-    down = null;
-    ptrs.delete(e.pointerId);
-    if (!ptrs.size) canvas.classList.remove('drag');
-    pinch0 = 0;
-  };
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', (e) => {
-    down = null;
-    up(e);
-  });
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    takeOver();
-    camTo.k = clamp(camTo.k * Math.exp(e.deltaY * 0.001), 0.12, 1.8);
-  }, {passive: false});
+  const rig = initRig({canvas, st, camTo, takeOver: () => takeOver(), ready: () => !!E, inspect: () => inspect, dragged: () => {
+    view = '';
+    refreshSegs();
+  }});
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input,select,textarea')) return;
     if (e.key === ' ') {
@@ -946,6 +917,7 @@ export function runLive() {
 
   // the part of the screen the overlay leaves free: the engine is centred and sized in it
   const freeArea = () => {
+    if (ws) return inspect.freeArea();
     // embedded: no panels, the whole frame is free
     if (embed) return {sx: 0, sy: 0, fill: 1, l: 0, rt: 0, t: 0, b: 0};
     const Wd = innerWidth;
@@ -962,6 +934,8 @@ export function runLive() {
     return {sx: (l - rt) / 2, sy: (t - b) / 2, fill: Math.max(Wd / fw, H / fh), l, rt, t, b};
   };
 
+  const drawFrame = (fa) => st.frame(th, {...cam, ...fa}, {track, cut: cut.toLowerCase()});
+
   // ------------------------------------------------------------ the loop
   let last = performance.now();
   let slow = 0;
@@ -976,9 +950,11 @@ export function runLive() {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     T += dt;
-    if (!tourOn && T - lastInput > IDLE && !busy()) startTour();
-    if (E && msg.hidden) {
-      if (!paused) th += dt * E.rpm * 6 * PLAYS[playI];
+    if (!ws && !tourOn && T - lastInput > IDLE && !busy()) startTour();
+    if (E && msg.hidden && !(inspect.idle(paused) && Math.abs(explodeTo - explode) < 1e-3)) {
+      // inside the console the crank turns with the console's own, so every view shows one instant
+      const at = clock?.();
+      if (!paused) th = at == null ? th + dt * E.rpm * 6 * PLAYS[playI] : E.cyl[0].fire - 360 + at;
       if (tourOn) {
         const u = T - tourT0;
         camTo.az += dt * 0.12;
@@ -999,16 +975,17 @@ export function runLive() {
         cam.target.lerp(goal, ease);
         if (!camTo.target && cam.target.distanceTo(goal) < 1e-4) cam.target = null;
       }
-      const ex = explode + (explodeTo - explode) * (1 - Math.exp(-dt * 4));
-      if (Math.abs(ex - explode) > 1e-4) {
+      // ends exactly where it was sent, so a closed engine is back on its own dimensions
+      const ex = calm || Math.abs(explodeTo - explode) < 1e-3 ? explodeTo : explode + (explodeTo - explode) * (1 - Math.exp(-dt * 4));
+      if (ex !== explode) {
         explode = ex;
         st.eng.setExplode(explode);
         st.markShadows();
         if (tourOn) $('explode').value = Math.round(explode * 100);
       }
       const fa = freeArea();
-      st.frame(th, {...cam, ...fa}, {track, cut: cut.toLowerCase()});
-      inspect.afterFrame();
+      drawFrame(fa);
+      inspect.afterFrame(fa);
       readouts();
       drawOverlay(fa);
       const rows = nowRows();
@@ -1017,14 +994,12 @@ export function runLive() {
         nw.hidden = !rows;
         if (rows) $('p-now').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
       }
-      if (hoverAt) {
-        canvas.style.cursor = st.pick(...hoverAt) ? 'pointer' : '';
-        hoverAt = null;
-      }
+      const over = rig.hover();
+      if (over) canvas.style.cursor = st.pick(...over) ? 'pointer' : '';
       frames++;
       if (dt > 0.034) slow += dt;
       if (frames > 120) {
-        if (slow > 2 && tier < TIERS.length - 1) {
+        if (auto && slow > 2 && tier < TIERS.length - 1) {
           tier++;
           applyTier();
         }
@@ -1056,9 +1031,37 @@ export function runLive() {
   };
   // the View panel: projection, drawing modes, section planes, station planes, cross-section, design comparison
   let design = null;
-  const busy = () => !!selected || st.tools.state.mode !== 'shaded' || Object.values(st.tools.state.planes).some(Boolean) || st.tools.hasBaseline;
+  const busy = () => !!selected || st.tools.state.mode !== 'shaded' || Object.values(st.tools.state.planes).some(Boolean) || st.tools.hasBaseline || inspect.busy;
   const inspect = initInspect({
-    st, app, side, takeOver: () => takeOver(), solved: () => !!E && msg.hidden, selected: () => selected, exploded: () => explode > 0.04,
+    st, app, side, right, top, canvas, cam, camTo, K0, ws, lab: 'PistonLab', takeOver: () => takeOver(), select,
+    layers: LAYERS, layerOn: (id) => shownLayers[id], setLayer, info: (id, meta) => partInfo(id, meta, E),
+    engine: () => ({id: current?.id, name: current?.name ?? 'Engine', sub: current?.sub ?? ''}), fidelity: () => E?.out.model_status?.fidelity_label,
+    geometry: 'representative. Bore, stroke, rods and layout as given; castings and accessories drawn round them.',
+    origin: (label) => {
+      if (/^(Bore|Stroke|Compression ratio|Cylinders|Firing order|Rod ratio|Crank speed|Speed|Air-fuel ratio|Spark|Burn duration|Intake opens|Max lift|Valves per cylinder|Fuel|Boost \(absolute\)|Intake temperature|Intake pressure|Overlap|Rocker ratio|Capacity|Swept volume|Injection starts|Intake valve lift|Intake lobe lift|Crank-pin angles)$/.test(label)) return 'Input';
+      return /estimate|limit|Wall/.test(label) ? 'Estimated' : 'Calculated';
+    },
+    home: () => VIEWS['3/4'], viewName: (v) => {
+      view = v;
+      refreshSegs();
+    },
+    explode: () => explodeTo, setExplode: (v) => {
+      explodeTo = v;
+      $('explode').value = Math.round(v * 100);
+      press('b-explode', v > 0.01);
+    }, reExplode: () => {
+      st.eng?.setExplode(explode);
+      st.markShadows();
+    },
+    render: (jx, jy, k) => {
+      const fa = freeArea();
+      drawFrame({...fa, sx: fa.sx * k + jx, sy: fa.sy * k + jy});
+    }, restore: () => fit(),
+    quality: {names: ['Ultra', 'High', 'Balanced', 'Low'], get: () => (auto ? 'auto' : tier), set: (q) => {
+      auto = q === 'auto';
+      tier = auto ? (coarse ? 2 : 1) : q;
+      applyTier();
+    }}, solved: () => !!E && msg.hidden, selected: () => selected, exploded: () => explode > 0.04,
     commands: () => [...GALLERY.map((g) => ({group: 'Engine', name: g.name, run: () => {
       takeOver();
       location.hash = `g=${g.id}`;
@@ -1080,10 +1083,30 @@ export function runLive() {
   });
   current = parseHash() || {...GALLERY[0], sub: GALLERY[0].car};
   renderEngines();
-  load(current).then(() => (calm ? takeOver() : startTour()));
+  load(current).then(() => (calm || ws ? takeOver() : startTour()));
   $('b-play').textContent = paused ? 'Play' : 'Pause';
   requestAnimationFrame(loop);
-  window.LIVE = {setTier: (n) => {
+  // the console's engine, solved again here with the same inputs
+  let sent = location.hash.includes('e=') ? JSON.stringify(custom?.body ?? null) : '';
+  const showConsoleEngine = (body, name) => {
+    const key = JSON.stringify(body);
+    if (key === sent) return;
+    sent = key;
+    takeOver();
+    const same = current?.id === 'custom' && E;
+    custom = {id: 'custom', name, sub: 'from the PistonLab console', body, hardware: {}};
+    overrides = {};
+    if (same) {
+      current = custom;
+      return load(custom, true);
+    }
+    return load(custom);
+  };
+  window.LIVE = {showConsoleEngine, setClock: (f) => (clock = f), inspect, ws, get th() {
+    return th;
+  }, get tier() {
+    return tier;
+  }, setTier: (n) => {
     tier = n;
     applyTier();
   }, photo: () => photo, refreshBOM: () => refreshBOM(), setOverride: (k, v) => {
@@ -1094,7 +1117,9 @@ export function runLive() {
     wearId = s.id;
     st.setWear(s.wear);
     renderWears();
-  }, setEnv: (n) => (st.setEnvironment(n), renderEnvs()), st, cam, camTo, get E() {
+  }, setEnv: (n) => (st.setEnvironment(n), renderEnvs()), st, cam, camTo, get J() {
+    return E;
+  }, get E() {
     return E;
   }, setTh: (v) => (th = v), setTrack, takeOver, select, setLayer, setExplode: (v) => {
     explodeTo = explode = v;

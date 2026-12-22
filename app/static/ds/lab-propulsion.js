@@ -15,14 +15,39 @@
   let linking = false;
   const link = (live) => {
     if (!live?.J || !P.result()) return;
-    live.showConsoleEngine?.(P.engine(), P.input(), `${P.label()} from the console`);
+    return live.showConsoleEngine(P.engine(), P.solvedInput(), `${P.label()} from the console`);
+  };
+  const table = () => Object.values(P.result()?.station_table ?? {});
+  const heat = (s) => s.stagnation_temperature_K ?? s.Tt_K;
+  const press = (s) => s.stagnation_pressure_Pa ?? s.Pt_Pa;
+  // Pick the console's station for a point of the 3D model: the one with the same total temperature and pressure
+  const follow = (q) => {
+    let best = null;
+    let d0 = 0.05;
+    for (const s of table()) {
+      const d = Math.abs(heat(s) / q.T - 1) + Math.abs(press(s) / q.p - 1);
+      if (d < d0) [d0, best] = [d, s];
+    }
+    if (!best) return;
+    linking = true;
+    P.setStation(best.station);
+    linking = false;
+  };
+  // a rotor or combustor picked in 3D: the station it delivers to is the first one behind it
+  const behind = (live) => {
+    const part = live.inspect.tree.selection.at(-1);
+    if (!part || !['rotor', 'combustor'].includes(part.layer)) return;
+    const {center} = live.st.focusOf(part.obj);
+    const i = live.J.stations.findIndex((s) => s.kind !== 'bypass' && s.z < center.z);
+    if (i < 0) return;
+    follow({T: live.J.stations[i].Tt, p: live.J.stations[i].Pt});
+    live.setStation(i);
   };
   // station numbers the solver uses, against the 3D model's station names
   const near = (live) => {
-    const s = P.result() && Object.values(P.result().station_table).find((x) => x.station === P.station());
+    const s = table().find((x) => x.station === P.station());
     if (!s || !live?.J) return;
-    const T = s.stagnation_temperature_K ?? s.Tt_K;
-    const p = s.stagnation_pressure_Pa ?? s.Pt_Pa;
+    const [T, p] = [heat(s), press(s)];
     let best = -1;
     let d0 = Infinity;
     live.J.stations.forEach((q, i) => {
@@ -40,9 +65,12 @@
       {id: 'engine', label: 'Engine', nodes: ['.viewer-panel']},
       {id: '3d', label: '3D', src: () => `/jet/3d/?embed=ws#g=${ENGINE[P.engine()] ?? 'cfm56'}`, poster: '/lab/home/jet-entry-wide.webp?v=2', title: 'The engine in 3D',
         onReady: (live, w) => {
-          link(live);
-          near(live);
-          w.addEventListener('das:pick', (e) => ws.select(e.detail?.name));
+          w.addEventListener('das:pick', (e) => {
+            if (e.detail) behind(live);
+            ws.select(e.detail?.name);
+          });
+          w.addEventListener('das:station3d', (e) => !linking && follow(e.detail));
+          return Promise.resolve(link(live)).then(() => near(live));
         }},
       tab('graphs', 'Graphs', 'graphsTab'),
       tab('compare', 'Engine comparison', 'compareTab', 'Studies'), tab('offdesign', 'Off-design', 'offDesignTab', 'Studies'), tab('mission', 'Mission', 'missionTab', 'Studies'),
@@ -59,6 +87,7 @@
     researchSplit: 'graphs',
     engine: () => P.label(),
     fidelity: () => P.result()?.model_status?.fidelity_label ?? 'Level 0: constant properties, ideal components',
+    changed: () => !!P.solvedInput() && JSON.stringify(P.input()) !== JSON.stringify(P.solvedInput()),
     solver: () => window.DAS_VERSION ?? '',
     warnings: () => [$('#warnings'), $('#advancedWarnings')],
     warningCount: () => (P.result()?.warnings ?? []).length,
@@ -84,8 +113,8 @@
         $('#presetSelect').dispatchEvent(new Event('change', {bubbles: true}));
       }}))),
     onSolved: (live) => {
-      link(live);
       attachFields();
+      return Promise.resolve(link(live)).then(() => live && near(live));
     },
   });
   const attachFields = () => window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => (i.name && !i.closest('.profile-tools') ? i.name : null)});

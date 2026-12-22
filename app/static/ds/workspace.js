@@ -490,13 +490,18 @@
         const poll = setInterval(() => {
           let live = null;
           try {
-            live = f.contentWindow.LIVE ?? f.contentWindow.MOTORS;
+            live = f.contentWindow.LIVE;
           } catch { /* not there yet */ }
           if (live && (live.J || live.ready || Date.now() - t0 > 8000)) {
             clearInterval(poll);
-            f.classList.add('ready');
-            wait.remove();
-            v.onReady?.(live, f.contentWindow);
+            f.dataset.up = '1';
+            // the cover stays until the model shows the console's own engine, not the one the page opens on
+            const own = Promise.resolve(v.onReady?.(live, f.contentWindow)).catch(() => {});
+            Promise.race([own, new Promise((go) => setTimeout(go, 8000))]).then(() => {
+              f.classList.add('ready');
+              if (v.frame === f) wait.remove();
+              restore3d();
+            });
           } else if (Date.now() - t0 > 30000) {
             clearInterval(poll);
             fail('The 3D model did not load.');
@@ -520,7 +525,16 @@
     }
     const live = () => {
       const v = views['3d'];
-      return v?.frame?.classList.contains('ready') ? v.frame.contentWindow.LIVE ?? v.frame.contentWindow.MOTORS : null;
+      return v?.frame?.dataset.up ? v.frame.contentWindow.LIVE : null;
+    };
+    // a project remembers how its 3D model was left: camera, cuts, drawing mode, hidden parts, how far it is opened
+    let view3d = null;
+    let owed = false;
+    const take3d = () => live()?.inspect?.capture() ?? view3d;
+    const restore3d = () => {
+      if (!owed || !view3d || !live()?.inspect) return;
+      owed = false;
+      live().inspect.restore(view3d);
     };
 
     // ---------------------------------------------------------------- state, undo, projects
@@ -576,7 +590,7 @@
     lScroll.addEventListener('click', later);
 
     const projects = () => store.get(`${K}projects`, []);
-    const record = (name, id) => ({schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, updated: Date.now(), state: cfg.state.get(), summary: cfg.results?.() ?? [], baseline});
+    const record = (name, id) => ({schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, updated: Date.now(), state: cfg.state.get(), summary: cfg.results?.() ?? [], baseline, view3d: take3d()});
     const write = (list) => {
       if (store.set(`${K}projects`, list)) return true;
       toast('This browser would not store the project (storage is full or blocked). Export it to a file instead.', [['Export file', exportFile]], 9000);
@@ -615,8 +629,11 @@
     const openProject = async (p) => {
       proj = {id: p.id ?? null, name: p.name};
       baseline = p.baseline ?? null;
+      view3d = p.view3d ?? null;
+      owed = !!view3d;
       store.set(`${K}baseline`, baseline);
       await apply1(JSON.stringify(p.state));
+      setTimeout(restore3d, 1500);
       hist = [snap()];
       at = 0;
       saved = p.id ? hist[0] : '';
@@ -642,7 +659,7 @@
       if (p.lab !== cfg.lab) throw new Error(`That is a ${LAB_NAMES[p.lab] ?? 'different'} project. Open it in that laboratory.`);
       const bad = cfg.state.check?.(p.state);
       if (bad) throw new Error(bad);
-      return {schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: null, name: String(p.name ?? 'Imported').slice(0, 80), state: p.state, summary: Array.isArray(p.summary) ? p.summary : [], baseline: p.baseline?.results ? p.baseline : null};
+      return {schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: null, name: String(p.name ?? 'Imported').slice(0, 80), state: p.state, summary: Array.isArray(p.summary) ? p.summary : [], baseline: p.baseline?.results ? p.baseline : null, view3d: ['az', 'el', 'k'].every((k) => Number.isFinite(p.view3d?.[k])) ? p.view3d : null};
     };
     const importFile = () => {
       const f = el('input', {type: 'file', accept: '.json,application/json'});
@@ -841,7 +858,7 @@
       meta.innerHTML = '';
       meta.append(el('b', {}, eng), el('span', {class: 'opt'}, cfg.fidelity()));
       sUnit.innerHTML = `Units <b>${units ? units.textContent.replace(/.*:\s*/, '') : 'SI'}</b>`;
-      sSolved.innerHTML = S.solved ? `Last solved <b>${S.solved.toLocaleTimeString('en-GB')}</b>` : 'Not solved yet';
+      sSolved.innerHTML = S.solved && cfg.changed?.() ? 'Inputs changed, <b>run to update</b>' : S.solved ? `Last solved <b>${S.solved.toLocaleTimeString('en-GB')}</b>` : 'Not solved yet';
       sFid.textContent = cfg.fidelity();
       sSel.innerHTML = '';
       sSel.append('Selected ', el('b', {}, S.selected));
@@ -851,6 +868,8 @@
       sWarn.hidden = !n;
       sWarn.textContent = `${n} ${n === 1 ? 'warning' : 'warnings'}`;
     };
+
+    if (cfg.changed) for (const k of ['input', 'change']) root.addEventListener(k, () => setTimeout(paint));
 
     // ---------------------------------------------------------------- finding things: links, tours and the palette
     function reveal(node) {
@@ -957,7 +976,7 @@
       later();
       paint();
       paintBaseline();
-      cfg.onSolved?.(live());
+      Promise.resolve(cfg.onSolved?.(live())).then(restore3d);
     });
     if (pill) new MutationObserver(paint).observe(pill, {childList: true, characterData: true, subtree: true});
     if (units) units.addEventListener('click', () => setTimeout(() => {
@@ -969,7 +988,7 @@
       select(name) {
         S.selected = name || 'Nothing selected';
         paint();
-      }, refresh: paint, state: () => ({hist: hist.length, at, proj, dirty: dirty(), baseline})};
+      }, refresh: paint, snapshot: () => cfg.state.get(), state: () => ({hist: hist.length, at, proj, dirty: dirty(), baseline})};
     window.WK = api;
     cfg.onMount?.(api);
     dispatchEvent(new CustomEvent('das:workspace'));

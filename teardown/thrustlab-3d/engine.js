@@ -15,7 +15,8 @@ import {alloy} from '../shared/alloys.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
-export const ACCENT = '#a78bfa';
+import {newHow, shares} from '../shared/explode.js';
+export const ACCENT = '#a99be0';
 
 export const LAYERS = [
   {id: 'casing', name: 'Thrust chamber and nozzle'},
@@ -965,7 +966,7 @@ export function buildEngine(R) {
   };
   // ------------------------------------------------------------ guide lines: dashed centre lines, as on an assembly
   // drawing, along the engine axis and each turbopump's shaft, and from the engine to where each pump went
-  const guideMat = new THREE.LineDashedMaterial({color: '#c4b5fd', dashSize: 0.05 * D, gapSize: 0.035 * D, transparent: true, opacity: 0, depthWrite: false});
+  const guideMat = new THREE.LineDashedMaterial({color: '#c9bff0', dashSize: 0.05 * D, gapSize: 0.035 * D, transparent: true, opacity: 0, depthWrite: false});
   const guides = new THREE.Group();
   guides.visible = false;
   root.add(guides);
@@ -996,13 +997,15 @@ export function buildEngine(R) {
     layer.stand.visible = shown.stand && !open;
   };
   const ease = (u) => u * u * (3 - 2 * u);
+  const how = newHow();
   const setExplode = (e) => {
     ex = e;
-    for (const {g, v, d} of explodable) {
-      const u = Math.min(1, Math.max(0, (e - d) / (1 - d)));
+    const at = how.mode === 'all' ? null : shares(explodable, e, how);
+    for (const [i, {g, v, d}] of explodable.entries()) {
+      const u = at ? at[i] : Math.min(1, Math.max(0, (e - d) / (1 - d)));
       g.position.copy(g.userData.base ??= g.position.clone()).addScaledVector(v, ease(u));
     }
-    guides.visible = e > 0.04;
+    guides.visible = e > 0.04 && how.mode === 'all';
     guideMat.opacity = Math.min(0.75, e * 2.5);
     for (const {t, l, zm} of radial) {
       const u = Math.min(1, Math.max(0, (e - 0.2) / 0.8));
@@ -1034,7 +1037,7 @@ export function buildEngine(R) {
     // how much further back the camera must sit: the opened assembly against the closed one (the stand excluded)
     return {center: box.getCenter(new V3()), radius, ratio: radius / r0};
   })();
-  return {root, update, setCut: () => null, setExplode, setLayer, glowers, layers: layer, info: {Tmin, Tmax}, explodeFit,
+  return {root, update, setCut: () => null, setExplode, explodable, explodeHow: how, setLayer, glowers, layers: layer, info: {Tmin, Tmax}, explodeFit,
     setGlowPass: (on) => {
       for (const m of flames) m.uniforms.uG.value = on ? 0.22 : 1;
     },

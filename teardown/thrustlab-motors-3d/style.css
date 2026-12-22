@@ -9,13 +9,13 @@
   --line-strong: rgba(255, 255, 255, 0.10);
   --line-emphasis: rgba(255, 255, 255, 0.18);
   --text: #f4f4f5;
-  --text-2: rgba(244, 244, 245, 0.62);
-  --text-3: rgba(244, 244, 245, 0.42);
-  --text-4: rgba(244, 244, 245, 0.26);
-  --accent: #a78bfa;
-  --accent-strong: #c4b5fd;
-  --accent-soft: rgba(167, 139, 250, 0.10);
-  --accent-line: rgba(167, 139, 250, 0.32);
+  --text-2: rgba(244, 244, 245, 0.74);
+  --text-3: rgba(244, 244, 245, 0.58);
+  --text-4: rgba(244, 244, 245, 0.42);
+  --accent: #a99be0;
+  --accent-strong: #c9bff0;
+  --accent-soft: rgba(169, 155, 224, 0.10);
+  --accent-line: rgba(169, 155, 224, 0.32);
   color-scheme: dark;
 }
 html, body { background: var(--bg); }
@@ -206,7 +206,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .legend { display: grid; grid-template-columns: 1fr 1fr; font-size: 10px; color: var(--ink-3, #8a8f98); margin: 6px 2px 4px; }
 .legend i { grid-column: 1 / -1; height: 8px; border-radius: 2px; margin-bottom: 3px; }
 .legend span:last-child { text-align: right; }
-#pane-cyc input[type=range], .envrow input[type=range] { accent-color: #e8923e; }
+#pane-cyc input[type=range], .envrow input[type=range] { accent-color: var(--accent); }
 
 /* motors page */
 .grp { margin: 10px 4px 4px; }
@@ -215,6 +215,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .tag { position: absolute; left: 0; top: 0; margin: -11px 0 0 8px; font: 500 11px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--accent-line); border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
 .tag::before { content: ""; position: absolute; left: -8px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
 .scrub { min-width: 280px; }
+.scrub output { min-width: 62px; text-align: right; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
 .cyl .note { margin: 8px 0 0; }
 @media (max-width: 700px) { .scrub { min-width: 0; flex: 1; } .bottom { left: 12px; right: 12px; transform: none; } }
 

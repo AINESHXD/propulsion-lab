@@ -1,16 +1,15 @@
 // ThrustLab 3D motors: the solid, hybrid and electric presets, each solved by its ThrustLab route and posed from the
 // solved burn. A solid grain burns back along the solver's web, a hybrid port opens along the solver's port
 // diameter, and the plume follows the solved thrust. Time runs through the burn; the scrubber holds any instant.
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
+// The stage, the pointer, the inspection tools and photo mode are the ones the liquid-engine viewer uses.
+import {createStage} from '../thrustlab-3d/stage.js';
+import {ENVIRONMENTS} from '../shared/environments.js';
+import {initInspect} from '../shared/inspect.js';
 import {initPhoto} from '../shared/photo.js';
-import {ENVIRONMENTS, backdrop} from '../shared/environments.js';
-import {ACCENT, buildElectric, buildHybrid, buildSolid, interp, materials} from './motors.js';
+import {initRig} from '../shared/rig.js';
+import {LAYERS, buildMotor, layerOf} from './model.js';
+import {ACCENT, interp} from './motors.js';
+import {Vector3} from 'three';
 
 const KEYS = {
   solid: ['propellant', 'segments', 'throat_diameter_m', 'area_ratio', 'divergence', 'half_angle_deg', 'altitude_m'],
@@ -24,60 +23,15 @@ const kN = (N) => (N >= 1e6 ? `${fmt(N / 1e6)} MN` : N >= 1e3 ? `${fmt(N / 1e3)}
 const MPa = (p) => `${fmt(p / 1e6)} MPa`;
 const mm = (m) => (m >= 1 ? `${fmt(m)} m` : `${fmt(m * 1000)} mm`);
 
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
 const app = document.getElementById('app');
 const canvas = el('canvas');
 canvas.id = 'gl';
 canvas.setAttribute('role', 'img');
-canvas.setAttribute('aria-label', 'Interactive 3D motor cutaway. Drag to orbit, scroll to zoom.');
+canvas.setAttribute('aria-label', 'Interactive 3D motor cutaway. Drag to orbit, scroll to zoom, click a part to inspect it.');
 app.appendChild(canvas);
-
-// ---------------------------------------------------------------- stage
-const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
-renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.3;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.VSMShadowMap;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(12 / 52)), 16 / 9, 0.01, 100);   // 52 mm equivalent, photo mode's default
-const E = ENVIRONMENTS.studio;
-const pm = new THREE.PMREMGenerator(renderer);
-scene.environment = pm.fromScene(E.build(), 0.02).texture;
-scene.environmentIntensity = 0.95;
-scene.background = backdrop(E.bg);
-const sun = new THREE.DirectionalLight(E.sun.color, E.sun.intensity);
-sun.position.set(-1.2, 3.2, 1.6);
-sun.castShadow = true;
-Object.assign(sun.shadow.camera, {left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 8});
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.radius = 10;
-sun.shadow.bias = -0.0004;
-scene.add(sun, new THREE.HemisphereLight('#dfe6ee', '#15171b', E.hemi));
-const rim = new THREE.DirectionalLight(E.rim.color, E.rim.intensity);
-rim.position.set(2.5, 1.2, -2.5);
-scene.add(rim);
-const shade = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4}));
-shade.rotation.x = -Math.PI / 2;
-shade.receiveShadow = true;
-const grid = new THREE.GridHelper(20, 200, '#2a2e35', '#1b1e23');
-grid.material.transparent = true;
-grid.material.opacity = 0.55;
-scene.add(shade, grid);
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.5, 0.95);
-composer.addPass(bloom);
-// depth of field for photo mode only, focused on the orbit target
-const bokeh = new BokehPass(scene, camera, {focus: 1, aperture: 0.002, maxblur: 0.012});
-bokeh.enabled = false;
-composer.addPass(bokeh);
-composer.addPass(new OutputPass());
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
-controls.minDistance = 0.4;
-controls.maxDistance = 8;
-controls.maxPolarAngle = Math.PI * 0.49;
-const mats = materials();
+const st = createStage({canvas, build: buildMotor});
 
 // ---------------------------------------------------------------- overlay
 const ui = el('div', 'ui');
@@ -93,145 +47,163 @@ ui.innerHTML = `
     </a>
     <div class="pl-title"><b id="t-name">Motor</b><span id="t-sub"></span></div>
     <div class="tools">
-      <div class="seg" role="group" aria-label="View">
-        <button id="b-cut" aria-pressed="true">Cutaway</button>
+      <div class="seg" role="group" aria-label="Camera view" id="g-view"></div>
+      <div class="seg" role="group" aria-label="Cutaway" id="g-cut"></div>
+      <div class="seg" role="group" aria-label="Overlays">
         <button id="b-explode" aria-pressed="false" title="Pull the parts apart">Explode</button>
-        <button id="b-labels" aria-pressed="false">Labels</button>
-        <button id="b-photo" title="Photo mode: camera presets, focal length, depth of field, high-resolution stills">Photo</button>
+        <button id="b-photo" title="Photo mode: presets, focal length, depth of field, high-resolution stills">Photo</button>
+        <button id="b-labels" aria-pressed="false" title="Name the main parts">Labels</button>
       </div>
       <a class="ghost" href="/thrust/3d/">Liquid engines</a>
       <a class="ghost" href="/thrust/">Console</a>
     </div>
   </header>
-  <nav class="pl-side panel" id="side" aria-label="Motors"><div id="list"></div><dl class="facts" id="facts"></dl></nav>
-  <section class="rightcol"><div class="panel cyl" aria-live="polite">
+  <nav class="pl-side panel" id="side" aria-label="Motors and parts">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-eng" aria-selected="true">Motors</button>
+      <button role="tab" id="tab-lay" aria-selected="false">Assembly</button>
+      <button role="tab" id="tab-view" aria-selected="false">View</button>
+    </div>
+    <div id="pane-eng"><div id="list"></div><dl class="facts" id="facts"></dl></div>
+    <div id="pane-lay" hidden>
+      <div class="lbl">Explode</div>
+      <input type="range" id="explode" min="0" max="100" value="0" aria-label="Pull the parts apart">
+      <div id="layers"></div>
+      <div class="lbl envlbl">Lighting</div>
+      <div class="quick" id="envs"></div>
+      <label class="envrow"><span class="lbl">Rotate</span><input type="range" id="env-rot" min="0" max="360" value="0" aria-label="Rotate the environment"></label>
+      <label class="envrow"><span class="lbl">Exposure</span><input type="range" id="env-exp" min="60" max="200" value="130" aria-label="Exposure"></label>
+    </div>
+  </nav>
+  <section class="rightcol" id="right"><div class="panel cyl">
     <div class="lbl" id="r-lbl">At this instant</div>
     <div class="stroke"><b id="r-t">0.00 s</b><span class="mono" id="r-state"></span></div>
     <div class="grid mono" id="r-grid"></div>
     <canvas class="chart" id="chart" aria-label="Solved curve with the current instant marked"></canvas>
     <p class="note" id="r-note"></p>
   </div>
-  <section class="panel part" id="pcard" hidden aria-live="polite" aria-label="Part">
-    <div class="phead"><div><div class="lbl">Part</div><b id="pc-name"></b></div><button class="x" id="pc-x" aria-label="Close the part card">&times;</button></div>
-    <div class="pbody"><p id="pc-text"></p><dl id="pc-rows"></dl></div>
-  </section></section>
-  <div class="bottom panel" id="bottom">
+  <section class="panel part" id="pcard" hidden aria-live="polite" aria-label="Part"></section></section>
+  <div class="bottom keep panel" id="bottom">
     <div class="play"><button id="b-play" aria-label="Pause">Pause</button></div>
-    <label class="speed scrub"><span class="lbl">Burn time</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time through the burn"></label>
+    <label class="speed scrub"><span class="lbl">Burn time</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time through the burn"><output class="mono" id="scrub-t">0 s</output></label>
   </div>
-  <div class="mobtabs"><button id="m-list" aria-expanded="false" aria-controls="side">Motors</button></div>
-  <div class="msg panel" id="msg" hidden></div>`;
+  <div class="mobtabs"><button id="m-eng" aria-expanded="false">Motors</button><button id="m-lay" aria-expanded="false">Assembly</button></div>
+  <div class="msg panel" id="msg" role="status" hidden></div>`;
 const $ = (id) => document.getElementById(id);
-window.MOTORS = {state: null, scene, camera, controls};
+const [side, right, top] = [$('side'), $('right'), ui.querySelector('.bar')];
+// ?embed=ws: inside the ThrustLab console, which has the inputs and the results
+const ws = new URLSearchParams(location.search).get('embed') === 'ws';
 
-// ---------------------------------------------------------------- motors
-const state = {kind: null, preset: null, res: null, model: null, t: 0, playing: true, cut: true, labels: false, explode: false, ex: 0, part: null, pt: null};
-window.MOTORS.state = state;
+// ---------------------------------------------------------------- picture quality
+const TIERS = [
+  {samples: 8, ao: true, shadow: 4096, pr: 3, glow: true, every: 1},
+  {samples: 4, ao: true, shadow: 2048, pr: 2, glow: true, every: 4},
+  {samples: 2, ao: false, shadow: 1024, pr: 1.5, glow: true, every: 12},
+  {samples: 0, ao: false, shadow: 1024, pr: 1, glow: false, every: 0},
+];
+const coarse = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
+let tier = coarse ? 2 : 1;
+let auto = true;
+const fit = () => st.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, TIERS[tier].pr));
+const applyTier = () => {
+  const {pr, every, ...q} = TIERS[tier];
+  st.setQuality(q);
+  st.setShadowEvery(every);
+  st.setHaze(tier < 3);
+  fit();
+};
+applyTier();
+addEventListener('resize', fit);
+
+// ---------------------------------------------------------------- state
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const state = {kind: null, preset: null, res: null, model: null, t: 0, playing: !calm, cut: 'Cutaway'};
+const VIEWS = {'3/4': {az: 1.88, el: 0.3}, Side: {az: Math.PI / 2, el: 0.05}, Nozzle: {az: Math.PI - 0.3, el: 0.12}, Top: {az: 1.8, el: 1.25}};
+const CUTS = ['Cutaway', 'Solid'];
+const K0 = 0.62;
+const cam = {...VIEWS['3/4'], k: K0, target: null};
+const camTo = {...cam};
+const shownLayers = Object.fromEntries(LAYERS.map((l) => [l.id, true]));
+let view = '3/4';
+let explode = 0;
+let explodeTo = 0;
+let selected = null;
+let labelsOn = false;
+let wall = 0;
 let presets = {solid: [], hybrid: [], electric: []};
-
-async function loadPresets() {
-  const get = (k) => fetch(`/thrust/${k}/presets`).then((r) => (r.ok ? r.json() : []));
-  const [solid, hybrid, electric] = await Promise.all([get('solid'), get('hybrid'), get('electric')]);
-  presets = {solid, hybrid, electric};
-  const list = $('list');
-  for (const [kind, title] of [['solid', 'Solid motors'], ['hybrid', 'Hybrid motors'], ['electric', 'Electric thrusters']]) {
-    list.appendChild(el('div', 'lbl grp', title));
-    for (const p of presets[kind]) {
-      const b = el('button', 'eng', `<b>${p.name}</b><small>${p.vehicle ?? ''}</small>`);
-      b.dataset.id = `${kind}:${p.id}`;
-      b.onclick = () => {
-        $('side').classList.remove('open');
-        $('m-list').setAttribute('aria-expanded', 'false');
-        select(kind, p);
-      };
-      list.appendChild(b);
-    }
-  }
-}
+const press = (id, on) => $(id).setAttribute('aria-pressed', String(on));
 
 function showMsg(text) {
   $('msg').hidden = !text;
   $('msg').textContent = text ?? '';
 }
 
-async function select(kind, p) {
-  history.replaceState(null, '', `#m=${kind}:${p.id}`);
+// ---------------------------------------------------------------- motors
+async function loadPresets() {
+  const get = async (k) => {
+    const r = await fetch(`/thrust/${k}/presets`);
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  };
+  const [solid, hybrid, electric] = await Promise.all([get('solid'), get('hybrid'), get('electric')]);
+  presets = {solid, hybrid, electric};
+  const list = $('list');
+  list.innerHTML = '';
+  for (const [kind, title] of [['solid', 'Solid motors'], ['hybrid', 'Hybrid motors'], ['electric', 'Electric thrusters']]) {
+    list.appendChild(el('div', 'lbl grp', title));
+    for (const p of presets[kind]) {
+      const b = el('button', 'eng', `<b>${p.name}</b><small>${p.vehicle ?? ''}</small>`);
+      b.dataset.id = `${kind}:${p.id}`;
+      b.onclick = () => {
+        side.classList.remove('open');
+        $('m-eng').setAttribute('aria-expanded', 'false');
+        load(kind, p);
+      };
+      list.appendChild(b);
+    }
+  }
+}
+
+let seq = 0;
+async function load(kind, p) {
+  const mine = ++seq;
+  const same = state.kind === kind && state.preset?.id === p.id;
+  if (p.id !== 'console') history.replaceState(null, '', `${location.search}#m=${kind}:${p.id}`);
   document.querySelectorAll('.eng').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === `${kind}:${p.id}`)));
-  showMsg(null);
+  if (!state.model) showMsg('Solving the motor');
   let res;
   try {
     const r = await fetch(`/thrust/${kind}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pick(p, KEYS[kind]))});
     res = await r.json();
     if (!r.ok) throw new Error(typeof res.detail === 'string' ? res.detail : `The ${kind} solver refused this motor (${r.status}).`);
   } catch (e) {
-    showMsg(`Could not solve ${p.name}: ${e.message}`);
+    if (mine === seq) showMsg(`Could not solve ${p.name}: ${e.message}`);
     return;
   }
-  Object.assign(state, {kind, preset: p, res, t: 0});
-  rebuild();
+  if (mine !== seq) return;
+  showMsg(null);
+  Object.assign(state, {kind, preset: p, res, t: same ? Math.min(state.t, res.burn_time_s ?? 0) : 0});
+  if (!same) {
+    camTo.target = null;
+    camTo.k = K0;
+  }
+  rebuild(same);
   facts();
 }
 
-function rebuild() {
-  const {kind, preset: p, res} = state;
-  if (state.model) {
-    scene.remove(state.holder);
-    state.model.root.traverse((o) => o.geometry?.dispose());
-  }
-  const m = kind === 'solid' ? buildSolid(p, res, mats, state.cut) : kind === 'hybrid' ? buildHybrid(p, res, mats, state.cut) : buildElectric(p, res, mats, state.cut);
-  if (kind === 'electric') m.root.rotation.y = Math.PI;              // fire toward the nozzle side like the others
-  m.root.traverse((o) => {
-    if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = o.receiveShadow = true;
-  });
-  // scale the motor to a common display length, lay it on its axis just above the floor, nozzle to the right
-  // frame the hardware, not the plume (Box3.setFromObject counts hidden meshes, so add the solids one by one)
-  m.root.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  m.root.traverse((o) => o.isMesh && !o.material.isShaderMaterial && box.expandByObject(o));
-  const size = box.getSize(new THREE.Vector3());
-  const s = 1.6 / Math.max(size.z, size.x * 2.2, 1e-6);
-  const holder = new THREE.Group();
-  holder.add(m.root);
-  holder.scale.setScalar(s);
-  holder.rotation.y = -Math.PI / 2;
-  const c = box.getCenter(new THREE.Vector3());
-  m.root.position.set(-c.x, -c.y, -c.z);
-  holder.position.y = (size.y / 2) * s + 0.001;                    // the stand's feet on the floor
-  scene.add(holder);
-  Object.assign(state, {model: m, holder, scale: s, extent: Math.max(size.z, size.x) * s, height: size.y * s});
-  const keep = state.part;
-  selectPart(null);
-  m.explode(state.ex);
-  holder.scale.setScalar(s / (1 + 0.3 * state.ex));
-  if (keep && state.lastKind === kind && state.lastId === p.id) selectPart(keep);
-  Object.assign(state, {lastKind: kind, lastId: p.id});
-  controls.target.set(0, holder.position.y, 0);
-  frame();
+function rebuild(keep = true) {
+  if (keep && selected) inspect.leaving();
+  select(null);
+  state.model = {kind: state.kind, preset: state.preset, res: state.res, cut: state.cut.toLowerCase()};
+  const eng = st.setEngine(state.model);
+  for (const L of LAYERS) eng.setLayer(L.id, shownLayers[L.id]);
+  eng.setExplode(explode);
+  const {kind, preset: p} = state;
   $('t-name').textContent = p.name;
-  $('t-sub').textContent = kind === 'electric' ? `${p.kind === 'hall' ? 'Hall' : 'Gridded ion'} thruster, ${p.vehicle}` : p.vehicle ?? '';
+  $('t-sub').textContent = kind === 'electric' ? `${p.kind === 'hall' ? 'Hall' : 'Gridded ion'} thruster${p.vehicle ? `, ${p.vehicle}` : ''}` : p.vehicle ?? '';
   $('bottom').hidden = kind === 'electric';
   drawLabels();
-}
-
-function frameDistance(free, hfov, vfov) {
-  free ??= document.body.classList.contains('photo') ? 0.8 : Math.max(0.45, (innerWidth - (innerWidth > 980 ? 640 : 40)) / innerWidth);
-  vfov ??= THREE.MathUtils.degToRad(camera.fov);
-  hfov ??= 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-  return Math.max(0.9, (state.extent * 1.25) / free / (2 * Math.tan(hfov / 2)), (state.height * 2.4) / (2 * Math.tan(vfov / 2)));
-}
-
-// back the camera off until the motor fills the gap between the side panels
-function frame() {
-  const free = Math.max(0.45, (innerWidth - (innerWidth > 980 ? 640 : 40)) / innerWidth);
-  const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-  const vfov = THREE.MathUtils.degToRad(camera.fov);
-  // width between the panels, and height between the top bar and the bottom panel
-  const d = frameDistance(free, hfov, vfov);
-  const dir = new THREE.Vector3(-0.22, 0.32, 1).normalize();
-  // chemical motors: aim a little downstream so the nozzle and the start of the plume sit in the open
-  if (state.kind !== 'electric') controls.target.x = state.extent * 0.12;
-  camera.position.copy(controls.target).addScaledVector(dir, d);
-  controls.maxDistance = d * 2.5;
+  inspect.solved();
 }
 
 function facts() {
@@ -313,267 +285,315 @@ function chart() {
   g.beginPath();
   g.arc(X(cx), Y(cy), 3.5, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = 'rgba(244,244,245,0.42)';
+  g.fillStyle = 'rgba(244,244,245,0.6)';
   g.font = '10px JetBrains Mono, monospace';
   g.fillText(kind === 'electric' ? `thrust vs voltage, ${Math.round(x0)}-${Math.round(pts[pts.length - 1][0])} V` : `thrust vs time, peak ${kN(y1 / 1.1)}`, 6, h - 3);
 }
 
 // ---------------------------------------------------------------- labels
+let labelEls = [];
 function drawLabels() {
   const box = $('labels');
   box.innerHTML = '';
-  if (!state.labels || !state.model) return;
-  state.labelEls = state.model.labels.map((l) => {
-    const d = el('span', 'tag', l.name);
-    box.appendChild(d);
-    return [d, l];
-  });
+  labelEls = labelsOn && st.eng ? st.eng.labels.map((l) => [box.appendChild(el('span', 'tag', l.name)), l]) : [];
 }
+const v = new Vector3();
 function placeLabels() {
-  if (!state.labels || !state.labelEls) return;
-  const v = new THREE.Vector3();
-  for (const [d, l] of state.labelEls) {
-    const at = state.model.labelAt(l);
-    d.hidden = !at;
-    if (!at) continue;
-    v.copy(at);
-    state.model.root.localToWorld(v);
-    v.project(camera);
-    d.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
-    d.hidden = v.z > 1;
+  for (const [d, l] of labelEls) {
+    const at = st.eng.labelAt(l);
+    if (at) v.copy(at).project(st.camera);
+    d.hidden = !at || Math.abs(v.z) > 1;
+    if (!d.hidden) d.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
   }
 }
 
 // ---------------------------------------------------------------- part inspector
-// Click a part (a click, not the end of an orbit drag) to name it, tint it and open its card. The card's figures come
-// from the preset and the solve; the live ones follow the burn.
-const ray = new THREE.Raycaster();
-const tint = new THREE.Color(ACCENT);
-const shown = (o) => {
-  for (let q = o; q; q = q.parent) if (!q.visible) return false;
-  return true;
+// The card's figures come from the preset and the solve; the live ones follow the burn.
+const partInfo = (id) => {
+  const I = st.eng?.partInfo(id) ?? {name: id, text: '', rows: []};
+  return {...I, layer: layerOf(id)};
 };
-function selectPart(id) {
-  if (state.tinted) for (const [m, mat] of state.tinted) m.material = mat;
-  state.tinted = null;
-  state.part = id;
+function select(hit) {
+  selected = hit;
+  st.highlight(hit?.obj ?? null);
   const card = $('pcard');
-  document.querySelector('.rightcol').classList.toggle('has-part', !!id);
-  if (!id || !state.model) {
-    card.hidden = true;
-    return;
+  card.hidden = !hit;
+  right.classList.toggle('has-part', !!hit);
+  if (hit) {
+    const I = partInfo(hit.id);
+    card.innerHTML = `<div class="phead"><div><div class="lbl">${esc(LAYERS.find((l) => l.id === I.layer).name)}</div><b>${esc(I.name)}</b></div><button class="x" id="p-close" aria-label="Close part details">&times;</button></div><div class="pbody"><p>${esc(I.text)}</p><dl>${I.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>`;
+    $('p-close').onclick = () => select(null);
+    inspect.card(card);
   }
-  state.tinted = [];
-  state.model.root.traverse((o) => {
-    if (o.isMesh && o.userData.part === id && !o.material.isShaderMaterial) {
-      const c = o.material.clone();
-      c.emissive = tint;
-      c.emissiveIntensity = 0.1;
-      state.tinted.push([o, o.material]);
-      o.material = c;
-    }
-  });
-  card.hidden = false;
-  partCard(true);
+  inspect.selected(hit);
 }
-function partCard(force = false) {
-  if (!state.part || !state.model) return;
-  const I = state.model.info(state.part, state.pt);
-  if (!I) return selectPart(null);
-  const html = I.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
-  if (!force && html === state.cardHtml) return;
-  state.cardHtml = html;
-  $('pc-name').textContent = I.name;
-  $('pc-text').textContent = I.text;
-  $('pc-rows').innerHTML = html;
+// the live figures change in place; a card whose rows change (the motor burns out) is written again
+function liveCard() {
+  if (!selected) return;
+  const dd = $('pcard').querySelectorAll('.pbody > dl > dd');
+  const {rows} = partInfo(selected.id);
+  if (dd.length !== rows.length) return select(selected);
+  rows.forEach(([, b], i) => dd[i].textContent !== String(b) && (dd[i].textContent = b));
 }
-let down = null;
-canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
-canvas.addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || !state.model) return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(state.model.root, true).find((h) => h.object.userData.part && shown(h.object));
-  selectPart(hit ? (hit.object.userData.part === state.part ? null : hit.object.userData.part) : null);
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (e.buttons || !state.model) return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(state.model.root, true).find((h) => h.object.userData.part && shown(h.object));
-  canvas.style.cursor = hit ? 'pointer' : '';
-});
-$('pc-x').onclick = () => selectPart(null);
-addEventListener('keydown', (e) => e.key === 'Escape' && selectPart(null));
 
 // ---------------------------------------------------------------- controls
-const toggle = (b, key, after) => (b.onclick = () => {
-  state[key] = !state[key];
-  b.setAttribute('aria-pressed', String(state[key]));
-  after();
-});
-toggle($('b-cut'), 'cut', () => state.model && rebuild());
-toggle($('b-labels'), 'labels', drawLabels);
-toggle($('b-explode'), 'explode', () => {});
-$('m-list').onclick = () => {
-  const open = $('side').classList.toggle('open');
-  $('m-list').setAttribute('aria-expanded', String(open));
+const segs = (id, items, get, set) => {
+  for (const it of items) {
+    const b = el('button', null, it);
+    b.onclick = () => {
+      set(it);
+      refreshSegs();
+    };
+    $(id).appendChild(b);
+  }
+  return () => {
+    for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.textContent === get()));
+  };
 };
-$('b-play').onclick = () => {
-  state.playing = !state.playing;
-  $('b-play').textContent = state.playing ? 'Pause' : 'Play';
-  $('b-play').setAttribute('aria-label', state.playing ? 'Pause' : 'Play');
+const setView = (name) => {
+  view = name;
+  Object.assign(camTo, VIEWS[name], {k: K0, target: null});
 };
+const setCut = (c) => {
+  state.cut = c;
+  if (state.model) rebuild();
+};
+const syncs = [segs('g-view', Object.keys(VIEWS), () => view, setView), segs('g-cut', CUTS, () => state.cut, setCut)];
+const refreshSegs = () => syncs.forEach((f) => f());
+refreshSegs();
+const tab = (which) => {
+  for (const k of ['eng', 'lay', 'view']) {
+    $(`tab-${k}`).setAttribute('aria-selected', String(which === k));
+    $(`pane-${k}`).hidden = which !== k;
+  }
+};
+const setExplode = (x) => {
+  explodeTo = x;
+  $('explode').value = Math.round(x * 100);
+  press('b-explode', x > 0.01);
+};
+$('b-explode').onclick = () => setExplode(explodeTo > 0.01 ? 0 : 1);
+$('explode').oninput = (e) => setExplode(e.target.value / 100);
+$('b-labels').onclick = () => {
+  labelsOn = !labelsOn;
+  press('b-labels', labelsOn);
+  drawLabels();
+};
+const setPlay = (on) => {
+  state.playing = on;
+  $('b-play').textContent = on ? 'Pause' : 'Play';
+  $('b-play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+};
+$('b-play').onclick = () => setPlay(!state.playing);
 $('scrub').oninput = (e) => {
-  state.playing = false;
-  $('b-play').textContent = 'Play';
+  setPlay(false);
   state.t = (e.target.value / 1000) * cycleLength();
+  showTime();
 };
+// the burn, and a little after it
 const cycleLength = () => (state.res?.burn_time_s ?? 1) * 1.15;
-
-function resize(reframe = true) {
-  const pr = Math.min(devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(pr);
-  renderer.setSize(innerWidth, innerHeight, false);
-  composer.setPixelRatio(pr);
-  composer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  if (state.model && reframe) frame();
+const showTime = () => {
+  $('scrub').value = String(Math.round((state.t / cycleLength()) * 1000));
+  const said = `${state.t.toFixed(cycleLength() < 20 ? 2 : 1)} s`;
+  $('scrub-t').textContent = state.t > (state.res?.burn_time_s ?? Infinity) ? 'Burnt out' : said;
+  $('scrub').setAttribute('aria-valuetext', said);
+};
+for (const [id, E] of Object.entries(ENVIRONMENTS)) {
+  const b = el('button', null, E.name);
+  b.onclick = () => {
+    st.setEnvironment(id);
+    for (const x of $('envs').children) x.setAttribute('aria-pressed', String(x === b));
+  };
+  b.setAttribute('aria-pressed', String(id === 'studio'));
+  $('envs').appendChild(b);
 }
-addEventListener('resize', () => resize());
-resize();
+$('env-rot').oninput = (e) => st.setEnvRotation((e.target.value * Math.PI) / 180);
+$('env-exp').oninput = (e) => st.setExposure(e.target.value / 100);
+const setLayer = (id, on) => {
+  shownLayers[id] = on;
+  st.eng?.setLayer(id, on);
+  st.markShadows();
+};
 
+// ---------------------------------------------------------------- framing and the inspection tools
+const freeArea = () => {
+  if (ws) return inspect.freeArea();
+  const [W, H] = [innerWidth, innerHeight];
+  const narrow = W <= 700;
+  const r = (e) => e.getBoundingClientRect();
+  const seen = (e) => !e.hidden && e.getClientRects().length > 0;
+  const l = !narrow && seen(side) ? r(side).right : 0;
+  const rt = narrow ? 0 : W - r(right).left;
+  const tp = r(top).bottom;
+  const b = narrow ? H - r(right).top : seen($('bottom')) ? H - r($('bottom')).top : 0;
+  return {sx: (l - rt) / 2, sy: (tp - b) / 2, fill: Math.max(W / Math.max(120, W - l - rt), H / Math.max(120, H - tp - b)), l, rt, t: tp, b};
+};
+const drawFrame = (fa) => {
+  // while it is open, frame the opened motor
+  const xf = st.eng.explodeFit;
+  const c = {...cam, ...fa};
+  if (explode > 1e-3) {
+    if (!cam.target) c.target = st.fit.center.clone().lerp(xf.center, explode);
+    c.k = cam.k * (1 + (Math.max(1, xf.ratio) - 1) * explode);
+  }
+  st.frame(state.t, c, {wall});
+};
+const restudio = () => {
+  st.setExposure($('env-exp').value / 100);
+  fit();
+};
+const INPUT = /^(Shape|Outer diameter|Length|Star tip \/ valley radius|Core diameter|Ends|Throat diameter|Area ratio|Half-angle|Inner diameter|Grain length|Oxidiser loaded|Oxidiser flow|Ambient|Discharge voltage|Discharge current|Beam voltage)$/;
+const noScale = () => (state.kind === 'electric' ? 'This thruster is drawn at schematic proportions, so there is no size to measure. Notes still work.' : '');
+const inspect = initInspect({
+  st, app, side, right, top, canvas, cam, camTo, K0, ws, lab: 'ThrustLab', takeOver: () => {}, select,
+  faces: {front: 'Forward', back: 'Nozzle'},
+  layers: LAYERS, layerOn: (id) => shownLayers[id], setLayer, info: partInfo,
+  engine: () => ({id: `${state.kind}-${state.preset?.id}`, name: state.preset?.name ?? 'Motor', sub: state.preset?.vehicle ?? ''}), fidelity: () => state.res?.model_status?.fidelity_label,
+  get geometry() {
+    return state.kind === 'electric' ? 'illustrative. Drawn at schematic proportions; the solver models performance, not dimensions.' : 'representative. Grain, throat and nozzle exit as given; case, closures and stand drawn to suit.';
+  },
+  origin: (label) => (INPUT.test(label) ? 'Input' : /drawn/.test(label) ? 'Estimated' : 'Calculated'),
+  unit: () => st.eng?.scale ?? 1, noScale, centre: () => ({x: 0, y: 0}),
+  home: () => VIEWS['3/4'], viewName: (n) => {
+    view = n;
+    refreshSegs();
+  },
+  explode: () => explodeTo, setExplode, reExplode: () => {
+    st.eng?.setExplode(explode);
+    st.markShadows();
+  },
+  render: (jx, jy, k) => {
+    const fa = freeArea();
+    drawFrame({...fa, sx: fa.sx * k + jx, sy: fa.sy * k + jy});
+  }, restore: fit,
+  quality: {names: ['Ultra', 'High', 'Balanced', 'Low'], get: () => (auto ? 'auto' : tier), set: (q) => {
+    auto = q === 'auto';
+    tier = auto ? (coarse ? 2 : 1) : q;
+    applyTier();
+  }}, solved: () => !!state.model, selected: () => selected, exploded: () => explode > 0.04,
+  commands: () => [...Object.entries(presets).flatMap(([kind, ps]) => ps.map((p) => ({group: 'Motor', name: p.name, run: () => load(kind, p)}))),
+    ...Object.keys(VIEWS).map((n) => ({group: 'Camera', name: n, run: () => {
+      setView(n);
+      refreshSegs();
+    }})), ...CUTS.map((c) => ({group: 'Cutaway', name: c, run: () => {
+      setCut(c);
+      refreshSegs();
+    }})), {group: 'View', name: 'Explode', run: () => $('b-explode').click()}, {group: 'View', name: 'Labels', run: () => $('b-labels').click()}, {group: 'View', name: 'Photo mode', run: () => $('b-photo').click()}],
+});
+for (const k of ['eng', 'lay', 'view']) $(`tab-${k}`).onclick = () => tab(k);
+for (const k of ['eng', 'lay']) $(`m-${k}`).onclick = () => {
+  const open = !(side.classList.contains('open') && !$(`pane-${k}`).hidden);
+  side.classList.toggle('open', open);
+  tab(k);
+  for (const j of ['eng', 'lay']) $(`m-${j}`).setAttribute('aria-expanded', String(open && j === k));
+};
+const rig = initRig({canvas, st, camTo, takeOver: () => {}, ready: () => !!state.model, inspect: () => inspect, dragged: () => {
+  view = '';
+  refreshSegs();
+}});
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,select,textarea')) return;
+  if (e.key === ' ' && state.kind !== 'electric') {
+    e.preventDefault();
+    if (!e.target.closest?.('button')) setPlay(!state.playing);
+  } else if (e.key === 'Escape') select(null);
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && state.kind !== 'electric') {
+    // one frame of the burn at a time
+    setPlay(false);
+    state.t = Math.min(cycleLength(), Math.max(0, state.t + (e.key === 'ArrowLeft' ? -1 : 1) * cycleLength() / 200));
+  }
+});
+const nozzle = () => {
+  const o = inspect.tree.parts.find((p) => ['nozzle', 'channel', 'grids'].includes(p.id))?.obj;
+  return o ? st.focusOf(o).center : st.fit.center.clone();
+};
+const photo = initPhoto({st, cam, camTo, app, name: () => `${state.kind}-${state.preset?.id ?? 'motor'}`, takeOver: () => setPlay(false),
+  presets: () => [{name: 'Hero 3/4', az: 1.9, el: 0.3, k: K0}, {name: 'Side', az: Math.PI / 2, el: 0.04, k: K0}, {name: 'Nozzle end', az: Math.PI - 0.4, el: 0.15, k: 0.5},
+    {name: 'Forward end', az: 0.45, el: 0.2, k: 0.55}, {name: 'Top down', az: 1.8, el: 1.3, k: 0.7}, {name: 'Close on the nozzle', az: 2.2, el: 0.2, k: 0.2, target: nozzle}],
+  renderFrame: (jx, jy) => st.frame(state.t, {...cam, sx: jx, sy: jy, fill: 1}, {wall}), restore: restudio});
+$('b-photo').onclick = () => (photo.active ? photo.leave() : photo.enter());
+
+// ---------------------------------------------------------------- the loop
 // a whole burn plays in about 12 s of wall time whatever its real length; the clock shows solver time
-let last = performance.now(), wall = 0, frameNo = 0;
+let last = performance.now();
+let frames = 0;
+let slow = 0;
 function tick(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  requestAnimationFrame(tick);
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
-  wall += dt;
-  if (state.model) {
-    if (state.kind !== 'electric' && state.playing) {
+  if (st.hold || !state.model || (inspect.idle(!state.playing) && Math.abs(explodeTo - explode) < 1e-3)) return;
+  if (state.playing) {
+    wall += dt;
+    if (state.kind !== 'electric') {
       state.t += (dt * cycleLength()) / 12;
       if (state.t > cycleLength()) state.t = 0;
-      $('scrub').value = String(Math.round((state.t / cycleLength()) * 1000));
+      showTime();
     }
-    const target = state.explode ? 1 : 0;
-    if (state.ex !== target) {
-      state.ex = target > state.ex ? Math.min(1, state.ex + dt / 0.9) : Math.max(0, state.ex - dt / 0.6);
-      state.model.explode(state.ex);
-      // shrink a little while open so the spread-out parts still fit between the panels
-      const k = state.ex < 0.5 ? 4 * state.ex ** 3 : 1 - (-2 * state.ex + 2) ** 3 / 2;
-      state.holder.scale.setScalar(state.scale / (1 + 0.3 * k));
-    }
-    const pt = state.model.pose(state.t, wall);
-    state.pt = pt;
-    if (state.part && (frameNo++ & 7) === 0) partCard();
-    readouts(pt);
+  }
+  const ease = calm ? 1 : 1 - Math.exp(-dt * 5);
+  for (const k of ['az', 'el', 'k']) cam[k] += (camTo[k] - cam[k]) * ease;
+  if (cam.target) {
+    const goal = camTo.target ?? st.fit.center;
+    cam.target.lerp(goal, ease);
+    if (!camTo.target && cam.target.distanceTo(goal) < 1e-4) cam.target = null;
+  }
+  const ex = Math.abs(explodeTo - explode) < 1e-3 ? explodeTo : explode + (explodeTo - explode) * (calm ? 1 : 1 - Math.exp(-dt * 4));
+  if (ex !== explode) {
+    explode = ex;
+    st.eng.setExplode(explode);
+    st.markShadows();
+  }
+  const fa = freeArea();
+  drawFrame(fa);
+  inspect.afterFrame(fa);
+  if ((frames & 7) === 0) liveCard();
+  if (!ws) {
+    readouts(state.model.pt);
     chart();
-    placeLabels();
   }
-  controls.update();
-  if (!stage.hold) {
-    if (bokeh.enabled) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
-    composer.render();
+  placeLabels();
+  const over = rig.hover();
+  if (over) canvas.style.cursor = st.pick(...over) ? 'pointer' : '';
+  if (dt > 0.034) slow += dt;
+  if (++frames > 120) {
+    if (auto && slow > 2 && tier < TIERS.length - 1) {
+      tier++;
+      applyTier();
+    }
+    frames = slow = 0;
   }
-  requestAnimationFrame(tick);
 }
 
-// ---------------------------------------------------------------- photo mode
-// The shared photo panel (teardown/shared/photo.js) drives a small stage adapter: focal length as a 35 mm-equivalent
-// field of view, exposure, environment rotation, depth of field, and a background that can be swapped to plain
-// black or white so the panel can pull a transparent still by difference matting.
-const bg = scene.background;
-const stage = {
-  renderer, hold: false,
-  get fit() {
-    return {center: controls.target.clone()};
-  },
-  setFocal(mm) {
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm));     // 24 mm frame height
-    camera.updateProjectionMatrix();
-  },
-  setExposure: (e) => (renderer.toneMappingExposure = e),
-  setEnvRotation: (a) => scene.environmentRotation.set(0, a, 0),
-  setDOF(on, ap = 0.3) {
-    bokeh.enabled = on;
-    bokeh.uniforms.aperture.value = 0.0004 + 0.006 * ap * ap;
-  },
-  resize(w, h) {
-    renderer.setPixelRatio(1);
-    renderer.setSize(w, h, false);
-    composer.setPixelRatio(1);
-    composer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  },
-  setTransparent(on, white = false) {
-    scene.background = on ? new THREE.Color(white ? '#ffffff' : '#000000') : bg;
-    shade.visible = grid.visible = !on;
-    // bloom spreads light over the background, which difference matting reads as a solid halo
-    bloom.enabled = !on;
-  },
+/** the console's motor: a preset as it stands, or the console's own inputs, which carry every size that is drawn */
+let sent = '';
+const setTime = (x) => {
+  setPlay(false);
+  state.t = Math.min(cycleLength(), Math.max(0, x));
+  showTime();
+  inspect.poke();
 };
-// camera presets: azimuth from the nozzle side round to the forward end, elevation, and distance as a share of the
-// framing distance (k = 0.62 is the default view)
-const camTo = {};
-let camBusy = false;
-const applyPreset = () => {
-  camBusy = false;
-  const T = camTo.target ?? controls.target;
-  controls.target.copy(T);
-  const d = (frameDistance() * camTo.k) / 0.62;
-  camera.position.set(T.x + d * Math.cos(camTo.el) * Math.cos(camTo.az), T.y + d * Math.sin(camTo.el), T.z + d * Math.cos(camTo.el) * Math.sin(camTo.az));
-  controls.update();
+const showConsoleEngine = (kind, input, name, preset) => {
+  const key = JSON.stringify([kind, input, preset]);
+  if (key === sent) return;
+  sent = key;
+  const p = presets[kind]?.find((x) => x.id === preset);
+  return load(kind, p ?? {...input, id: 'console', name});
 };
-const camProxy = new Proxy(camTo, {set(o, k, v) {
-  o[k] = v;
-  if (!camBusy) {
-    camBusy = true;
-    queueMicrotask(applyPreset);
-  }
-  return true;
-}});
-const photo = initPhoto({st: stage, cam: {}, camTo: camProxy, app, name: () => `${state.kind}-${state.preset?.id ?? 'motor'}`,
-  takeOver: () => {
-    state.playing = false;
-    $('b-play').textContent = 'Play';
-  },
-  presets: () => [{name: 'Hero 3/4', az: 1.35, el: 0.3, k: 0.62}, {name: 'Side', az: Math.PI / 2, el: 0.04, k: 0.62},
-    {name: 'Nozzle end', az: 0.35, el: 0.15, k: 0.5}, {name: 'Forward end', az: Math.PI - 0.45, el: 0.2, k: 0.55}, {name: 'Top down', az: Math.PI / 2, el: 1.3, k: 0.7},
-    {name: 'Close on the nozzle', az: 0.9, el: 0.2, k: 0.16, target: () => nozzleWorld()}],
-  renderFrame: (jx, jy) => {
-    const w = renderer.domElement.width, h = renderer.domElement.height;
-    camera.setViewOffset(w, h, jx, jy, w, h);
-    if (bokeh.enabled) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
-    composer.render();
-    camera.clearViewOffset();
-  },
-  restore: () => resize(false)});
-$('b-photo').onclick = () => (photo.active ? photo.leave() : photo.enter());
-// leaving photo mode (button, close or Escape) puts back the framed view and the default exposure and lighting
-new MutationObserver(() => {
-  const on = document.body.classList.contains('photo');
-  if (on === state.inPhoto) return;
-  state.inPhoto = on;
-  if (!on) {
-    renderer.toneMappingExposure = 1.3;
-    scene.environmentRotation.set(0, 0, 0);
-    frame();
-  }
-}).observe(document.body, {attributes: true, attributeFilter: ['class']});
-// the nozzle exit in world space (the electric thrusters: the exit plane), for the close-up preset
-function nozzleWorld() {
-  const b = new THREE.Box3();
-  state.model.root.traverse((o) => o.isMesh && ['nozzle', 'channel', 'grids'].includes(o.userData.part) && shown(o) && b.expandByObject(o));
-  return b.isEmpty() ? controls.target.clone() : b.getCenter(new THREE.Vector3());
-}
+window.LIVE = {inspect, ws, state, st, cam, camTo, setExplode, select, showConsoleEngine, setTime, rebuild, get J() {
+  return state.model;
+}, get tier() {
+  return tier;
+}, photo: () => photo};
 
-loadPresets().then(() => {
+const start = () => loadPresets().then(() => {
   const want = /#m=(\w+):([\w-]+)/.exec(location.hash);
   const kind = want && presets[want[1]] ? want[1] : 'solid';
-  const p = presets[kind].find((x) => x.id === want?.[2]) ?? presets[kind][0] ?? presets.solid[0];
-  if (p) select(kind, p);
-  else showMsg('The motor presets could not be loaded. Check the connection and reload.');
-}).catch(() => showMsg('The motor presets could not be loaded. Check the connection and reload.'));
+  return load(kind, presets[kind].find((x) => x.id === want?.[2]) ?? presets[kind][0]);
+}).catch(() => {
+  showMsg('The motor presets could not be loaded. Check the connection.');
+  $('msg').appendChild(Object.assign(el('button', 'ghost', 'Try again'), {onclick: start}));
+});
+setPlay(state.playing);
+start();
 requestAnimationFrame(tick);

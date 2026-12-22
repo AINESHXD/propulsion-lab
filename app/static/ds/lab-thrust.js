@@ -8,10 +8,10 @@
   const cur = () => T[T.family()];
   const card = (f, n) => ({node: $(`#${f}Results`).querySelectorAll(':scope > section.card')[n], mirror: `#${f}Results`});
   const res = (f, sel) => ({sel, mirror: `#${f}Results`});
-  const MOTORS = {solid: 'bates', hybrid: 'hybrid', electric: 'hall'};
+  const page = () => (T.family() === 'liquid' ? '/thrust/3d/' : '/thrust/3d/motors/');
   const src3d = () => {
     const f = T.family();
-    return f === 'liquid' ? `/thrust/3d/?embed=ws#g=${T.liquid.preset() ?? 'merlin1d'}` : `/thrust/3d/motors/?embed=ws#m=${f}:${cur().preset() ?? MOTORS[f]}`;
+    return f === 'liquid' ? `${page()}?embed=ws#g=${T.liquid.preset() ?? 'merlin1d'}` : `${page()}?embed=ws#m=${f}:${cur().preset() ?? 'first'}`;
   };
   let ws = null;
   const log = (lo, hi) => ({toValue: (v) => Math.exp(Math.log(lo) + (v / 1000) * Math.log(hi / lo)), fromValue: (x) => (1000 * Math.log(x / lo)) / Math.log(hi / lo)});
@@ -34,8 +34,9 @@
     views: [
       {id: 'flow', label: 'Exhaust flow', nodes: flow},
       {id: '3d', label: '3D', src: src3d, poster: '/lab/home/rocket-entry-wide.webp?v=2', title: 'The engine in 3D', onReady: (live, w) => {
-        link(live);
         w.addEventListener('das:pick', (e) => ws.select(e.detail?.name));
+        w.addEventListener('das:station3d', (e) => ws.select(`${e.detail.label}, ${Math.round(e.detail.T)} K`));
+        return link(live);
       }},
       {id: 'validation', label: 'Validation', nodes: ['#validation']},
       {id: 'method', label: 'Method and limits', group: 'Reference', doc: true, nodes: ['#methodology']},
@@ -88,29 +89,36 @@
       .concat([...document.querySelectorAll('.presets .preset')].filter((b) => !b.closest('[hidden]')).map((b) => ({group: 'Preset', name: b.textContent, run: () => b.click()}))),
     onSolved: (live) => link(live),
   });
-  let shown = '';
+  // the burn chart and the 3D motor show the same instant: the model's clock moves the cursor, a click moves the clock
+  setInterval(() => {
+    const m = ws.views['3d'].box.classList.contains('on') && ws.live()?.state;
+    if (m?.res?.burn_time_s) window.DASPlot.cursor('burn', Math.min(m.t, m.res.burn_time_s));
+  }, 100);
+  addEventListener('das:burn', (e) => ws.live()?.setTime?.(e.detail));
+  // liquids and the other three families have a viewer each: a change of family swaps the page in the frame
   function link(live) {
     const v = ws.views['3d'];
     if (!v.frame) return;
-    const want = src3d();
-    if (shown && want !== shown) {
-      const [p, h] = want.split('#');
-      if (v.frame.src.includes(p.split('?')[0]) && p.split('?')[0] === shown.split('?')[0]) v.frame.contentWindow.location.hash = h;
-      else {
-        v.frame.remove();
-        v.frame = null;
-        if (v.box.classList.contains('on')) ws.show('3d');
-      }
+    if (!v.frame.src.includes(`${page()}?`)) {
+      v.frame.remove();
+      v.frame = null;
+      if (v.box.classList.contains('on')) ws.show('3d');
+      return;
     }
-    shown = want;
-    if (T.family() === 'liquid' && live?.J) live.showConsoleEngine?.(T.liquid.input(), T.liquid.name(), T.liquid.preset());
+    if (!live?.showConsoleEngine) return;
+    const c = cur();
+    return T.family() === 'liquid' ? live.showConsoleEngine(c.input(), c.name(), c.preset()) : live.showConsoleEngine(T.family(), c.input(), c.name(), c.preset());
   }
   const sync = () => {
     ws.root.classList.toggle('fam-liquid', T.family() === 'liquid');
     if (T.family() !== 'liquid' && ws.layout.tab === 'cycle') ws.showTab('chart');
     ws.refresh();
   };
-  addEventListener('thrust:family', sync);
+  addEventListener('thrust:family', () => {
+    sync();
+    // a family solved before is not solved again on the way back to it, so its model is asked for here
+    if (cur()?.result()) link(ws.live());
+  });
   sync();
   window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => i.id || null, meta: {
     of: {def: 'Oxidiser mass flow over fuel mass flow.'}, pc: {def: 'Stagnation pressure in the combustion chamber.', ...log(...window.ThrustState.ranges.pc), digits: 3},

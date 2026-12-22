@@ -19,14 +19,14 @@ const NOISE = `
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   float fbm(vec3 p) { float a = 0.5; float s = 0.0; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }`;
-const FLAME_FS = `uniform sampler2D uRamp; uniform float uT, uZ0, uZ1, uV, uK, uS, uCell, uCells;
+const FLAME_FS = `uniform sampler2D uRamp; uniform float uT, uZ0, uZ1, uV, uK, uS, uG, uCell, uCells;
   varying vec3 vL; varying vec3 vN; varying vec3 vV;${NOISE}
   void main() {
     float u = clamp((uZ0 - vL.z) / (uZ0 - uZ1), 0.0, 1.0);
     vec3 q = vec3(vL.x, vL.y, vL.z + uT * uV * sign(uZ0 - uZ1)) / uK;
     float n = fbm(q);
     float edge = abs(dot(normalize(vN), normalize(vV)));
-    float a = uS * pow(edge, 1.3) * (0.25 + 1.3 * n * n) * smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.75, 1.0, u));
+    float a = uS * uG * pow(edge, 1.3) * (0.25 + 1.3 * n * n) * smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.75, 1.0, u));
     if (uCells > 0.5) {
       float d = max(0.0, abs(uZ0 - vL.z) / uCell);
       float band = pow(0.5 + 0.5 * cos(6.2831853 * d), 8.0);
@@ -74,9 +74,9 @@ function lathe(pts, seg = 72) {
 
 function flameMat(rgb, z0, z1, K) {
   return new THREE.ShaderMaterial({
-    uniforms: {uRamp: {value: ramp(rgb)}, uT: {value: 0}, uZ0: {value: z0}, uZ1: {value: z1}, uV: {value: 6 * K}, uK: {value: K}, uS: {value: 1},
+    uniforms: {uRamp: {value: ramp(rgb)}, uT: {value: 0}, uZ0: {value: z0}, uZ1: {value: z1}, uV: {value: 6 * K}, uK: {value: K}, uS: {value: 1}, uG: {value: 1},
       uCell: {value: 1}, uCells: {value: 0}},
-    vertexShader: VS, fragmentShader: FLAME_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: VS, fragmentShader: FLAME_FS, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
 }
 
@@ -113,10 +113,12 @@ export function rocketPlume({re, ze, colour, smoke = 0}) {
   core.renderOrder = 6;
   const smokeMat = new THREE.ShaderMaterial({
     uniforms: {uT: {value: 0}, uZ0: {value: ze}, uZ1: {value: ze - 28 * re}, uV: {value: 1.5 * re}, uK: {value: 1.6 * re}, uS: {value: 0}, uC: {value: new THREE.Color('#b9bcc2')}},
-    vertexShader: VS, fragmentShader: SMOKE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: VS, fragmentShader: SMOKE_FS, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide,
   });
   const smokeMesh = new THREE.Mesh(lathe([[re * 0.9, ze - 2 * re], [re * 1.6, ze - 7 * re], [re * 3.5, ze - 16 * re], [re * 5.5, ze - 28 * re]], 48), smokeMat);
   smokeMesh.renderOrder = 4;
+  smokeMesh.layers.set(2);
+  flame.userData.spark = core.userData.spark = true;
   group.add(smokeMesh, flame, core);
   let key = null;
   return {
@@ -163,6 +165,7 @@ export function beamPlume({kind, D, ro, ri}) {
     m.uniforms.uV.value = 3 * K;
     const mesh = new THREE.Mesh(lathe(pts, 72), m);
     mesh.renderOrder = 5;
+    mesh.userData.spark = true;
     group.add(mesh);
     return m;
   });

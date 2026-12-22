@@ -13,29 +13,38 @@
 //    proportions and say so. The plume brightness follows the solved beam power.
 import * as THREE from 'three';
 import {COLOURS, beamPlume, jetShape, rocketPlume} from './plume.js';
+import {alloy} from '../shared/alloys.js';
+import {newHow, shares} from '../shared/explode.js';
 import {horizontalStand, pedestalStand, standMaterials} from './stand.js';
 
-export const ACCENT = '#a78bfa';
+export const ACCENT = '#a99be0';
 const TAU = Math.PI * 2;
 
+/** each material carries the name the "Colour by material" view shows for it */
 export function materials() {
-  const M = (o) => new THREE.MeshStandardMaterial({side: THREE.DoubleSide, ...o});
+  const M = (alloy, o) => Object.assign(new THREE.MeshStandardMaterial({side: THREE.DoubleSide, ...o}), {userData: {alloy}});
+  const F = {side: THREE.FrontSide};                                  // closed solids, so a section can cap them
+  const metal = (id, name, repeat) => {
+    const m = alloy(id, {repeat, side: THREE.DoubleSide});
+    m.userData.alloy = name;
+    return m;
+  };
   return {
-    caseM: M({color: '#9aa1ab', metalness: 0.85, roughness: 0.42, envMapIntensity: 0.6}),
-    caseIn: M({color: '#3b3f46', metalness: 0.3, roughness: 0.8}),
-    dark: M({color: '#2a2d33', metalness: 0.7, roughness: 0.5}),
-    nozzle: M({color: '#2f3136', metalness: 0.55, roughness: 0.55}),
-    throat: M({color: '#6b4a3a', metalness: 0.2, roughness: 0.7}),
-    grainPBAN: M({color: '#8a7c6a', metalness: 0, roughness: 0.92}),
-    grainAPCP: M({color: '#6e6f73', metalness: 0.05, roughness: 0.85}),
-    grainKNSU: M({color: '#d8cfb8', metalness: 0, roughness: 0.75}),
-    paraffin: M({color: '#cdc6b2', metalness: 0, roughness: 0.7}),
-    htpb: M({color: '#3a3633', metalness: 0, roughness: 0.9}),
-    tank: M({color: '#c9ced6', metalness: 0.75, roughness: 0.32, envMapIntensity: 0.6}),
-    copper: M({color: '#b8734a', metalness: 0.9, roughness: 0.35}),
-    ceramic: M({color: '#cfcbc3', metalness: 0, roughness: 0.75}),
-    grid: M({color: '#55595f', metalness: 0.8, roughness: 0.4}),
-    burn: new THREE.MeshBasicMaterial({color: '#ff9a3c', side: THREE.DoubleSide, transparent: true, opacity: 0.9}),
+    caseM: metal('steel', 'Case metal', [24, 6]),
+    face: M('Case metal', {color: '#a9764f', metalness: 0.55, roughness: 0.5}),        // where the cutaway opens the metal
+    caseIn: M('Case lining', {color: '#3b3f46', metalness: 0.3, roughness: 0.8}),
+    dark: M('Housing', {color: '#2a2d33', metalness: 0.7, roughness: 0.5}),
+    nozzle: M('Nozzle liner', {color: '#2f3136', metalness: 0.35, roughness: 0.6}),
+    throat: M('Throat insert', {color: '#6b4a3a', metalness: 0.2, roughness: 0.7}),
+    grainPBAN: M('Propellant, PBAN composite', {color: '#8a7c6a', metalness: 0, roughness: 0.92, ...F}),
+    grainAPCP: M('Propellant, AP composite', {color: '#6e6f73', metalness: 0.05, roughness: 0.85, ...F}),
+    grainKNSU: M('Propellant, KN and sucrose', {color: '#d8cfb8', metalness: 0, roughness: 0.75, ...F}),
+    paraffin: M('Fuel, paraffin', {color: '#cdc6b2', metalness: 0, roughness: 0.7, ...F}),
+    htpb: M('Fuel, HTPB rubber', {color: '#3a3633', metalness: 0, roughness: 0.9, ...F}),
+    tank: metal('alMachined', 'Tank metal', [24, 12]),
+    copper: metal('bronze', 'Copper alloy', [12, 6]),
+    ceramic: M('Ceramic', {color: '#cfcbc3', metalness: 0, roughness: 0.75}),
+    grid: M('Grid and cathode metal', {color: '#55595f', metalness: 0.8, roughness: 0.4}),
   };
 }
 
@@ -46,6 +55,23 @@ export function materials() {
 function lathe(pts, cut, seg = 96) {
   const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg, cut ? Math.PI : 0, cut ? TAU * 0.75 : TAU);
   g.rotateX(Math.PI / 2);
+  return g;
+}
+
+/** the two faces the cutaway leaves on a wall between an outer and an inner profile, each a list of [r, z] */
+function cutFaces(outer, inner, mat) {
+  const g = new THREE.Group();
+  const s = new THREE.Shape([...outer, ...[...inner].reverse()].map(([r, z]) => new THREE.Vector2(r, z)));
+  for (const x of [0, 1]) {
+    const geo = new THREE.ShapeGeometry(s);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [r, z] = [p.getX(i), p.getY(i)];
+      p.setXYZ(i, x ? r : 0, x ? 0 : r, z);
+    }
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat));
+  }
   return g;
 }
 
@@ -63,6 +89,7 @@ function nozzleMesh(rc, rt, re, z0, half, t, mats, cut) {
   g.add(new THREE.Mesh(lathe(n.pts, cut), mats.nozzle));
   g.add(new THREE.Mesh(lathe(outer, cut), mats.dark));
   // throat insert ring
+  if (cut) g.add(cutFaces(outer, n.pts, mats.face));
   g.add(new THREE.Mesh(lathe([[rt * 1.35, n.zt + rt * 0.5], [rt, n.zt], [rt * 1.35, n.zt - rt * 0.6]], cut), mats.throat));
   return {group: g, ...n};
 }
@@ -160,6 +187,13 @@ function grainGeometry(seg, w, cut) {
   return g;
 }
 
+/** a new shape for a burning grain, and for the section cap drawn on it if there is one */
+function reshape(mesh, g) {
+  mesh.geometry.dispose();
+  mesh.geometry = g ?? new THREE.BufferGeometry();
+  for (const c of mesh.children) if (c.isMesh) c.geometry = mesh.geometry;
+}
+
 // ---------------------------------------------------------------- parts, explode and inspector plumbing
 const f3 = (v, d = 3) => (Math.abs(v) >= 1e4 ? v.toExponential(2) : Number(v.toPrecision(d)).toString());
 const N_ = (N) => (N >= 1e6 ? `${f3(N / 1e6)} MN` : N >= 1e3 ? `${f3(N / 1e3)} kN` : N >= 1 ? `${f3(N)} N` : `${f3(N * 1e3)} mN`);
@@ -182,6 +216,7 @@ function makeKit(root) {
   const moves = [];
   const offs = new Map();
   const hidden = [];
+  const how = newHow();
   let e = 0;
   return {
     add(id, obj, v = [0, 0, 0], parent = root) {
@@ -190,23 +225,30 @@ function makeKit(root) {
       });
       parent.add(obj);
       const V = new THREE.Vector3(...v);
-      if (V.lengthSq() > 0) moves.push({obj, base: obj.position.clone(), v: V});
+      if (V.lengthSq() > 0) {
+        obj.userData.base = obj.position.clone();
+        moves.push({g: obj, v: V});
+      }
+      if (id) obj.userData.pick = {id};
       if (id && !offs.has(id)) offs.set(id, V);
       return obj;
     },
     hideWhenOpen(...objs) {
       hidden.push(...objs);
     },
+    moves,
+    how,
     explode(x) {
       e = x;
-      const k = ease(x);
-      for (const m of moves) m.obj.position.copy(m.base).addScaledVector(m.v, k);
+      const u = shares(moves, x, how);
+      moves.forEach((m, i) => m.g.position.copy(m.g.userData.base).addScaledVector(m.v, ease(u[i])));
       for (const h of hidden) h.visible = x < 0.02;
     },
     /** where a label on this part sits now, or null if the part is hidden */
     labelAt(l) {
       if (e >= 0.02 && (l.part === 'stand' || l.part === 'loadcell' || l.part === 'wall' || l.part === 'cradle')) return null;
-      return l.at.clone().addScaledVector(offs.get(l.part) ?? new THREE.Vector3(), ease(e));
+      const i = moves.findIndex((m) => m.v === offs.get(l.part));
+      return i < 0 ? l.at.clone() : l.at.clone().addScaledVector(moves[i].v, ease(shares(moves, e, how)[i]));
     },
   };
 }
@@ -248,11 +290,13 @@ export function buildSolid(motor, res, mats, cut) {
   const casePts = [...dome, [R, zBot], [R * 0.55, zBot - R * 0.3]];
   const caseG = new THREE.Group();
   caseG.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM), new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
+  if (cut) caseG.add(cutFaces(casePts.map(([r, z]) => [r + t, z]), casePts, mats.face));
   K.add('case', caseG, [0, 2.6 * R, 0]);
   const rt = motor.throat_diameter_m / 2;
   const re = rt * Math.sqrt(motor.area_ratio);
   const noz = nozzleMesh(R * 0.55, rt, re, zBot - R * 0.3, motor.half_angle_deg ?? 15, t * 1.2, mats, cut);
-  noz.group.children[2].userData.part = 'throat';
+  noz.group.children.at(-1).userData.part = 'throat';
+  noz.group.children.at(-1).userData.pick = {id: 'throat'};
   const spread = 0.35 * R + 0.06 * Ltot / segs.length;
   K.add('nozzle', noz.group, [0, 0, -(1.6 * R + spread * segs.length / 2)]);
   // grains, fanned out along the axis when exploded
@@ -299,15 +343,14 @@ export function buildSolid(motor, res, mats, cut) {
       ...stand.labels,
     ],
     explode: (e) => K.explode(e),
-    labelAt: (l) => K.labelAt(l),
+    labelAt: (l) => K.labelAt(l), moves: K.moves, how: K.how, plume,
     pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.web_m - lastW) > 0.002 * segs[0].outer_diameter || (p.web_m === 0 && lastW !== 0)) {
         lastW = p.web_m;
         segs.forEach((s, i) => {
           const g = grainGeometry(s, p.web_m, cut);
-          grains[i].geometry.dispose();
-          grains[i].geometry = g ?? new THREE.BufferGeometry();
+          reshape(grains[i], g);
         });
       }
       plume.update({pc: p.chamber_pressure_Pa, pe: p.exit_pressure_Pa, pa: res.ambient_pressure_Pa, gamma: res.gamma, me: res.exit_mach,
@@ -353,6 +396,7 @@ export function buildHybrid(motor, res, mats, cut) {
   const casePts = [[R * 0.35, zTop + R * 0.15], [R, zTop], [R, zBot], [R * 0.6, zBot - R * 0.25]];
   const caseG = new THREE.Group();
   caseG.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM), new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
+  if (cut) caseG.add(cutFaces(casePts.map(([r, z]) => [r + t, z]), casePts, mats.face));
   K.add('case', caseG, [0, 2.6 * R, 0]);
   K.add('injector', new THREE.Mesh(lathe([[0, zTop - t], [R * 0.98, zTop - t], [R * 0.98, zTop - 3 * t], [0, zTop - 3 * t]], cut), mats.copper), [0, 0, 1.4 * R]);
   // fuel grain
@@ -383,7 +427,8 @@ export function buildHybrid(motor, res, mats, cut) {
   const rt = motor.throat_diameter_m / 2;
   const re = rt * Math.sqrt(motor.area_ratio);
   const noz = nozzleMesh(R * 0.6, rt, re, zBot - R * 0.25, 15, t * 1.2, mats, cut);
-  noz.group.children[2].userData.part = 'throat';
+  noz.group.children.at(-1).userData.part = 'throat';
+  noz.group.children.at(-1).userData.pick = {id: 'throat'};
   K.add('nozzle', noz.group, [0, 0, -1.8 * R]);
   const plume = rocketPlume({re, ze: noz.ze, colour: motor.propellants.includes('PARAFFIN') ? COLOURS.PARAFFIN : COLOURS.HTPB, smoke: 0.3});
   K.add('plume', plume.group);
@@ -408,13 +453,12 @@ export function buildHybrid(motor, res, mats, cut) {
       ...stand.labels,
     ],
     explode: (e) => K.explode(e),
-    labelAt: (l) => K.labelAt(l),
+    labelAt: (l) => K.labelAt(l), moves: K.moves, how: K.how, plume,
     pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.port_diameter_m - lastD) > 0.002 * R) {
         lastD = p.port_diameter_m;
-        grain.geometry.dispose();
-        grain.geometry = grainGeometry({...seg, core_diameter: p.port_diameter_m}, 0, cut) ?? new THREE.BufferGeometry();
+        reshape(grain, grainGeometry({...seg, core_diameter: p.port_diameter_m}, 0, cut));
       }
       plume.update({pc: p.chamber_pressure_Pa, pe: p.exit_pressure_Pa, pa: res.ambient_pressure_Pa, gamma: p.chamber_gamma ?? 1.2, me: p.exit_mach ?? 3,
         strength: time < tB ? Math.max(0.15, p.thrust_N / peakF) : 0, t: wall});
@@ -455,6 +499,10 @@ export function buildElectric(th, res, mats, cut) {
     const ro = D / 2, ri = D * 0.3, depth = D * 0.25;
     K.add('body', new THREE.Mesh(lathe([[ro * 1.35, 0.0], [ro * 1.35, -depth * 1.6], [ri * 0.6, -depth * 1.6], [ri * 0.6, 0.0]], cut), mats.dark));
     const ch = new THREE.Group();
+    if (cut) {
+      ch.add(cutFaces([[ro * 1.06, 0.002], [ro * 1.06, -depth]], [[ro, 0.002], [ro, -depth]], mats.ceramic));
+      ch.add(cutFaces([[ri, 0.002], [ri, -depth]], [[ri * 0.94, 0.002], [ri * 0.94, -depth]], mats.ceramic));
+    }
     ch.add(new THREE.Mesh(lathe([[ro, 0.002], [ro, -depth], [ro * 1.06, -depth], [ro * 1.06, 0.002]], cut), mats.ceramic),
       new THREE.Mesh(lathe([[ri, 0.002], [ri, -depth], [ri * 0.94, -depth], [ri * 0.94, 0.002]], cut), mats.ceramic));
     K.add('channel', ch, [0, 0, 0.9 * D]);
@@ -531,7 +579,7 @@ export function buildElectric(th, res, mats, cut) {
   return {
     root, duration: 0, labels,
     explode: (e) => K.explode(e),
-    labelAt: (l) => K.labelAt(l),
+    labelAt: (l) => K.labelAt(l), moves: K.moves, how: K.how, plume,
     pose(time, wall) {
       plume.update({strength: level, t: wall});
       return null;

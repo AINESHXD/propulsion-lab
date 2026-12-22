@@ -4,7 +4,7 @@
 // gradient so the interface reads over it; each environment tints it to match.
 //
 // Light units: the environment's emitters are in relative radiance (the studio's key soft box is 5.5); the directional
-// key light is in three's physically based units at exposure 1.3 under AgX. One exposure model for all four.
+// key light is in three's physically based units at exposure 1.3 under AgX. One exposure model for all of them.
 import * as THREE from 'three';
 
 const card = (s, w, h, pos, I, color = '#ffffff', look = new THREE.Vector3()) => {
@@ -17,6 +17,8 @@ const card = (s, w, h, pos, I, color = '#ffffff', look = new THREE.Vector3()) =>
 const dome = (s, color, r = 10) => s.add(new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), new THREE.MeshBasicMaterial({color, side: THREE.BackSide})));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// The first five are the lighting presets of the inspection tools. 'plain' ones are for looking at the hardware: glow
+// and heat haze are switched off, so nothing is brighter or softer than the surface itself.
 export const ENVIRONMENTS = {
   studio: {
     name: 'Studio',
@@ -36,6 +38,75 @@ export const ENVIRONMENTS = {
     sun: {color: '#fff8ee', intensity: 2.6},
     hemi: 0.3,
     rim: {color: '#cfdcf0', intensity: 1.3},
+  },
+  inspection: {
+    name: 'Inspection',
+    // a white light tent: broad, even light from every side, so shape reads without hot spots or lost shadows
+    plain: true,
+    build() {
+      const s = new THREE.Scene();
+      dome(s, '#8d9196');
+      card(s, 12, 12, V(0, 8, 0), 1.9);
+      for (const [x, z] of [[-8, 0], [8, 0], [0, 8], [0, -8]]) card(s, 9, 6, V(x, 1.5, z), 1.15);
+      card(s, 14, 14, V(0, -6, 0), 0.55);
+      return s;
+    },
+    bg: ['#24272b', '#1c1f22', '#15171a'],
+    sun: {color: '#ffffff', intensity: 1.1},
+    hemi: 0.8,
+    rim: {color: '#ffffff', intensity: 0.5},
+  },
+  contrast: {
+    name: 'High contrast',
+    // two hard strips in a black room: edges and surface errors stand out, recesses fall away
+    plain: true,
+    build() {
+      const s = new THREE.Scene();
+      dome(s, '#060708');
+      card(s, 1.0, 9, V(-6, 3.5, 3), 11);
+      card(s, 0.8, 9, V(6.5, 2, -3), 8);
+      card(s, 6, 0.8, V(0, 8, 0), 9);
+      return s;
+    },
+    bg: ['#0a0b0c', '#060708', '#030304'],
+    sun: {color: '#ffffff', intensity: 3.4},
+    hemi: 0.08,
+    rim: {color: '#ffffff', intensity: 1.8},
+  },
+  neutral: {
+    name: 'Neutral white',
+    // white backdrop and floor, uncoloured light: for documents and print
+    plain: true,
+    light: true,
+    build() {
+      const s = new THREE.Scene();
+      dome(s, '#8f9193');
+      card(s, 9, 6, V(0.5, 7.5, 1.2), 1.9);
+      card(s, 1.6, 8, V(-6.8, 2.2, -2.4), 1.8);
+      card(s, 1.6, 8, V(6.8, 2.2, 2.8), 1.8);
+      card(s, 14, 14, V(0, -6, 0), 0.8);
+      return s;
+    },
+    bg: ['#f4f5f6', '#e9ebed', '#d9dcdf'],
+    sun: {color: '#ffffff', intensity: 1.1},
+    hemi: 0.5,
+    rim: {color: '#ffffff', intensity: 0.4},
+  },
+  exhibition: {
+    name: 'Dark exhibition',
+    // one large soft box overhead in a dark hall, a thin cool edge light behind
+    build() {
+      const s = new THREE.Scene();
+      dome(s, '#0b0c0e');
+      card(s, 8, 3.2, V(0, 7.5, 0.5), 6.5, '#fffaf2');
+      card(s, 0.7, 8, V(5.5, 2.5, -5.5), 6, '#cfe0ff');
+      card(s, 14, 14, V(0, -6, 0), 0.05);
+      return s;
+    },
+    bg: ['#0a0b0d', '#07080a', '#040506'],
+    sun: {color: '#fff6e8', intensity: 2.0},
+    hemi: 0.12,
+    rim: {color: '#c3d6f5', intensity: 2.0},
   },
   testcell: {
     name: 'Test cell',

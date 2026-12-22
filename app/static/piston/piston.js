@@ -1468,6 +1468,7 @@ window.PistonLab = {
   input: readInputs,
   setMode,
   units: () => unit,
+  crank: () => animTheta,
 };
 
 export function startPiston() {

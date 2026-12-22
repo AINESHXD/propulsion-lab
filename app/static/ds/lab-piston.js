@@ -17,7 +17,7 @@
     const j = JSON.stringify(body());
     if (j === sent) return;
     sent = j;
-    live.showConsoleEngine?.(JSON.parse(j), 'Your engine');
+    return live.showConsoleEngine(JSON.parse(j), 'Your engine');
   };
   const FUEL = {gasoline: 'petrol', diesel: 'diesel', ethanol: 'ethanol', methanol: 'methanol'};
   const eng = () => {
@@ -36,8 +36,9 @@
         sent = JSON.stringify(body());
         return `/piston/3d/?embed=ws#e=${b64(body())}`;
       }, poster: '/lab/home/piston-entry-wide.webp?v=2', title: 'The engine in 3D', onReady: (live, w) => {
-        link(live);
+        live.setClock(P.crank);
         w.addEventListener('das:pick', (e) => ws.select(e.detail?.name));
+        return link(live);
       }},
       {id: 'diagrams', label: 'Cycle diagrams', fill: true, nodes: ['#diagramsCard']},
       {id: 'feasibility', label: 'Feasibility', nodes: ['#feasCard']},

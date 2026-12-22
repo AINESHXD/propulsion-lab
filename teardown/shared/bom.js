@@ -10,6 +10,8 @@ const ALLOY_NAME = {
   cordierite: 'Cordierite ceramic', glass: 'Glass', coolPanel: 'Copper alloy, regeneratively cooled',
 };
 
+export const alloyName = (id) => ALLOY_NAME[id] ?? id;
+
 /** rows: [{key, name, layer, qty, material, hit}], sorted by layer then name */
 export function buildBOM(root, info, layerName) {
   const rows = new Map();

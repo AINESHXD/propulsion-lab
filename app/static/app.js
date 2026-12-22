@@ -262,6 +262,7 @@ let selectedEngine = "turbojet";
 let currentPresetInput = { ...defaultInput };
 let presetCatalog = [];
 let lastResult = null;
+let lastInputs = null; // the inputs lastResult was solved from
 let lastSweepPayload = null;
 let activeStation = null;
 let engineViewerHitRegions = [];
@@ -679,6 +680,7 @@ window.PropulsionLab = {
   engine: () => selectedEngine,
   label: () => engineLabels[selectedEngine],
   result: () => lastResult,
+  solvedInput: () => (lastResult ? lastInputs : null),
   input: () => (selectedEngine === "turbojet" ? readFormInput() : readAdvancedInput()),
   station: () => activeStation,
   setStation: (n) => setActiveStation(n),
@@ -1812,6 +1814,7 @@ async function runAdvancedSimulation() {
   // A newer run, or an engine switch, happened while this one was in flight: drop the stale result.
   if (seq !== cycleRunSeq) return undefined;
   lastResult = result;
+  lastInputs = inputs;
   updateAdvancedMetrics(result);
   updateAdvancedWarnings([...cautions, ...(result.warnings || [])]);
   fillStationTable(advancedStationTableBody, result.station_table);
@@ -1871,6 +1874,7 @@ async function runSimulation() {
   const result = await postJson("/simulate/turbojet", inputs);
   if (seq !== cycleRunSeq) return undefined;
   lastResult = result;
+  lastInputs = inputs;
   updateMetrics(result);
   updateWarnings([...cautions, ...(result.warnings || [])]);
   updateNozzlePanel(result);

@@ -150,6 +150,84 @@ const results = [];
       await p.waitForTimeout(450);
       return (await w()) > was || 'width unchanged';
     });
+    // the 3D model in the workspace: it shows the console's engine, and a pick in either shows in the other
+    const V = (f, a) => p.evaluate(f, a);
+    await t('the 3D view opens on this engine', async () => {
+      await V(() => window.WK.show('3d'));
+      await p.waitForSelector('.wk-frame.ready', {timeout: 20000});
+      await p.waitForTimeout(400);
+      return V(() => window.WK.live().inspect.tree.parts.length > 20 && document.querySelector('.wk-frame').contentDocument.body.classList.contains('ws'));
+    });
+    await t('a part picked in 3D is named in the status bar', async () => {
+      const n = await V(() => {
+        const T = window.WK.live().inspect.tree;
+        const x = T.parts.find((q) => ['rotor', 'crank'].includes(q.layer)) ?? T.parts[3];
+        T.set([x]);
+        return x.name;
+      });
+      return V((k) => window.WK.root.innerText.includes(k) || k, n);
+    });
+    if (lab === 'propulsion') await t('inputs not yet run are called out, and the model keeps to the solved ones', async () => {
+      const r = await V(() => [document.querySelector('.wk-status').innerText.includes('run to update'), window.WK.live().J.stations[0].Tt, window.PropulsionLab.result().station_table['2'] ? Object.values(window.PropulsionLab.result().station_table)[0] : null]);
+      return (r[0] && Math.abs(r[1] - r[2].stagnation_temperature_K) < 0.5) || r;
+    });
+    if (lab === 'propulsion') await t('stations follow each other between the table and the model', async () => {
+      const r = await V(async () => {
+        const live = window.WK.live();
+        const wait = () => new Promise((go) => setTimeout(go, 80));
+        const S = live.J.stations;
+        const out = [];
+        window.PropulsionLab.setStation(3);
+        await wait();
+        out.push(live.inspect && S[live.station].label);
+        live.setStation(S.findIndex((q) => /turbine/i.test(q.label) && /exit/i.test(q.label)));
+        await wait();
+        out.push(window.PropulsionLab.station());
+        return out;
+      });
+      return (/compressor/i.test(r[0]) && r[1] >= 4) || r;
+    });
+    if (lab === 'piston') await t('the 3D crank turns with the console', () => V(async () => {
+      const live = window.WK.live();
+      await new Promise((go) => setTimeout(go, 200));
+      const d = (live.th - (live.E.cyl[0].fire - 360) - window.PistonLab.crank()) % 720;
+      return Math.min(Math.abs(d), 720 - Math.abs(d)) < 12 || d;
+    }));
+    if (lab === 'thrust') await t('another family opens its own model, and its clock moves the burn chart', async () => {
+      await V(() => document.querySelector('.etype[data-family=solid]').click());
+      await p.waitForFunction(() => window.WK.live()?.state?.kind === 'solid' && !!document.querySelector('.wk-frame.ready'), null, {timeout: 12000});
+      await V(() => window.WK.showTab('chart'));
+      await p.waitForTimeout(500);
+      const r = await V(async () => {
+        dispatchEvent(new CustomEvent('das:burn', {detail: 40}));
+        await new Promise((go) => setTimeout(go, 300));
+        return [window.WK.live().state.t, window.DASPlot.get(document.querySelector('#sChart')).t];
+      });
+      await V(() => document.querySelector('.etype[data-family=liquid]').click());
+      await p.waitForFunction(() => window.WK.live()?.J && !window.WK.live().state && !!document.querySelector('.wk-frame.ready'), null, {timeout: 12000});
+      return (r[0] === 40 && r[1] === 40) || r;
+    });
+    await t('a project keeps how its model was left', async () => {
+      const r = await V(async () => {
+        const live = window.WK.live();
+        const wait = (n) => new Promise((go) => setTimeout(go, n));
+        await wait(600);
+        live.inspect.setMode('neutral');
+        live.inspect.setPlane('x', {t: 0.4});
+        const rec = {app: 'DAS LABS', schema: 1, lab: location.pathname.includes('piston') ? 'piston' : location.pathname.includes('thrust') ? 'thrust' : 'propulsion', state: null, view3d: live.inspect.capture()};
+        const cfg = window.WK.state().hist;
+        live.inspect.setMode('shaded');
+        live.inspect.setPlane('x', null);
+        rec.state = window.WK.snapshot();
+        await window.WK.openProject(window.WK.check(JSON.stringify(rec)));
+        await wait(2500);
+        const c = live.inspect.capture();
+        live.inspect.setMode('shaded');
+        live.inspect.setPlane('x', null);
+        return [c.mode, c.planes.x?.t, cfg > 0];
+      });
+      return (r[0] === 'neutral' && Math.abs(r[1] - 0.4) < 1e-9) || r;
+    });
     await t('projects: save, reload, still listed', async () => {
       await p.evaluate(() => localStorage.length);
       await p.keyboard.press('Control+s');

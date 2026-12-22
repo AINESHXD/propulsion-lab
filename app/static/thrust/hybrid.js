@@ -102,7 +102,7 @@
     const f = mode === "f", title = f ? "Thrust and chamber pressure" : "Mixture ratio and oxidiser flux";
     const A = f ? ["Thrust", fu, (q) => q.thrust_N / fk] : ["Mixture ratio, O/F", "", (q) => q.mixture_ratio];
     const B = f ? ["Chamber pressure", "MPa", (q) => q.chamber_pressure_Pa / 1e6] : ["Oxidiser flux", "kg/(m\u00b2 s)", (q) => q.ox_flux_kg_m2_s];
-    window.DASPlot.draw($("hChart"), { title, x: { label: "Time", unit: "s" }, y: [A, B].map(([label, unit]) => ({ label, unit, zero: true })),
+    window.DASPlot.draw($("hChart"), { title, x: { label: "Time", unit: "s" }, link: "burn", onPick: (t) => dispatchEvent(new CustomEvent("das:burn", { detail: t })), y: [A, B].map(([label, unit]) => ({ label, unit, zero: true })),
       series: [A, B].map(([name, , get], axis) => ({ name, axis, color: axis ? "var(--c-torque)" : "var(--accent)", pts: c.map((q) => [q.time_s, get(q)]) })) });
     $("hChartTitle").textContent = title;
   }

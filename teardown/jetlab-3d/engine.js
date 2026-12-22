@@ -14,7 +14,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
-export const ACCENT = '#7ba7eb';
+import {newHow, shares} from '../shared/explode.js';
+export const ACCENT = '#8cb8e8';
 
 export const LAYERS = [
   {id: 'nacelle', name: 'Nacelle and cowls'},
@@ -2307,8 +2308,11 @@ export function buildEngine(J) {
   const qx = new THREE.Quaternion();
   const zA = new V3(0, 0, 1);
   const one = new V3(1, 1, 1);
+  const how = newHow();
   const setExplode = (e) => {
-    for (const {g, v} of explodable) g.position.copy(v).multiplyScalar(e);
+    const u = shares(explodable, e, how);
+    explodable.forEach(({g, v}, i) => g.position.copy(v).multiplyScalar(u[i]));
+    if (how.mode === 'one') e = 0;
     // blade rows lift radially out of their disc slots, so the roots show
     const lift = Math.max(0, e - 0.15) * 0.06 * D;
     for (const R of radialRows) {
@@ -2405,7 +2409,7 @@ export function buildEngine(J) {
     }
   }
 
-  return {root, update, setCut, setExplode, setLayer, glowers, layers: layer, info: {Tmin, Tmax},
+  return {root, update, setCut, setExplode, explodable, explodeHow: how, setLayer, glowers, layers: layer, info: {Tmin, Tmax},
     // the glow pass sees large flames at a third of their strength, so their bloom does not spill past the casings
     setGlowPass: (on) => {
       for (const m of flames) m.uniforms.uG.value = on ? 0.35 : 1;

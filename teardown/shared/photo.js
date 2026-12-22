@@ -5,6 +5,73 @@
 //
 // ctx: {st, cam, camTo, app, takeOver, presets: [{name, az, el, k, target?: () => Vector3}], renderFrame(jx, jy, fill),
 //       restore(), name()}
+const halton = (i, b) => {
+  let f = 1;
+  let r = 0;
+  while (i > 0) {
+    f /= b;
+    r += f * (i % b);
+    i = Math.floor(i / b);
+  }
+  return r;
+};
+/**
+ * One still of w x h: n frames, each shifted by a sub-pixel offset from a Halton sequence, averaged. bg is 'scene', or
+ * 'clear' and 'white' for the engine alone. The post-processing chain does not carry alpha, so a cut-out is pulled by
+ * difference matting: each sample is rendered over black and over white; where the two agree the pixel is opaque, and
+ * the background's own difference sets full transparency. The caller puts its own size back afterwards.
+ */
+export async function renderStill({st, w, h, n, bg, draw, progress}) {
+  const alpha = bg !== 'scene';
+  const c2 = document.createElement('canvas');
+  c2.width = w;
+  c2.height = h;
+  const g = c2.getContext('2d', {willReadFrequently: true});
+  const acc = new Uint16Array(w * h * 4);
+  const accW = alpha ? new Uint16Array(w * h * 4) : null;
+  const grab = (into) => {
+    g.clearRect(0, 0, w, h);
+    g.drawImage(st.renderer.domElement, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    for (let j = 0; j < d.length; j++) into[j] += d[j];
+  };
+  const held = st.hold;
+  st.hold = true;
+  st.resize(w, h, 1);
+  try {
+    for (let i = 0; i < n; i++) {
+      const jx = halton(i + 1, 2) - 0.5;
+      const jy = halton(i + 1, 3) - 0.5;
+      if (alpha) st.setTransparent(true, false);
+      draw(jx, jy);
+      grab(acc);
+      if (alpha) {
+        st.setTransparent(true, true);
+        draw(jx, jy);
+        grab(accW);
+      }
+      progress?.(i + 1);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  } finally {
+    st.setTransparent(false);
+    st.hold = held;
+  }
+  const img = g.createImageData(w, h);
+  if (alpha) {
+    const diff = (j) => (accW[j] + accW[j + 1] + accW[j + 2] - acc[j] - acc[j + 1] - acc[j + 2]) / 3;
+    let dmax = 1;
+    for (let j = 0; j < acc.length; j += 4) dmax = Math.max(dmax, diff(j));
+    for (let j = 0; j < acc.length; j += 4) {
+      const a = Math.min(1, Math.max(0, 1 - diff(j) / dmax));
+      for (let c = 0; c < 3; c++) img.data[j + c] = a > 0.004 ? Math.min(255, acc[j + c] / n / a) : 0;
+      img.data[j + 3] = 255 * a;
+    }
+  } else for (let j = 0; j < acc.length; j++) img.data[j] = acc[j] / n;
+  g.putImageData(img, 0, 0);
+  return c2;
+}
+
 export function initPhoto(ctx) {
   const {st, cam, camTo, app} = ctx;
   const el = (tag, cls, html) => {
@@ -100,17 +167,6 @@ export function initPhoto(ctx) {
   renderSizes();
   $('ph-n').oninput = (e) => ($('ph-n-v').textContent = e.target.value);
 
-  // the still: N frames at the export size, each shifted by a sub-pixel offset from a Halton sequence, averaged
-  const halton = (i, b) => {
-    let f = 1;
-    let r = 0;
-    while (i > 0) {
-      f /= b;
-      r += f * (i % b);
-      i = Math.floor(i / b);
-    }
-    return r;
-  };
   let rendering = false;
   $('ph-go').onclick = async () => {
     if (rendering) return;
@@ -119,52 +175,8 @@ export function initPhoto(ctx) {
     const n = Number($('ph-n').value);
     const alpha = $('ph-alpha').checked;
     const stat = $('ph-stat');
-    st.hold = true;
-    st.resize(w, h, 1);
-    const c2 = document.createElement('canvas');
-    c2.width = w;
-    c2.height = h;
-    const g = c2.getContext('2d', {willReadFrequently: true});
-    // the post-processing chain does not carry alpha, so a transparent still is pulled by difference matting: each
-    // sample is rendered over black and over white; where the two agree the pixel is opaque, and the background's
-    // own difference sets full transparency
-    const acc = new Uint16Array(w * h * 4);
-    const accW = alpha ? new Uint16Array(w * h * 4) : null;
-    const grab = (into) => {
-      g.clearRect(0, 0, w, h);
-      g.drawImage(st.renderer.domElement, 0, 0, w, h);
-      const d = g.getImageData(0, 0, w, h).data;
-      for (let j = 0; j < d.length; j++) into[j] += d[j];
-    };
     try {
-      for (let i = 0; i < n; i++) {
-        const jx = halton(i + 1, 2) - 0.5;
-        const jy = halton(i + 1, 3) - 0.5;
-        if (alpha) {
-          st.setTransparent(true, false);
-          ctx.renderFrame(jx, jy);
-          grab(acc);
-          st.setTransparent(true, true);
-          ctx.renderFrame(jx, jy);
-          grab(accW);
-        } else {
-          ctx.renderFrame(jx, jy);
-          grab(acc);
-        }
-        stat.textContent = `Sample ${i + 1} of ${n} at ${w} x ${h}`;
-        await new Promise((r) => setTimeout(r, 0));
-      }
-      const img = g.createImageData(w, h);
-      if (alpha) {
-        let dmax = 1;
-        for (let j = 0; j < acc.length; j += 4) dmax = Math.max(dmax, (accW[j] + accW[j + 1] + accW[j + 2] - acc[j] - acc[j + 1] - acc[j + 2]) / 3);
-        for (let j = 0; j < acc.length; j += 4) {
-          const a = Math.min(1, Math.max(0, 1 - (accW[j] + accW[j + 1] + accW[j + 2] - acc[j] - acc[j + 1] - acc[j + 2]) / 3 / dmax));
-          for (let c = 0; c < 3; c++) img.data[j + c] = a > 0.004 ? Math.min(255, acc[j + c] / n / a) : 0;
-          img.data[j + 3] = 255 * a;
-        }
-      } else for (let j = 0; j < acc.length; j++) img.data[j] = acc[j] / n;
-      g.putImageData(img, 0, 0);
+      const c2 = await renderStill({st, w, h, n, bg: alpha ? 'clear' : 'scene', draw: ctx.renderFrame, progress: (i) => (stat.textContent = `Sample ${i} of ${n} at ${w} x ${h}`)});
       const blob = await new Promise((r) => c2.toBlob(r, 'image/png'));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -175,8 +187,6 @@ export function initPhoto(ctx) {
     } catch (e) {
       stat.textContent = `Could not render the still: ${e.message}`;
     } finally {
-      st.setTransparent(false);
-      st.hold = false;
       ctx.restore();
       rendering = false;
     }

@@ -14,7 +14,8 @@ import {chargeOf, mod} from './kin.js';
 
 const D2R = Math.PI / 180;
 const V3 = THREE.Vector3;
-export const ACCENT = '#d9824a';
+import {newHow, shares} from '../shared/explode.js';
+export const ACCENT = '#d48a5a';
 const CHARGE = [new THREE.Color('#4f9be0'), new THREE.Color('#2f6fb8'), new THREE.Color('#ff8a1f'), new THREE.Color('#8d877c')];
 
 export const LAYERS = [
@@ -1863,8 +1864,10 @@ export function buildEngine(E) {
       }
     });
   };
+  const how = newHow();
   const setExplode = (e) => {
-    for (const {g, v} of explodable) g.position.copy(v).multiplyScalar(e);
+    const u = shares(explodable, e, how);
+    explodable.forEach(({g, v}, i) => g.position.copy(v).multiplyScalar(u[i]));
   };
   const setLayer = (id, on) => (layer[id].visible = on);
 
@@ -1911,5 +1914,5 @@ export function buildEngine(E) {
     }
   });
 
-  return {root, update, setCut, setExplode, setLayer, CLIP, zFront, zRear, glowers, layers: layer, info: {banks, cams, valves, throws, headHalf}};
+  return {root, update, setCut, setExplode, explodable, explodeHow: how, setLayer, CLIP, zFront, zRear, glowers, layers: layer, info: {banks, cams, valves, throws, headHalf}};
 }

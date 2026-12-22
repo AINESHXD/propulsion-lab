@@ -1,0 +1,266 @@
+/* Drives the four 3D viewers in a real browser and checks that every shared inspection tool does what it says.
+   node tests/e2e/viewers.cjs [chromium|firefox|webkit] [jet|piston|rocket|solid|electric ...]
+   Needs the app on localhost:8000 and Playwright (PLAYWRIGHT=path to its folder if it is not installed here). */
+const pw = require(process.env.PLAYWRIGHT || 'playwright');
+const [kind = 'chromium', ...only] = process.argv.slice(2);
+const PAGES = {
+  jet: {url: '/jet/3d/', part: 'Fan', stations: true, thermal: true},
+  piston: {url: '/piston/3d/', part: 'Piston 1'},
+  rocket: {url: '/thrust/3d/', part: 'Nozzle', stations: true, thermal: true},
+  solid: {url: '/thrust/3d/motors/', part: 'Nozzle'},
+  electric: {url: '/thrust/3d/motors/#m=electric:spt100', part: 'Anode', unsized: true},
+};
+const results = [];
+(async () => {
+  const b = await pw[kind].launch(kind === 'chromium' ? {args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  const run = async ([name, P]) => {
+    const c = await b.newContext({viewport: {width: 1100, height: 720}, acceptDownloads: true, reducedMotion: 'reduce'});
+    const p = await c.newPage();
+    const t = async (what, f) => {
+      try {
+        const r = await f();
+        results.push([name, what, r === true, r === true ? '' : JSON.stringify(r)]);
+      } catch (e) {
+        results.push([name, what, false, e.message.split('\n')[0]]);
+      }
+    };
+    p.on('pageerror', (e) => results.push([name, 'no page errors', false, e.message]));
+    const [path, hash] = P.url.split('#');
+    await p.goto(`http://localhost:8000${path}?embed=ws${hash ? `#${hash}` : ''}`);
+    await p.waitForFunction(() => window.LIVE?.J && LIVE.inspect.tree.parts.length > 3, null, {timeout: 30000});
+    await p.waitForTimeout(600);
+    const J = (f, a) => p.evaluate(f, a);
+    const key = (k) => p.keyboard.press(k);
+    await J(() => {
+      window.at = () => ({...LIVE.inspect.capture(), sel: LIVE.inspect.tree.selection.map((x) => x.name)});
+      window.vis = () => LIVE.inspect.tree.parts.filter((x) => { let m = false; x.obj.traverse((o) => o.isMesh && o.layers.mask && (m = true)); return m; }).length;
+    });
+    await t('the assembly tree lists named parts', () => J(() => LIVE.inspect.tree.parts.every((x) => x.name && x.name !== x.id) || LIVE.inspect.tree.parts.filter((x) => !x.name || x.name === x.id).map((x) => x.id)));
+    await t('the panels open and close from the toolbar', async () => {
+      const q = p.locator('.wsbar button[data-p=lay]');
+      await q.click();
+      const on = await p.locator('#layers').isVisible();
+      await q.click();
+      const off = !(await p.locator('#layers').isVisible());
+      await q.click();
+      return (on && off) || [on, off];
+    });
+    await t('searching the tree finds a part, and clicking it selects it', async () => {
+      const box = p.locator('#pane-lay input[type=search], #pane-lay input[placeholder="Find a part"]').first();
+      await box.fill(P.part);
+      await p.locator('#layers .tr-name', {hasText: P.part}).last().click();
+      const s = await J(() => at().sel);
+      await box.fill('');
+      await box.blur();
+      return s.some((n) => n.includes(P.part)) || s;
+    });
+    await t('the part card says where each figure comes from', () => J(() => [...document.querySelectorAll('.part .pbody > dl > dt')].every((d) => d.querySelector('.og')) && !!document.querySelector('.part .ogs')));
+    await t('I isolates, I again brings the rest back', async () => {
+      const n = await J(() => vis());
+      await key('i');
+      const one = await J(() => vis());
+      await key('i');
+      return (one < n && (await J(() => vis())) === n) || [n, one];
+    });
+    await t('H hides the part and A shows everything', async () => {
+      const n = await J(() => vis());
+      await key('h');
+      const less = await J(() => vis());
+      await key('a');
+      return (less < n && (await J(() => vis())) === n) || [n, less];
+    });
+    await t('F frames the part, R goes back to the opening view', async () => {
+      const k = await J(() => at().k);
+      await J((n) => LIVE.inspect.tree.set(LIVE.inspect.tree.parts.filter((x) => x.name.includes(n)).slice(0, 1)), P.part);
+      await key('f');
+      const near = await J(() => at());
+      await key('r');
+      const far = await J(() => at());
+      return (near.k <= k && !!near.target && far.k === k && !far.target) || [k, near.k, far.k];
+    });
+    await t('Escape clears the selection', async () => {
+      await key('Escape');
+      return J(() => at().sel.length === 0 && document.querySelector('.part').hidden);
+    });
+    await t('1 to 7 give the standard views', async () => {
+      const seen = new Set();
+      for (const k of '1234567') {
+        await key(k);
+        seen.add(await J(() => `${((at().az % 6.2832) + 6.2832) % 6.2832},${at().el}`.replace(/(\.\d{2})\d+/g, '$1')));
+      }
+      return seen.size === 7 || [...seen];
+    });
+    await t('the cube turns the view', async () => {
+      await key('7');
+      await p.waitForTimeout(150);
+      await p.locator('.cube button[data-v=top]').click();
+      return J(() => at().el > 1.5);
+    });
+    await key('r');
+    await t('C cuts with a plane and clears it', async () => {
+      await key('c');
+      const on = await J(() => LIVE.st.tools.planes.length);
+      await key('c');
+      return (on === 1 && (await J(() => LIVE.st.tools.planes.length)) === 0) || on;
+    });
+    await t('a plane can be placed by number, turned over, sliced and tilted', async () => {
+      await p.locator('.wsbar button[data-p=view]').click();
+      await p.locator('[data-p=slice]').click();
+      const two = await J(() => LIVE.st.tools.planes.length);
+      await p.locator('[data-p=none]').click();
+      await p.locator('.plane').nth(3).locator('button').first().click();
+      if (!P.unsized) {
+        const n = p.locator('.plane').nth(3).locator('.pn input').first();
+        await n.fill('10');
+        await n.dispatchEvent('change');
+      }
+      const s = await J(() => LIVE.st.tools.state.planes.o);
+      await p.locator('.plane').nth(3).locator('.pr button').nth(1).click();
+      const f = await J(() => LIVE.st.tools.state.planes.o.flip);
+      await p.locator('[data-p=none]').click();
+      return (two === 2 && !!s && f === true && (await J(() => LIVE.st.tools.planes.length)) === 0) || [two, s, f];
+    });
+    const lit = () => J(async () => {
+      LIVE.inspect.poke();
+      // three drawn frames, however long a busy machine takes over them
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => setTimeout(r, 120));
+      const g = document.createElement('canvas');
+      g.width = 110;
+      g.height = 72;
+      const q = g.getContext('2d');
+      q.drawImage(LIVE.st.renderer.domElement, 0, 0, 110, 72);
+      const d = q.getImageData(0, 0, 110, 72).data;
+      let [n, h] = [0, 0];
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] > 90) n++;
+        h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0;
+      }
+      return [n, h];
+    });
+    await t('every drawing mode draws something of its own', async () => {
+      if (await J(() => document.querySelector('#b-play').textContent === 'Pause')) await p.locator('#b-play').click();
+      const seen = new Map();
+      const modes = await J(() => [...document.querySelector('#vw-mode').options].map((o) => o.value));
+      for (const m of modes) {
+        await J((k) => LIVE.inspect.setMode(k), m);
+        const [n, h] = await lit();
+        if (n < 40) return `${m} is blank (${n})`;
+        seen.set(h, [...(seen.get(h) ?? []), m]);
+      }
+      await J(() => LIVE.inspect.setMode('shaded'));
+      return seen.size === modes.length || [...seen.values()].filter((x) => x.length > 1);
+    });
+    await t('orthographic and back', async () => {
+      await key('o');
+      const on = await J(() => LIVE.st.tools.state.ortho);
+      await lit();
+      const flag = await J(() => LIVE.st.camera.isOrthographicCamera);
+      await key('o');
+      return on && flag && !(await J(() => LIVE.st.tools.state.ortho));
+    });
+    await t('E opens the engine and closes it to exactly where it was', async () => {
+      const pos = () => J(() => LIVE.st.eng.explodable.map((m) => m.g.position.toArray().map((x) => +x.toFixed(6))).flat());
+      const a = await pos();
+      await key('e');
+      await p.waitForTimeout(1200);
+      const o = await pos();
+      for (const w of ['turn', 'one', 'all']) await p.locator('#ex-how').selectOption(w, {force: true}).catch(() => J((v) => { const s = document.querySelector('#ex-how'); s.value = v; s.dispatchEvent(new Event('change')); }, w));
+      await key('e');
+      await p.waitForFunction(() => LIVE.inspect.capture().explode === 0, null, {timeout: 3000});
+      await p.waitForTimeout(2600);
+      const z = await pos();
+      const off = Math.max(...a.map((x, i) => Math.abs(x - z[i])));
+      return (a.some((x, i) => Math.abs(x - o[i]) > 1e-3) && off === 0) || off;
+    });
+    await t(P.unsized ? 'a thruster with no published size refuses to be measured' : 'a distance and a size are measured in millimetres', async () => {
+      await key('r');
+      await p.waitForTimeout(200);
+      await key('m');
+      if (P.unsized) return J(() => !LIVE.inspect.marks.tool && /schematic/.test(document.querySelector('#mk-hint').textContent));
+      const pts = await J(() => {
+        const out = [];
+        for (let y = 150; y < 640 && out.length < 2; y += 14) for (let x = 330; x < 1000 && out.length < 2; x += 14) if (LIVE.st.pick(x, y) && document.elementFromPoint(x, y).id === 'gl' && (!out.length || x - out[0][0] > 60)) out.push([x, y]);
+        return out;
+      });
+      for (const [x, y] of pts) await p.mouse.click(x, y);
+      await J((n) => LIVE.inspect.tree.set(LIVE.inspect.tree.parts.filter((x) => x.name.includes(n)).slice(0, 1)), P.part);
+      await p.locator('#mk-tools [data-t=size]').click();
+      const l = await p.locator('#mk-list li b').allTextContents();
+      return (l.length === 2 && l.every((s) => /\d.*mm/.test(s))) || l;
+    });
+    await t('a note is kept for this engine after a reload', async () => {
+      await key('Escape');
+      await J(() => document.querySelector('#mk-clear').click());
+      await key('n');
+      const [x, y] = await J(() => {
+        for (let y = 200; y < 640; y += 14) for (let x = 400; x < 1000; x += 14) if (LIVE.st.pick(x, y) && document.elementFromPoint(x, y).id === 'gl') return [x, y];
+      });
+      await p.mouse.click(x, y);
+      await p.locator('.mk-in').fill('Check this seal');
+      await key('Enter');
+      const h = await p.locator('#mk-list li b').allTextContents();
+      return h.includes('Check this seal') && (await J(() => JSON.stringify(localStorage).includes('Check this seal')));
+    });
+    await t('a saved view comes back', async () => {
+      await key('Escape');
+      await key('3');
+      await J(() => LIVE.inspect.setPlane('x', {t: 0.4}));
+      await p.locator('#vw-save').click();
+      await key('r');
+      await J(() => LIVE.inspect.setPlane('x', null));
+      await p.locator('#vw-saved button').first().click();
+      const s = await J(() => at());
+      await J(() => LIVE.inspect.setPlane('x', null));
+      return (Math.abs(s.planes.x.t - 0.4) < 1e-6 && s.el === 0) || s;
+    });
+    await t('a picture is saved', async () => {
+      const [d] = await Promise.all([p.waitForEvent('download', {timeout: 12000}), J(() => { document.querySelector('#ex-bg').value = 'white'; document.querySelector('#ex-go').click(); })]);
+      await d.saveAs(`${process.env.SHOTS || require('os').tmpdir()}/viewer-${name}.png`);
+      return d.suggestedFilename().endsWith('-3d.png');
+    });
+    if (P.stations) await t('station planes and the live cross-section show', async () => {
+      await key('r');
+      await key('s');
+      await key('v');
+      await lit();
+      return J(() => [...document.querySelectorAll('.stn')].filter((x) => x.getClientRects().length).length > 3 && !document.querySelector('.secbox').hidden);
+    });
+    await t('typing in a field does not trigger shortcuts', async () => {
+      await J(() => document.querySelector('.wsbar button[data-p=lay]').getAttribute('aria-pressed') === 'true' || document.querySelector('.wsbar button[data-p=lay]').click());
+      const n = await J(() => vis());
+      await p.locator('#pane-lay input[placeholder="Find a part"]').fill('');
+      await p.locator('#pane-lay input[placeholder="Find a part"]').pressSequentially('hic');
+      return J((k) => vis() === k && LIVE.st.tools.planes.length === 0, n);
+    });
+    await t('losing the graphics context is explained and recovered from', async () => {
+      await J(() => { window.ext = LIVE.st.renderer.getContext().getExtension('WEBGL_lose_context'); ext.loseContext(); });
+      await p.waitForSelector('.ctxmsg:not([hidden])', {timeout: 3000});
+      await J(() => ext.restoreContext());
+      await p.waitForSelector('.ctxmsg', {state: 'hidden', timeout: 5000});
+      await p.waitForTimeout(400);
+      return (await lit())[0] > 40;
+    });
+    // on its own, and on a phone
+    await p.setViewportSize({width: 390, height: 844});
+    await p.goto(`http://localhost:8000${path}${hash ? `#${hash}` : ''}`);
+    await p.waitForFunction(() => window.LIVE?.J, null, {timeout: 30000});
+    await p.waitForTimeout(500);
+    await t('the page fits a phone', () => J(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.tools button, .mobtabs button')].filter((x) => x.getClientRects().length).every((x) => x.getBoundingClientRect().right <= innerWidth + 1)));
+    await t('a note survives the reload', async () => {
+      await J(() => document.querySelector('#m-lay').click());
+      return J(() => LIVE.inspect.marks.marks.some((m) => m.text === 'Check this seal'));
+    });
+    await c.close();
+  };
+  const list = Object.entries(PAGES).filter(([k]) => !only.length || only.includes(k));
+  // three at a time: each page runs its own GPU scene
+  await Promise.all([0, 1, 2].map(async (w) => {
+    for (let i = w; i < list.length; i += 3) await run(list[i]).catch((e) => results.push([list[i][0], 'loads', false, e.message.split('\n')[0]]));
+  }));
+  await b.close();
+  const bad = results.filter((r) => !r[2]);
+  for (const r of bad) console.log('FAIL', ...r);
+  console.log(`${kind}: ${results.length - bad.length} of ${results.length} passed`);
+  process.exit(bad.length ? 1 : 0);
+})();

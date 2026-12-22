@@ -9,13 +9,13 @@
   --line-strong: rgba(255, 255, 255, 0.10);
   --line-emphasis: rgba(255, 255, 255, 0.18);
   --text: #f4f4f5;
-  --text-2: rgba(244, 244, 245, 0.62);
-  --text-3: rgba(244, 244, 245, 0.42);
-  --text-4: rgba(244, 244, 245, 0.26);
-  --accent: #7ba7eb;
-  --accent-strong: #a9c6f2;
-  --accent-soft: rgba(123, 167, 235, 0.10);
-  --accent-line: rgba(123, 167, 235, 0.32);
+  --text-2: rgba(244, 244, 245, 0.74);
+  --text-3: rgba(244, 244, 245, 0.58);
+  --text-4: rgba(244, 244, 245, 0.42);
+  --accent: #8cb8e8;
+  --accent-strong: #b9d4f2;
+  --accent-soft: rgba(140, 184, 232, 0.10);
+  --accent-line: rgba(140, 184, 232, 0.32);
   color-scheme: dark;
 }
 html, body { background: var(--bg); }
@@ -206,4 +206,4 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .legend { display: grid; grid-template-columns: 1fr 1fr; font-size: 10px; color: var(--ink-3, #8a8f98); margin: 6px 2px 4px; }
 .legend i { grid-column: 1 / -1; height: 8px; border-radius: 2px; margin-bottom: 3px; }
 .legend span:last-child { text-align: right; }
-#pane-cyc input[type=range], .envrow input[type=range] { accent-color: #7ba7eb; }
+#pane-cyc input[type=range], .envrow input[type=range] { accent-color: #8cb8e8; }

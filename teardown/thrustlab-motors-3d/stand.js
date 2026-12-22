@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 export function standMaterials() {
-  const M = (o) => new THREE.MeshStandardMaterial(o);
+  const M = (o) => Object.assign(new THREE.MeshStandardMaterial(o), {userData: {alloy: 'Test stand'}});
   return {
     frame: M({color: '#5b6169', metalness: 0.55, roughness: 0.55, envMapIntensity: 0.55}),
     wall: M({color: '#474c53', metalness: 0.4, roughness: 0.7}),

@@ -191,7 +191,7 @@
   function chart() {
     const r = last.r, tr = r.transient && r.transient.solved ? r.transient : null;
     const [, fu] = force(r.peak_thrust_N), fk = fu === "MN" ? 1e6 : fu === "kN" ? 1e3 : 1;
-    window.DASPlot.draw($("sChart"), { title: "Thrust and chamber pressure", x: { label: "Time", unit: "s" },
+    window.DASPlot.draw($("sChart"), { title: "Thrust and chamber pressure", x: { label: "Time", unit: "s" }, link: "burn", onPick: (t) => dispatchEvent(new CustomEvent("das:burn", { detail: t })),
       y: [{ label: "Thrust", unit: fu, zero: true }, { label: "Chamber pressure", unit: "MPa", zero: true }],
       series: [{ name: "Thrust", color: "var(--accent)", pts: r.curve.map((q) => [q.time_s, q.thrust_N / fk]) },
         { name: "Chamber pressure", axis: 1, color: "var(--c-torque)", pts: r.curve.map((q) => [q.time_s, q.chamber_pressure_Pa / 1e6]) },

@@ -13,6 +13,7 @@ import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
 import {buildEngine} from './engine.js';
 import {ENVIRONMENTS, backdrop} from '../shared/environments.js';
 import {attachViewTools} from '../shared/viewtools.js';
+import {alloyName} from '../shared/bom.js';
 import {applyWear, setWear as setWearLevel} from '../shared/wear.js';
 
 const V3 = THREE.Vector3;
@@ -103,13 +104,15 @@ export function createStage({canvas}) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.7, 0.5, 0.0);
   glowComposer.addPass(bloom);
   let glowOn = true;
+  let glowWanted = true;
+  let plain = false;
   const mix = new ShaderPass(
     new THREE.ShaderMaterial({
-      uniforms: {baseTexture: {value: null}, glowTexture: {value: glowComposer.renderTarget2.texture}, on: {value: 1}, uTime: {value: 0}, uHaze: {value: 1}},
+      uniforms: {baseTexture: {value: null}, glowTexture: {value: glowComposer.renderTarget2.texture}, on: {value: 1}, uTime: {value: 0}, uHaze: {value: 1}, uVig: {value: 1}},
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       // plus a lens's gentle fall-off toward the corners (written 1 - smoothstep(a, b) with a < b: ANGLE returns 0
       // for a reversed smoothstep)
-      fragmentShader: 'uniform sampler2D baseTexture; uniform sampler2D glowTexture; uniform float on, uTime, uHaze; varying vec2 vUv; float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float hn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); } void main() { vec3 gl = texture2D(glowTexture, vUv).rgb; float g = clamp(dot(gl, vec3(0.33)) * 1.5, 0.0, 1.0) * on * uHaze; vec2 q = vUv * vec2(90.0, 50.0) + vec2(0.0, -uTime * 3.0); vec2 off = (vec2(hn(q), hn(q + 17.3)) - 0.5) * 0.006 * g; vec4 c = texture2D(baseTexture, vUv + off) + on * vec4(gl, 0.0); float v = 1.0 - smoothstep(0.45, 0.95, length((vUv - 0.5) * vec2(1.2, 1.0))); c.rgb *= mix(0.78, 1.0, v); gl_FragColor = c; }',
+      fragmentShader: 'uniform sampler2D baseTexture; uniform sampler2D glowTexture; uniform float on, uTime, uHaze, uVig; varying vec2 vUv; float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float hn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); } void main() { vec3 gl = texture2D(glowTexture, vUv).rgb; float g = clamp(dot(gl, vec3(0.33)) * 1.5, 0.0, 1.0) * on * uHaze; vec2 q = vUv * vec2(90.0, 50.0) + vec2(0.0, -uTime * 3.0); vec2 off = (vec2(hn(q), hn(q + 17.3)) - 0.5) * 0.006 * g; vec4 c = texture2D(baseTexture, vUv + off) + on * vec4(gl, 0.0); float v = 1.0 - smoothstep(0.45, 0.95, length((vUv - 0.5) * vec2(1.2, 1.0))); c.rgb *= mix(1.0 - 0.22 * uVig, 1.0, v); gl_FragColor = c; }',
     }),
     'baseTexture',
   );
@@ -144,6 +147,8 @@ export function createStage({canvas}) {
   // key, fill and rim lights follow the environment; rotating it turns the reflections, not the lights.
   const envCache = {};
   let envName = 'studio';
+  // dark lines on a white floor need far less of them
+  const gridOpacity = () => (ENVIRONMENTS[envName].light ? 0.14 : 0.55);
   const setEnvironment = (name) => {
     const E = ENVIRONMENTS[name] ?? ENVIRONMENTS.studio;
     envName = ENVIRONMENTS[name] ? name : 'studio';
@@ -160,6 +165,13 @@ export function createStage({canvas}) {
     hemi.intensity = E.hemi;
     rim.color.set(E.rim.color);
     rim.intensity = E.rim.intensity;
+    // an inspection light shows the surface as it is: no glow, no haze, no darkened corners on white
+    const lines = scene.getObjectByName('grid');
+    if (lines) lines.material.opacity = gridOpacity();
+    plain = !!E.plain;
+    glowOn = glowWanted && !plain;
+    mix.uniforms.on.value = glowOn ? 1 : 0;
+    mix.uniforms.uVig.value = E.light ? 0 : 1;
   };
   const setEnvRotation = (a) => scene.environmentRotation.set(0, a, 0);
   const setExposure = (e) => (renderer.toneMappingExposure = e);
@@ -176,6 +188,7 @@ export function createStage({canvas}) {
   const grid = new THREE.GridHelper(20, 200, '#2a2e35', '#1b1e23');
   grid.material.transparent = true;
   grid.material.opacity = 0.55;
+  grid.name = 'grid';
   scene.add(grid);
 
   let eng = null;
@@ -303,14 +316,17 @@ export function createStage({canvas}) {
     }
     // heat haze: refraction in the hot gas, strongest where the glow is (flames, plumes, glowing metal)
     mix.uniforms.uTime.value = performance.now() / 1000;
-    if (st.tools?.draw()) return;
-    if (glowOn) glowComposer.render();
-    composer.render();
+    if (!st.tools?.draw()) {
+      if (glowOn) glowComposer.render();
+      composer.render();
+    }
+    st.tools?.after();
   };
   const setQuality = ({samples, ao, shadow, glow}) => {
     if (glow !== undefined) {
-      glowOn = glow;
-      mix.uniforms.on.value = glow ? 1 : 0;
+      glowWanted = glow;
+      glowOn = glow && !plain;
+      mix.uniforms.on.value = glowOn ? 1 : 0;
     }
     if (samples !== undefined) {
       for (const t of [composer.renderTarget1, composer.renderTarget2]) {
@@ -350,7 +366,7 @@ export function createStage({canvas}) {
     const solid = hits.find((h) => !(h.object.material.transparent && h.object.material.opacity < 0.3));
     const h = solid || hits[0];
     if (!h) return null;
-    for (let o = h.object; o; o = o.parent) if (o.userData.pick) return {obj: o, ...o.userData.pick};
+    for (let o = h.object; o; o = o.parent) if (o.userData.pick) return {obj: o, point: h.point.clone(), ...o.userData.pick};
     return null;
   };
   // highlight a part by swapping its meshes onto glowing copies of their materials
@@ -362,8 +378,8 @@ export function createStage({canvas}) {
       if (!m.isMesh) return;
       const c = m.material.clone();
       if (c.emissive) {
-        c.emissive.set('#d9824a');
-        c.emissiveIntensity = 0.55;
+        c.emissive.set('#d48a5a');
+        c.emissiveIntensity = 0.12;
       }
       lit.push([m, m.material]);
       m.material = c;
@@ -385,15 +401,24 @@ export function createStage({canvas}) {
     bokeh.enabled = on;
     dofAperture = a;
   };
-  const floorOpacity = [shade.material.opacity, grid.material.opacity];
+  const floorOpacity = [shade.material.opacity];
   // matte: render over a plain black (or white) clear, no backdrop, no floor; photo mode pulls alpha from the pair
   const setTransparent = (on, white = false) => {
     scene.background = on ? null : envCache[envName].bg;
+    mix.uniforms.uVig.value = on || ENVIRONMENTS[envName].light ? 0 : 1;
+    // glow spreads over the empty ground, which a cut-out picture has to keep clean
+    mix.uniforms.on.value = glowOn && !on ? 1 : 0;
     shade.material.opacity = on ? 0 : floorOpacity[0];
-    grid.material.opacity = on ? 0 : floorOpacity[1];
+    grid.material.opacity = on ? 0 : gridOpacity();
     renderer.setClearColor(on && white ? 0xffffff : 0x000000, 1);
   };
-  const st = {setShadowEvery, markShadows, setHaze, setFocal, setDOF, setTransparent, hold: false, renderer, scene, camera, composer, resize, frame, setEngine, setQuality, setCut, pick, highlight, focusOf, fit, size, setEnvironment, setEnvRotation, setExposure, setWear, get envName() {
+  // a lost graphics context takes the rendered environment maps with it; the rest three.js uploads again by itself
+  const restore = () => {
+    for (const k of Object.keys(envCache)) delete envCache[k];
+    setEnvironment(envName);
+    shadowDirty = true;
+  };
+  const st = {restore, floor: [shade, grid], setShadowEvery, markShadows, setHaze, setFocal, setDOF, setTransparent, hold: false, renderer, scene, camera, composer, resize, frame, setEngine, setQuality, setCut, pick, highlight, focusOf, fit, size, setEnvironment, setEnvRotation, setExposure, setWear, get envName() {
     return envName;
   }, get eng() {
     return eng;
@@ -401,6 +426,6 @@ export function createStage({canvas}) {
   st.gtao = gtao;
   st.build = buildEngine;
   st.sectionCut = () => (cutMode === 'section' ? [eng.CLIP] : null);
-  attachViewTools(st, {accent: '#d9824a'});
+  attachViewTools(st, {accent: '#d48a5a', alloyName});
   return st;
 }
