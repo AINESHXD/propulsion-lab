@@ -43,7 +43,7 @@ Taken on the development PC (Windows, Chromium, 1440 x 900) on 2026-12-22. No ph
 
 | Check | Result |
 |---|---|
-| Home page scrolled end to end in 6 s | 362 frames, median 16.7 ms, slowest 16.8 ms |
+| Home page scrolled end to end in 6 s | two runs: 362 and 359 frames, median 16.7 ms, slowest frame 16.8 and 33.3 ms |
 | Same, before shaders were prepared in advance | one freeze of 3.1 s |
 | WebGL disabled, or software rendering | stills shown, no 3D script downloaded |
 
