@@ -79,7 +79,7 @@
     onPreset: (id) => P.setMode(id === 'explore' || id === 'presentation' ? 'enthusiast' : 'engineer'),
     onSolved: (live) => link(live),
   });
-  window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => i.dataset.key, meta: {
+  window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => i.dataset.key, from: (s) => s.values, meta: {
     equivalence_ratio: {def: 'Fuel-air ratio over the stoichiometric one. Below 1 is lean, above 1 is rich.'},
     combustion_efficiency: {def: 'Fraction of the fuel energy released in the cylinder.', source: 'Assumed default'},
     compression_ratio: {def: 'Cylinder volume at bottom dead centre over the volume at top dead centre.'},

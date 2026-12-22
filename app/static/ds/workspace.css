@@ -246,3 +246,14 @@ html:not(.wk-boot) .wk-splash { display: none; }
 .wk:not(.fam-liquid) .liquid-only { display: none !important; }
 .wk th { text-transform: none; letter-spacing: 0; font: 500 12px var(--font-sans); color: var(--text-3); }
 .wk .info-dot, .wk .info-button { width: 20px; height: 20px; min-height: 0; }
+
+/* ---- study views: the chart first, the explanation under it */
+.wk .od-panel { gap: 10px; }
+.wk .od-panel > .report-copy { order: 2; max-width: 78ch; margin: 6px 0 0; color: var(--text-3); }
+.wk .od-panel .od-controls { gap: 10px 14px; margin: 0; }
+.wk .od-panel .od-status, .wk .od-panel .mn-status { font: 12.5px/1.5 var(--font-sans); letter-spacing: 0; color: var(--text-2); margin: 0; max-width: 78ch; }
+.wk .od-panel .od-metric dt, .wk .od-panel .mn-total dt, .wk .od-panel .map-canvas-title { font: 12px/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-3); }
+.wk .od-panel .scope-tag { font: 12px var(--font-sans); letter-spacing: 0; text-transform: none; border: 0; padding: 0; background: none; color: var(--text-3); }
+.wk .panel-heading .help-i { width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; font: 500 11px/1 var(--font-sans); border-color: var(--line-strong); color: var(--text-2); }
+.wk .od-panel .od-throttle label { display: block; }
+.wk input[type="range"] { accent-color: var(--accent); }

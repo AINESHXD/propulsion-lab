@@ -5,6 +5,7 @@
   'use strict';
   const {el, icon} = window.DASWorkspace;
   const all = new Map();
+  let saved = () => null;
   const num = (v, d) => Number(v).toLocaleString('en-GB', {maximumFractionDigits: d ?? 4, useGrouping: false});
   const fire = (i) => {
     i.dispatchEvent(new Event('input', {bubbles: true}));
@@ -23,7 +24,9 @@
     return (box.querySelector('small,.unit')?.textContent ?? '').trim();
   };
 
-  function attach(root, {key, meta = {}, defaults = null}) {
+  function attach(root, {key, meta = {}, defaults = null, from = null}) {
+    // from(state): the inputs held in a saved state, by the same keys, or null when it is for another engine
+    if (from) saved = from;
     for (const i of root.querySelectorAll('input[type=range],input[type=number],select')) {
       const k = key(i);
       if (!k || all.has(i)) continue;
@@ -176,7 +179,8 @@
     const c = el('div', {class: 'wf-card', role: 'dialog', 'aria-label': F.label});
     const row = (k, v) => (v ? el('div', {}, el('dt', {}, k), el('dd', {}, v)) : null);
     const isDef = i.value === F.def;
-    const base = window.WK?.state().baseline;
+    const base = window.WK?.state().baseline?.state;
+    const was = base && saved(base)?.[F.k];
     const shown = i.tagName === 'SELECT' ? i.selectedOptions[0]?.textContent : `${num(m.toValue(Number(i.value)), m.digits)} ${F.unit}`;
     const help = m.def ?? i.closest('.field,label')?.querySelector('.info-pop')?.dataset.tip;
     c.append(el('h3', {}, F.label), help ? el('p', {}, help) : null, el('dl', {},
@@ -190,7 +194,13 @@
       i.value = F.def;
       fire(i);
       c.shut();
-    }}, 'Reset'), base && F.fromBase ? el('button', {class: 'wk-btn line', type: 'button', onclick: () => (F.fromBase(base.state), c.shut())}, 'Baseline') : null,
+    }}, 'Reset'), was != null && String(was) !== i.value ? el('button', {class: 'wk-btn line', type: 'button', title: 'The value this input had when the baseline was set', onclick: () => {
+      if (F.locked != null) lock(F, false);
+      if (i.type === 'range') i.step = 'any';
+      i.value = String(was);
+      fire(i);
+      c.shut();
+    }}, 'Baseline') : null,
     el('button', {class: 'wk-btn line', type: 'button', 'aria-pressed': String(F.locked != null), title: 'A locked input ignores edits and presets', onclick: () => (lock(F, F.locked == null), c.shut())}, F.locked != null ? 'Unlock' : 'Lock'));
     c.append(acts);
     c.shut = (focus = true) => {

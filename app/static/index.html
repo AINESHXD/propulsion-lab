@@ -608,12 +608,12 @@
               </div>
 
               <div class="metric-grid">
-                <div class="metric"><span>Net thrust</span><strong id="thrustValue">, </strong></div>
-                <div class="metric"><span>TSFC</span><strong id="tsfcValue">, </strong></div>
-                <div class="metric"><span>Fuel-air ratio</span><strong id="farValue">, </strong></div>
-                <div class="metric"><span>Nozzle</span><strong id="nozzleValue">, </strong></div>
-                <div class="metric"><span>Variant</span><strong id="variantValue">, </strong></div>
-                <div class="metric"><span>Overall η</span><strong id="overallEtaValue">, </strong></div>
+                <div class="metric"><span>Net thrust</span><strong id="thrustValue">n/a</strong></div>
+                <div class="metric"><span>TSFC</span><strong id="tsfcValue">n/a</strong></div>
+                <div class="metric"><span>Fuel-air ratio</span><strong id="farValue">n/a</strong></div>
+                <div class="metric"><span>Nozzle</span><strong id="nozzleValue">n/a</strong></div>
+                <div class="metric"><span>Variant</span><strong id="variantValue">n/a</strong></div>
+                <div class="metric"><span>Overall η</span><strong id="overallEtaValue">n/a</strong></div>
               </div>
 
               <!-- Live plain-English interpretation of the latest run. -->
@@ -628,10 +628,10 @@
               <section class="insights-panel" id="emissionsPanel" aria-labelledby="emissionsHeading">
                 <p id="emissionsHeading" class="insight-heading">COMBUSTOR EMISSIONS · REACTOR NETWORK</p>
                 <div class="metric-grid" id="emissionsMetrics">
-                  <div class="metric"><span>EI&nbsp;NOx [g/kg]</span><strong id="eiNoxValue">, </strong></div>
-                  <div class="metric"><span>EI&nbsp;CO [g/kg]</span><strong id="eiCoValue">, </strong></div>
-                  <div class="metric"><span>Flame T [K]</span><strong id="flameTempValue">, </strong></div>
-                  <div class="metric"><span>φ overall</span><strong id="phiOverallValue">, </strong></div>
+                  <div class="metric"><span>EI&nbsp;NOx [g/kg]</span><strong id="eiNoxValue">n/a</strong></div>
+                  <div class="metric"><span>EI&nbsp;CO [g/kg]</span><strong id="eiCoValue">n/a</strong></div>
+                  <div class="metric"><span>Flame T [K]</span><strong id="flameTempValue">n/a</strong></div>
+                  <div class="metric"><span>φ overall</span><strong id="phiOverallValue">n/a</strong></div>
                 </div>
                 <p id="emissionsNote" class="insight-sub">Run a cycle to compute Cantera reactor-network emission indices.</p>
                 <div class="emissions-actions">
@@ -715,12 +715,12 @@
               </div>
 
               <div class="metric-grid">
-                <div class="metric"><span>Net thrust</span><strong id="advancedThrustValue">, </strong></div>
-                <div class="metric"><span>TSFC</span><strong id="advancedTsfcValue">, </strong></div>
-                <div class="metric"><span>Fuel-air ratio</span><strong id="advancedFarValue">, </strong></div>
-                <div class="metric"><span>Nozzle</span><strong id="advancedNozzleValue">, </strong></div>
-                <div class="metric"><span>Specific thrust</span><strong id="advancedSpecificThrustValue">, </strong></div>
-                <div class="metric"><span>Overall η</span><strong id="advancedOverallEtaValue">, </strong></div>
+                <div class="metric"><span>Net thrust</span><strong id="advancedThrustValue">n/a</strong></div>
+                <div class="metric"><span>TSFC</span><strong id="advancedTsfcValue">n/a</strong></div>
+                <div class="metric"><span>Fuel-air ratio</span><strong id="advancedFarValue">n/a</strong></div>
+                <div class="metric"><span>Nozzle</span><strong id="advancedNozzleValue">n/a</strong></div>
+                <div class="metric"><span>Specific thrust</span><strong id="advancedSpecificThrustValue">n/a</strong></div>
+                <div class="metric"><span>Overall η</span><strong id="advancedOverallEtaValue">n/a</strong></div>
               </div>
 
               <div id="advancedDetail" class="detail-grid"></div>
@@ -1272,14 +1272,14 @@
                 <div class="od-throttle">
                   <label for="odThrottle">Throttle, turbine inlet T <span class="unit">K</span></label>
                   <input id="odThrottle" type="range" min="0" max="100" value="100" step="0.1" disabled />
-                  <output id="odThrottleValue">, </output>
+                  <output id="odThrottleValue">n/a</output>
                 </div>
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt>Thrust</dt><dd id="odThrust">, </dd></div>
-                  <div class="od-metric"><dt>TSFC</dt><dd id="odTsfc">, </dd></div>
-                  <div class="od-metric"><dt id="odPrLabel">Pressure ratio</dt><dd id="odPr">, </dd></div>
-                  <div class="od-metric"><dt>Matched</dt><dd id="odConverged">, </dd></div>
-                  <div class="od-metric"><dt>Solver</dt><dd id="odDiag" title="Spool work-balance convergence: iterations and the relative work residual at this operating point.">, </dd></div>
+                  <div class="od-metric"><dt>Thrust</dt><dd id="odThrust">n/a</dd></div>
+                  <div class="od-metric"><dt>TSFC</dt><dd id="odTsfc">n/a</dd></div>
+                  <div class="od-metric"><dt id="odPrLabel">Pressure ratio</dt><dd id="odPr">n/a</dd></div>
+                  <div class="od-metric"><dt>Matched</dt><dd id="odConverged">n/a</dd></div>
+                  <div class="od-metric"><dt>Solver</dt><dd id="odDiag" title="Spool work-balance convergence: iterations and the relative work residual at this operating point.">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   Bypass ratio (turbofan) is held at its design value; a real
@@ -1337,9 +1337,9 @@
 
             <div class="mn-results">
               <dl class="mn-totals">
-                <div class="mn-total"><dt>Total fuel</dt><dd id="mnTotalFuel">, </dd></div>
-                <div class="mn-total"><dt>Total time</dt><dd id="mnTotalTime">, </dd></div>
-                <div class="mn-total"><dt>Legs matched</dt><dd id="mnMatched">, </dd></div>
+                <div class="mn-total"><dt>Total fuel</dt><dd id="mnTotalFuel">n/a</dd></div>
+                <div class="mn-total"><dt>Total time</dt><dd id="mnTotalTime">n/a</dd></div>
+                <div class="mn-total"><dt>Legs matched</dt><dd id="mnMatched">n/a</dd></div>
               </dl>
               <div class="mn-chart-wrap">
                 <canvas id="missionCanvas" width="560" height="260"></canvas>
@@ -1383,16 +1383,16 @@
                 <div class="od-throttle">
                   <label for="cmThrottle">Throttle, turbine inlet T <span class="unit">K</span></label>
                   <input id="cmThrottle" type="range" min="0" max="100" value="0" step="0.1" disabled />
-                  <output id="cmThrottleValue">, </output>
+                  <output id="cmThrottleValue">n/a</output>
                 </div>
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt id="cmPrLabel">Pressure ratio</dt><dd id="cmPr">, </dd></div>
-                  <div class="od-metric"><dt>Corrected mass flow</dt><dd id="cmMdot">, </dd></div>
-                  <div class="od-metric"><dt>Map efficiency</dt><dd id="cmEff">, </dd></div>
-                  <div class="od-metric"><dt id="cmSurgeLabel">Surge margin</dt><dd id="cmSurge">, </dd></div>
-                  <div class="od-metric" id="cmFanSurgeRow" hidden><dt>Fan surge margin</dt><dd id="cmFanSurge">, </dd></div>
-                  <div class="od-metric"><dt>Thrust</dt><dd id="cmThrust">, </dd></div>
-                  <div class="od-metric"><dt>On map</dt><dd id="cmInRange">, </dd></div>
+                  <div class="od-metric"><dt id="cmPrLabel">Pressure ratio</dt><dd id="cmPr">n/a</dd></div>
+                  <div class="od-metric"><dt>Corrected mass flow</dt><dd id="cmMdot">n/a</dd></div>
+                  <div class="od-metric"><dt>Map efficiency</dt><dd id="cmEff">n/a</dd></div>
+                  <div class="od-metric"><dt id="cmSurgeLabel">Surge margin</dt><dd id="cmSurge">n/a</dd></div>
+                  <div class="od-metric" id="cmFanSurgeRow" hidden><dt>Fan surge margin</dt><dd id="cmFanSurge">n/a</dd></div>
+                  <div class="od-metric"><dt>Thrust</dt><dd id="cmThrust">n/a</dd></div>
+                  <div class="od-metric"><dt>On map</dt><dd id="cmInRange">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   This characteristic is a <strong>synthetic, illustrative</strong>
@@ -1449,10 +1449,10 @@
               </div>
               <div class="od-readout">
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt>Front size</dt><dd id="optFrontSize">, </dd></div>
-                  <div class="od-metric"><dt>Evaluations</dt><dd id="optEvals">, </dd></div>
-                  <div class="od-metric"><dt>Min TSFC</dt><dd id="optMinTsfc">, </dd></div>
-                  <div class="od-metric"><dt>Max specific thrust</dt><dd id="optMaxSpec">, </dd></div>
+                  <div class="od-metric"><dt>Front size</dt><dd id="optFrontSize">n/a</dd></div>
+                  <div class="od-metric"><dt>Evaluations</dt><dd id="optEvals">n/a</dd></div>
+                  <div class="od-metric"><dt>Min TSFC</dt><dd id="optMinTsfc">n/a</dd></div>
+                  <div class="od-metric"><dt>Max specific thrust</dt><dd id="optMaxSpec">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   Each point is a non-dominated design: hover the front to read it.
@@ -1506,8 +1506,8 @@
               </div>
               <div class="od-readout">
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt>Baseline</dt><dd id="sensBaseline">, </dd></div>
-                  <div class="od-metric"><dt>Top driver</dt><dd id="sensTop">, </dd></div>
+                  <div class="od-metric"><dt>Baseline</dt><dd id="sensBaseline">n/a</dd></div>
+                  <div class="od-metric"><dt>Top driver</dt><dd id="sensTop">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   Bars extend from the baseline: blue is the change from raising
@@ -1563,10 +1563,10 @@
               </div>
               <div class="od-readout">
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt>Spool τ₀</dt><dd id="trTau">, </dd></div>
-                  <div class="od-metric"><dt>Settling (95%)</dt><dd id="trSettle">, </dd></div>
-                  <div class="od-metric"><dt>Idle thrust</dt><dd id="trIdleThrust">, </dd></div>
-                  <div class="od-metric"><dt>Final thrust</dt><dd id="trFinalThrust">, </dd></div>
+                  <div class="od-metric"><dt>Spool τ₀</dt><dd id="trTau">n/a</dd></div>
+                  <div class="od-metric"><dt>Settling (95%)</dt><dd id="trSettle">n/a</dd></div>
+                  <div class="od-metric"><dt>Idle thrust</dt><dd id="trIdleThrust">n/a</dd></div>
+                  <div class="od-metric"><dt>Final thrust</dt><dd id="trFinalThrust">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   Blue is spool speed (% of design), amber is thrust; the dashed
@@ -1610,12 +1610,12 @@
               </div>
               <div class="od-readout">
                 <dl class="od-metrics">
-                  <div class="od-metric"><dt>Nozzle opens</dt><dd id="vgOpen">, </dd></div>
-                  <div class="od-metric"><dt>Thrust augmentation</dt><dd id="vgAug">, </dd></div>
-                  <div class="od-metric"><dt>Dry throat area</dt><dd id="vgDryA">, </dd></div>
-                  <div class="od-metric"><dt>Reheat throat area</dt><dd id="vgWetA">, </dd></div>
-                  <div class="od-metric"><dt>AB equivalence φ</dt><dd id="vgPhi">, </dd></div>
-                  <div class="od-metric"><dt>Flame state</dt><dd id="vgStable">, </dd></div>
+                  <div class="od-metric"><dt>Nozzle opens</dt><dd id="vgOpen">n/a</dd></div>
+                  <div class="od-metric"><dt>Thrust augmentation</dt><dd id="vgAug">n/a</dd></div>
+                  <div class="od-metric"><dt>Dry throat area</dt><dd id="vgDryA">n/a</dd></div>
+                  <div class="od-metric"><dt>Reheat throat area</dt><dd id="vgWetA">n/a</dd></div>
+                  <div class="od-metric"><dt>AB equivalence φ</dt><dd id="vgPhi">n/a</dd></div>
+                  <div class="od-metric"><dt>Flame state</dt><dd id="vgStable">n/a</dd></div>
                 </dl>
                 <p class="od-note">
                   The chart shows the <strong>lean-blowout</strong> equivalence

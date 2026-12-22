@@ -31,7 +31,7 @@ let unit = localStorage.getItem(UNIT_KEY) === "US" ? "US" : "SI";
 const ulabel = (k) => U[k][unit === "US" ? "us" : "si"][0];
 const uconv = (k, v) => (v == null ? v : v * U[k][unit === "US" ? "us" : "si"][1]);
 const fmt = (v, d = 1) =>
-  v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+  v == null || Number.isNaN(Number(v)) ? "n/a" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 const uval = (k, v, d = 1) => `${fmt(uconv(k, v), d)} ${ulabel(k)}`;
 
 /* ---------- input plumbing ---------- */
@@ -272,7 +272,7 @@ const METRICS = [
 ];
 function buildMetricCards() {
   document.getElementById("metricCards").innerHTML = METRICS.map((m) =>
-    `<div class="metric ${m.cls}"><div class="k">${m.label}${info(m.tip)}</div><div class="v" id="${m.id}">—</div></div>`).join("");
+    `<div class="metric ${m.cls}"><div class="k">${m.label}${info(m.tip)}</div><div class="v" id="${m.id}">n/a</div></div>`).join("");
 }
 function setMetric(id, target, digits, unitLabel) {
   const node = document.getElementById(id);
@@ -1364,7 +1364,7 @@ async function runConvergence() {
 
     document.getElementById("convergenceBody").innerHTML = r.steps.map((s) => {
       const change = s.power_change_percent == null
-        ? "<span style='color:var(--text-3)'>—</span>"
+        ? "<span style='color:var(--text-3)'>n/a</span>"
         : `${s.power_change_percent > 0 ? "+" : ""}${s.power_change_percent.toFixed(3)}%`;
       const isDefault = Math.abs(s.d_theta_deg - 0.5) < 1e-9;
       return `<tr${isDefault ? " style='color:var(--accent)'" : ""}>

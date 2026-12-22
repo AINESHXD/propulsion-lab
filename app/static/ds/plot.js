@@ -5,7 +5,9 @@
      spec   {title, x: {label, unit, cats?: [labels], log?}, y: [{label, unit, zero?, min?, max?}, ...one or two axes],
              series: [{name, pts: [[x, y, t?], ...], axis?: 0|1, color, dash?, dots?, area?, loop?, bars?, colors?, prev?}],
              marks?: [{x, label}], points?: [{x, y, axis?, label?, color?}], bands?: [{lo: [[x,y]], hi: [[x,y]], color, name}],
-             link?: 'name', onPick?(t), origin?: 'Calculated', note?, empty?: 'text'}
+             link?: 'name', onPick?(t), origin?: 'Calculated', note?, empty?: 'text',
+             rows?: true  a bar each way from zero for every x.cats entry, one per series, drawn lying down}
+   A series with quiet: true is background (a map's speed lines): the cursor does not read it.
    Points on charts with the same `link` share a cursor: t is the point's third value, or its x.
    Every number drawn is one the caller passed in. Nothing is smoothed or filled between them except the straight segments. */
 (function () {
@@ -120,6 +122,36 @@
       return this.view ?? {x: use(x, 'x'), y: y.map((r, i) => use(r, `y${i}`))};
     }
 
+    /** bars lying down, for ranked effects: a row for each category, a bar for each series, the number at its end */
+    lying(W, H, file, col, T) {
+      const s = this.spec;
+      const shown = s.series.filter((q) => !this.off.has(q.name));
+      const cats = s.x.cats;
+      const l = Math.min(W * 0.4, cats.reduce((w, c) => Math.max(w, String(c).length * 6.4), 40) + 14);
+      const [t, b, r] = [file ? 50 : 8, file ? 58 : 36, 16];
+      const big = Math.max(...shown.flatMap((q) => q.pts.map((p) => Math.abs(p[1] ?? 0))), 0) || 1;
+      const mid = l + (W - l - r) / 2;
+      const k = ((W - l - r) / 2 - 46) / big; // the numbers stand outside the bars
+      const h = (H - t - b) / cats.length;
+      const bar = Math.max(3, Math.min(11, (h * 0.72) / shown.length));
+      let g = file ? `<rect width="${W}" height="${H}" fill="${T.bg}"/><text x="16" y="20" font-size="13" font-weight="600" fill="${T.ink}">${esc(s.title ?? '')}</text>` : '';
+      for (const v of linTicks(-big, big, 6)) g += `<line x1="${mid + v * k}" x2="${mid + v * k}" y1="${t}" y2="${H - b}" stroke="${v === 0 ? T.axis : T.grid}"/><text x="${mid + v * k}" y="${H - b + 15}" text-anchor="middle" fill="${T.faint}">${v > 0 ? '+' : ''}${esc(num(v))}</text>`;
+      cats.forEach((c, i) => {
+        const y = t + h * (i + 0.5);
+        g += `<text x="${l - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${T.ink}">${esc(c)}</text>`;
+        shown.forEach((q, j) => {
+          const v = q.pts.find((p) => p[0] === i)?.[1];
+          if (v == null || !isFinite(v)) return;
+          const y0 = y + (j - shown.length / 2) * bar;
+          g += `<rect x="${Math.min(mid, mid + v * k).toFixed(1)}" y="${(y0 + 0.5).toFixed(1)}" width="${Math.max(1, Math.abs(v * k)).toFixed(1)}" height="${bar - 1}" fill="${col(q.color)}"/>`;
+          if (bar > 7) g += `<text x="${(mid + v * k + (v < 0 ? -5 : 5)).toFixed(1)}" y="${(y0 + bar / 2 + 3.5).toFixed(1)}" text-anchor="${v < 0 ? 'end' : 'start'}" font-size="10" fill="${T.dim}">${v > 0 ? '+' : ''}${esc(num(v, 3))}</text>`;
+        });
+      });
+      g += `<text x="${mid}" y="${H - (file ? 26 : 5)}" text-anchor="middle" fill="${T.dim}">${esc(s.y[0].label)}${s.y[0].unit ? ` (${esc(s.y[0].unit)})` : ''}</text>`;
+      if (file) shown.forEach((q, i) => (g += `<rect x="${16 + i * 190}" y="${H - 14}" width="12" height="8" fill="${col(q.color)}"/><text x="${34 + i * 190}" y="${H - 6}" fill="${T.dim}">${esc(q.name)}</text>`));
+      return `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Inter, Arial, sans-serif" font-size="11" style="font-variant-numeric:tabular-nums">${g}</svg>`;
+    }
+
     /** the chart as SVG text. theme 'page' uses live CSS colours; 'dark' and 'light' are self-contained files */
     svg(W, H, theme = 'page') {
       const s = this.spec;
@@ -131,6 +163,10 @@
       const T = theme === 'page' ? {ink: 'var(--text)', dim: 'var(--text-2)', faint: 'var(--text-3)', grid: 'var(--line)', axis: 'var(--line-strong)', bg: 'var(--surface)'}
         : theme === 'light' ? {ink: '#111', dim: '#333', faint: '#555', grid: '#e3e6ea', axis: '#8a919b', bg: '#fff'}
           : {ink: '#f1f4f8', dim: '#a7b0be', faint: '#8591a3', grid: '#1c222b', axis: '#353e4b', bg: '#0d1015'};
+      if (s.rows) {
+        if (!file) this.geo = null; // nothing to point at or zoom
+        return this.lying(W, H, file, col, T);
+      }
       const two = s.y.length > 1;
       const top = file ? 50 : 20;
       const m = {l: 56, r: two ? 56 : 16, t: top, b: file ? 58 : 36};
@@ -241,7 +277,7 @@
         return;
       }
       this.in.innerHTML = this.svg(W, H);
-      this.in.setAttribute('aria-label', `${s.title ?? 'Chart'}. ${s.series.map((q) => q.name).join(', ')} against ${s.x.label}. Arrow keys read the points, plus and minus zoom, zero resets.`);
+      this.in.setAttribute('aria-label', `${s.title ?? 'Chart'}. ${s.rows ? s.x.cats.map((c, i) => `${c}: ${s.series.map((q) => `${q.name.toLowerCase()} ${num(q.pts.find((p) => p[0] === i)?.[1], 3)}`).join(', ')}`).join('. ') : `${s.series.map((q) => q.name).join(', ')} against ${s.x.label}. Arrow keys read the points, plus and minus zoom, zero resets.`}`);
       const sig = JSON.stringify([s.series.map((q) => [q.name, q.color, q.dash, q.prev]), [...this.off], !!this.base, !!this.view]);
       if (sig !== this.sig) {
         this.sig = sig;
@@ -297,12 +333,12 @@
     }
 
     lead() {
-      return this.spec.series.find((q) => !this.off.has(q.name) && !q.prev) ?? this.spec.series[0];
+      return this.spec.series.find((q) => !this.off.has(q.name) && !q.prev && !q.quiet) ?? this.spec.series[0];
     }
 
     /** the point the cursor is on, for every visible curve */
     at(t) {
-      return this.spec.series.filter((q) => !this.off.has(q.name)).map((q) => {
+      return this.spec.series.filter((q) => !this.off.has(q.name) && !q.quiet).map((q) => {
         let best = null;
         let d0 = Infinity;
         for (const p of q.pts) {
@@ -314,6 +350,7 @@
     }
 
     drawCursor(tip) {
+      if (this.spec.rows) return;
       const c = this.in.querySelector('.dp-cur');
       if (!c) return;
       this.tip.hidden = true;
@@ -457,8 +494,8 @@
         this.view = null;
         this.render();
       }});
-      const items = [{heading: 'View'}, {label: 'Reset zoom', disabled: !this.view, run: () => this.reset()}, {label: 'Axis limits', run: () => this.askLimits()}];
-      if (!s.series.some((q) => q.bars)) {
+      const items = s.rows ? [] : [{heading: 'View'}, {label: 'Reset zoom', disabled: !this.view, run: () => this.reset()}, {label: 'Axis limits', run: () => this.askLimits()}];
+      if (!s.rows && !s.series.some((q) => q.bars)) {
         if (!s.x.cats) items.push(sw('x', 'Logarithmic x axis', pos((p) => p[0])));
         s.y.forEach((o, i) => items.push(sw(`y${i}`, `Logarithmic ${s.y.length > 1 ? o.label.toLowerCase() : 'y'} axis`, pos((p, q) => ((q.axis ?? 0) === i ? p[1] : null)))));
         items.push({label: this.base ? 'Clear the baseline curves' : 'Keep these curves as a baseline', run: () => {
@@ -466,7 +503,7 @@
           this.render();
         }});
       }
-      items.push('-', {heading: 'Export'}, {label: 'Data, CSV', run: () => this.csv()}, {label: 'Vector, SVG on white', run: () => this.file('svg', 'light')}, {label: 'Vector, SVG on dark', run: () => this.file('svg', 'dark')},
+      items.push(...(s.rows ? [] : ['-']), {heading: 'Export'}, {label: 'Data, CSV', run: () => this.csv()}, {label: 'Vector, SVG on white', run: () => this.file('svg', 'light')}, {label: 'Vector, SVG on dark', run: () => this.file('svg', 'dark')},
         {label: 'Image, PNG on white', note: '3200 px wide', run: () => this.file('png', 'light')}, {label: 'Image, PNG on dark', note: '3200 px wide', run: () => this.file('png', 'dark')});
       W.openMenu(btn, items);
     }
@@ -507,7 +544,7 @@
       const q = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
       const u = (o) => `${o.label}${o.unit ? ` (${o.unit})` : ''}`;
       const out = [['Curve', u(s.x), 'Value', 'Unit', 'Origin'].map(q).join(',')];
-      for (const [set, tag] of [[s.series, ''], [this.base ?? [], ', baseline']]) for (const c of set) for (const p of c.pts) out.push([c.name + tag, s.x.cats ? s.x.cats[p[0]] : p[0], p[1] ?? '', s.y[c.axis ?? 0].unit ?? '', s.origin ?? 'Calculated'].map(q).join(','));
+      for (const [set, tag] of [[s.series, ''], [this.base ?? [], ', baseline']]) for (const c of set) for (const p of c.pts) if (p[0] != null) out.push([c.name + tag, s.x.cats ? s.x.cats[p[0]] : p[0], p[1] ?? '', s.y[c.axis ?? 0].unit ?? '', s.origin ?? 'Calculated'].map(q).join(','));
       window.DASWorkspace.download(`${this.name()}.csv`, `${out.join('\n')}\n`, 'text/csv');
     }
 

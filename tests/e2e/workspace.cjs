@@ -258,6 +258,55 @@ const results = [];
       });
       return r;
     });
+    await t('an input can go back to its baseline value', async () => {
+      const F = await field();
+      const was = await F.evaluate((q) => q.i.value);
+      await p.evaluate(() => [...document.querySelectorAll('.wk-toast')].forEach((n) => n.remove()));
+      await p.keyboard.press('Control+k');
+      await p.waitForTimeout(200);
+      await p.keyboard.type('Set baseline');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(200);
+      if (!(await p.evaluate(() => !!window.WK.state().baseline))) return 'no baseline was set';
+      const h = await solved();
+      await F.evaluate((q, to) => {
+        q.i.value = to;
+        q.i.dispatchEvent(new Event('input', {bubbles: true}));
+        q.i.dispatchEvent(new Event('change', {bubbles: true}));
+      }, String(was) === L.to ? L.alt : L.to);
+      if (lab === 'propulsion') await F.evaluate((q) => q.i.form?.requestSubmit());
+      await p.waitForFunction((n) => window.WK.state().hist > n, h, {timeout: 6000});
+      if ((await F.evaluate((q) => q.i.value)) === was) return 'the input did not move';
+      await F.evaluate((q) => (q.i.closest('.field,label') ?? q.i.parentElement).querySelector('.wf-more').click());
+      await p.locator('.wf-card button', {hasText: 'Baseline'}).click();
+      const back = await F.evaluate((q) => q.i.value);
+      return back === was || `it went to ${back}, not ${was}`;
+    });
+    if (lab === 'propulsion') await t('the compressor map moves the throttle and the sensitivity chart names every input', async () => {
+      await p.evaluate(() => window.WK.show('compressormap'));
+      await p.waitForFunction(() => !document.querySelector('#cmThrottle').disabled, null, {timeout: 6000});
+      const before = await p.evaluate(() => document.querySelector('#cmPr').textContent);
+      const at = await p.evaluate(() => {
+        const P = window.DASPlot.get(document.querySelector('#compressorMapCanvas'));
+        const q = P.spec.series.find((s) => s.name === 'Running line').pts[2];
+        const r = P.in.getBoundingClientRect();
+        P.in.scrollIntoView({block: 'center'});
+        const r2 = P.in.getBoundingClientRect();
+        return [r2.left + P.geo.X(q[0]), r2.top + P.geo.Y[0](q[1]), r.width];
+      });
+      await p.mouse.click(at[0], at[1]);
+      await p.waitForTimeout(150);
+      const after = await p.evaluate(() => document.querySelector('#cmPr').textContent);
+      if (after === before) return `pressure ratio stayed ${before}`;
+      await p.evaluate(() => window.WK.show('sensitivity'));
+      await p.locator('#sensRun').click();
+      await p.waitForFunction(() => /ranked/.test(document.querySelector('#sensStatus').textContent), null, {timeout: 9000});
+      return p.evaluate(() => {
+        const P = window.DASPlot.get(document.querySelector('#sensitivityCanvas'));
+        const text = P.in.textContent;
+        return P.spec.x.cats.length > 3 && P.spec.x.cats.every((c) => text.includes(c)) && P.svg(1000, 560, 'light').includes('Input raised') || 'labels missing';
+      });
+    });
     await t('the command palette opens', async () => {
       await p.keyboard.press('Control+k');
       await p.waitForTimeout(250);

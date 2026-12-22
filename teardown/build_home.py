@@ -72,7 +72,7 @@ def words(solved: dict) -> dict[str, str]:
     row = "<tr><th scope=\"row\">{}</th><td>{}</td><td>{}</td></tr>".format
     proof = ("<table class=\"proof\"><caption>What has been compared with published figures so far, and how far off it was. Nothing is tuned to an individual engine to improve these.</caption>"
              "<thead><tr><th scope=\"col\">Laboratory</th><th scope=\"col\">Compared with</th><th scope=\"col\">Result</th></tr></thead><tbody>"
-             + row("PropulsionLab", f"Take-off fuel consumption of {jets[0]['count']} certified turbofans", f"Mean error {jets[0]['mean_absolute_error_percent']:.0f}% with constant gas properties, {jets[1]['mean_absolute_error_percent']:.0f}% with variable ones. <a href=\"/validation/\">Every case</a>")
+             + row("PropulsionLab", f"Take-off fuel consumption of {jets[0]['count']} certified turbofans", f"Mean absolute error {jets[0]['mean_absolute_error_percent']:.0f}% with constant gas properties, {jets[1]['mean_absolute_error_percent']:.0f}% with variable ones. <a href=\"/validation/\">Every case</a>")
              + row("PistonLab", "No measured engine yet", "Checked for energy balance and convergence only")
              + row("ThrustLab, in development", f"Published vacuum specific impulse of {len(rockets)} liquid engines", f"Errors from {signed(min(rockets))} to {signed(max(rockets))}. <a href=\"/thrust/#validation\">Every engine</a>")
              + "</tbody></table>")

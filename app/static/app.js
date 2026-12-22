@@ -1248,43 +1248,6 @@ function drawEngineCrossSection() {
 }
 
 /* ------------------------------------------------------------ *
- *  17. CHART FRAME (hairline only)                               *
- * ------------------------------------------------------------ */
-
-function drawChartFrame(ctx, x, y, w, h) {
-  // horizontal gridlines only (less noise than full grid)
-  ctx.strokeStyle = palette.grid;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  const rows = 4;
-  for (let j = 1; j < rows; j += 1) {
-    const gy = y + (h * j) / rows;
-    ctx.moveTo(x, gy);
-    ctx.lineTo(x + w, gy);
-  }
-  ctx.stroke();
-  // baseline + axis
-  ctx.strokeStyle = palette.gridStrong;
-  ctx.beginPath();
-  ctx.moveTo(x, y + h + 0.5);
-  ctx.lineTo(x + w, y + h + 0.5);
-  ctx.moveTo(x + 0.5, y);
-  ctx.lineTo(x + 0.5, y + h);
-  ctx.stroke();
-}
-
-/* ------------------------------------------------------------ *
- *  18. CHART HELPERS                                             *
- * ------------------------------------------------------------ */
-
-
-function drawSeriesLabel(ctx, text, x, y, color) {
-  ctx.fillStyle = color;
-  ctx.font = "500 11px 'Inter', system-ui";
-  ctx.fillText(text, x, y);
-}
-
-/* ------------------------------------------------------------ *
  *  19. STATION CHART                                             *
  * ------------------------------------------------------------ */
 
@@ -2537,7 +2500,7 @@ async function runSensitivity() {
     drawTornado(out);
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set("sensBaseline", sensFmtBaseline(out.metric, out.base_metric));
-    set("sensTop", out.rows.length ? out.rows[0].label : "—");
+    set("sensTop", out.rows.length ? out.rows[0].label : "n/a");
     if (status) status.textContent =
       `${out.metric_label} ranked across ${out.rows.length} inputs at ±${Math.round(out.delta_fraction * 100)}%.`;
   } catch (err) {
@@ -2550,57 +2513,16 @@ async function runSensitivity() {
 function drawTornado(out) {
   const canvas = document.getElementById("sensitivityCanvas");
   if (!canvas) return;
-  const { context: ctx, width: W, height: H } = canvasScale(canvas);
-  ctx.clearRect(0, 0, W, H);
-  const metric = out.metric;
-  const conv = (d) => sensConvertDelta(metric, d);
   const rows = (out.rows || []).filter((r) => r.delta_low != null || r.delta_high != null);
-  if (!rows.length) {
-    ctx.fillStyle = "#8b9099"; ctx.font = "12px -apple-system, system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.fillText("No sensitivity to show.", W / 2, H / 2);
-    return;
-  }
-  let maxAbs = 0;
-  for (const r of rows) for (const d of [conv(r.delta_low), conv(r.delta_high)]) {
-    if (d != null) maxAbs = Math.max(maxAbs, Math.abs(d));
-  }
-  if (maxAbs <= 0) maxAbs = 1;
-
-  const padL = 118, padR = 58, padT = 16, padB = 38;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const cx = padL + plotW / 2;
-  const X = (d) => cx + (d / maxAbs) * (plotW / 2);
-  const rowH = plotH / rows.length;
-  const barH = Math.min(16, rowH * 0.46);
-
-  // baseline axis
-  ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
-
-  ctx.font = "11px -apple-system, system-ui, sans-serif";
-  rows.forEach((r, i) => {
-    const yc = padT + rowH * (i + 0.5);
-    ctx.fillStyle = "#c8ccd2"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    ctx.fillText(r.label, padL - 10, yc);
-    const drawBar = (delta, color) => {
-      const d = conv(delta); if (d == null) return;
-      const x = X(d), x0 = Math.min(cx, x), w = Math.max(1, Math.abs(x - cx));
-      ctx.fillStyle = color;
-      ctx.fillRect(x0, yc - barH / 2, w, barH);
-    };
-    drawBar(r.delta_high, "rgba(140, 184, 232,0.85)"); // input raised → blue
-    drawBar(r.delta_low, "rgba(240,136,62,0.85)");   // input lowered → amber
+  const pct = Math.round(out.delta_fraction * 100);
+  const side = (key) => rows.map((r, i) => [i, sensConvertDelta(out.metric, r[key])]);
+  window.DASPlot.draw(canvas, {
+    title: `Sensitivity of ${out.metric_label}`, rows: true, empty: "No sensitivity to show.",
+    x: { label: "Input", cats: rows.map((r) => r.label) },
+    y: [{ label: `Change in ${out.metric_label}`, unit: sensDeltaUnit(out.metric) }],
+    series: [{ name: `Input raised ${pct}%`, color: palette.pressure, pts: side("delta_high") },
+      { name: `Input lowered ${pct}%`, color: palette.thrust, pts: side("delta_low") }],
   });
-
-  // x ticks + axis title
-  ctx.fillStyle = "#8b9099"; ctx.textAlign = "center"; ctx.textBaseline = "top";
-  ctx.font = "10px ui-monospace, monospace";
-  for (const frac of [-1, -0.5, 0, 0.5, 1]) {
-    const d = frac * maxAbs;
-    ctx.fillText(`${d > 0 ? "+" : ""}${numberFormat(d, 1)}`, X(d), padT + plotH + 6);
-  }
-  ctx.font = "11px -apple-system, system-ui, sans-serif";
-  ctx.fillText(`Δ ${out.metric_label} (${sensDeltaUnit(metric)})`, cx, H - 13);
 }
 
 function initSensitivity() {
@@ -2653,7 +2575,7 @@ async function runTransient() {
       lastTransient = out;
       drawTransient(out);
       const s = out.samples;
-      const st = (v, d) => (v == null ? "—" : numberFormat(v, d));
+      const st = (v, d) => (v == null ? "n/a" : numberFormat(v, d));
       set("trTau", `HP ${numberFormat(out.tau0_hp_s, 2)} / LP ${numberFormat(out.tau0_lp_s, 2)} s`);
       set("trSettle", `HP ${st(out.settling_time_hp_s, 1)} / LP ${st(out.settling_time_lp_s, 1)} s`);
       set("trIdleThrust", uval("thrust", s[0].thrust_kN, 2));
@@ -2675,7 +2597,7 @@ async function runTransient() {
     drawTransient(out);
     const s = out.samples;
     set("trTau", `${numberFormat(out.tau0_s, 2)} s`);
-    set("trSettle", out.settling_time_s == null ? "—" : `${numberFormat(out.settling_time_s, 2)} s`);
+    set("trSettle", out.settling_time_s == null ? "n/a" : `${numberFormat(out.settling_time_s, 2)} s`);
     set("trIdleThrust", uval("thrust", s[0].thrust_kN, 2));
     set("trFinalThrust", uval("thrust", s[s.length - 1].thrust_kN, 2));
     if (status) status.textContent =
@@ -2859,6 +2781,7 @@ document.querySelectorAll(".tab-button").forEach((button) => {
     else if (tab === "mission") initMission();
     else if (tab === "compressormap") initCompressorMap();
     else if (tab === "sensitivity") initSensitivity();
+    else if (tab === "optimize" && !window.DASPlot.get($("#optimizeCanvas"))) drawPlaceholder($("#optimizeCanvas"), "Run the optimisation to see its best trade-offs here.");
     else if (tab === "transient") initTransient();
     else if (tab === "vargeo") initVariableGeometry();
   });
@@ -3104,8 +3027,8 @@ function updateOffDesignFromSlider() {
   $("#odConverged").textContent = v.converged ? "Yes" : "No";
   const odDiag = $("#odDiag");
   if (odDiag) {
-    const its = Number.isFinite(v.iterations) ? `${v.iterations} it` : "—";
-    const res = Number.isFinite(v.residual) ? v.residual.toExponential(1) : "—";
+    const its = Number.isFinite(v.iterations) ? `${v.iterations} it` : "n/a";
+    const res = Number.isFinite(v.residual) ? v.residual.toExponential(1) : "n/a";
     odDiag.textContent = `${its} · res ${res}`;
   }
   drawOffDesignChart(t);
@@ -3196,7 +3119,7 @@ function renderMissionTable() {
     fuelTd.className = "mn-fuel-cell";
     const row = mission.lastResult?.segments?.[idx];
     fuelTd.textContent = row && row.success ? numberFormat(row.fuel_burned_kg, 1)
-      : (row && !row.success ? ", " : "");
+      : (row && !row.success ? "n/a" : "");
     tr.append(fuelTd);
     // Remove button.
     const rmTd = document.createElement("td");
@@ -3344,106 +3267,40 @@ function mapCoord(point, spool) {
   return { x: src.corrected_mass_flow, y: src.pressure_ratio };
 }
 
-/* Generic compressor-map renderer: draws one map (speed lines, surge/choke
- * boundaries, efficiency ridge), the running line and the operating marker.
- * `spool` selects the nested coordinate set for turbofan points (null = flat). */
+/* One compressor map: speed lines, surge and choke boundaries, the best-efficiency ridge, the matched running line and
+ * the operating point. `spool` selects the nested coordinate set for turbofan points (null = flat). A click on the
+ * running line moves the throttle there. */
 function drawOneMap(canvas, d, line, spool, marker) {
   if (!canvas) return;
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 52;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
   if (!d) {
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 12px 'Inter', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("No map for this engine.", width / 2, height / 2);
-    ctx.textAlign = "left";
+    drawPlaceholder(canvas, "No map for this engine.");
     return;
   }
-
-  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
-  for (let i = 0; i < d.speeds.length; i += 1) {
-    for (let j = 0; j < d.beta.length; j += 1) {
-      xMin = Math.min(xMin, d.mass_flow[i][j]); xMax = Math.max(xMax, d.mass_flow[i][j]);
-      yMin = Math.min(yMin, d.pressure_ratio[i][j]); yMax = Math.max(yMax, d.pressure_ratio[i][j]);
-    }
-  }
-  for (const p of line) {
-    const c = mapCoord(p, spool);
-    xMin = Math.min(xMin, c.x); xMax = Math.max(xMax, c.x);
-    yMin = Math.min(yMin, c.y); yMax = Math.max(yMax, c.y);
-  }
-  const xPad = (xMax - xMin) * 0.08 || 1;
-  const yPad = (yMax - yMin) * 0.08 || 1;
-  xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
-  const xToPx = (x) => pad + ((x - xMin) / (xMax - xMin)) * plotW;
-  const yToPx = (y) => pad + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
-
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-  const nb = d.beta.length;
-  d.speeds.forEach((sp, i) => {
-    ctx.strokeStyle = palette.efficiency; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    d.beta.forEach((_, j) => {
-      const px = xToPx(d.mass_flow[i][j]); const py = yToPx(d.pressure_ratio[i][j]);
-      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    });
-    ctx.stroke(); ctx.globalAlpha = 1;
-    drawSeriesLabel(ctx, Number(sp).toFixed(2),
-      xToPx(d.mass_flow[i][nb - 1]) - 2, yToPx(d.pressure_ratio[i][nb - 1]) - 4, palette.textDim);
+  const flow = (kg) => unitConvert("flow", kg);
+  const at = (i, j) => [flow(d.mass_flow[i][j]), d.pressure_ratio[i][j], NaN];
+  const last = d.beta.length - 1;
+  const best = d.speeds.map((_, i) => d.efficiency[i].indexOf(Math.max(...d.efficiency[i])));
+  const m = marker && mapCoord(marker, spool);
+  window.DASPlot.draw(canvas, {
+    title: spool === "fan" ? "Fan map (synthetic)" : "Compressor map (synthetic)", origin: "Synthetic map",
+    x: { label: "Corrected mass flow", unit: unitLabel("flow"), pad: 0.06 }, y: [{ label: "Pressure ratio" }], link: "map",
+    hold: marker ? compressorMap.markerIndex : null,
+    onPick: (k) => {
+      const slider = $("#cmThrottle");
+      if (!slider || slider.disabled) return;
+      slider.value = String((100 * k) / Math.max(1, line.length - 1));
+      updateCompressorMapFromSlider();
+    },
+    series: [
+      { name: "Constant speed", color: "var(--text-3)", quiet: true, pts: d.speeds.flatMap((_, i) => [...d.beta.map((__, j) => at(i, j)), [null, null, NaN]]) },
+      { name: "Surge line", color: palette.temperature, dash: "6 4", quiet: true, pts: d.speeds.map((_, i) => at(i, last)) },
+      { name: "Choke line", color: palette.pressure, dash: "2 3", quiet: true, pts: d.speeds.map((_, i) => at(i, 0)) },
+      { name: "Best efficiency", color: palette.efficiency, dash: "3 3", quiet: true, pts: d.speeds.map((_, i) => at(i, best[i])) },
+      { name: "Running line", color: "var(--accent)", pts: line.map((p, k) => { const c = mapCoord(p, spool); return [flow(c.x), c.y, k]; }) },
+    ],
+    points: [...d.speeds.map((sp, i) => ({ x: at(i, last)[0], y: at(i, last)[1], r: 0, label: Number(sp).toFixed(2), color: "var(--text-3)" })),
+      ...(m ? [{ x: flow(m.x), y: m.y, r: 5, fill: true, color: "var(--accent)" }] : [])],
   });
-  const drawBoundary = (j, color, dash) => {
-    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.setLineDash(dash);
-    ctx.beginPath();
-    d.speeds.forEach((_, i) => {
-      const px = xToPx(d.mass_flow[i][j]); const py = yToPx(d.pressure_ratio[i][j]);
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    });
-    ctx.stroke(); ctx.setLineDash([]);
-  };
-  drawBoundary(nb - 1, palette.temperature, [5, 4]); // surge line
-  drawBoundary(0, palette.pressure, [2, 3]);         // choke line
-
-  ctx.strokeStyle = palette.efficiency; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.1;
-  ctx.setLineDash([3, 3]); ctx.beginPath();
-  d.speeds.forEach((_, i) => {
-    let best = 0;
-    for (let j = 1; j < nb; j += 1) if (d.efficiency[i][j] > d.efficiency[i][best]) best = j;
-    const px = xToPx(d.mass_flow[i][best]); const py = yToPx(d.pressure_ratio[i][best]);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  });
-  ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-
-  if (line.length) {
-    ctx.strokeStyle = palette.accent; ctx.lineWidth = 2; ctx.beginPath();
-    line.forEach((p, i) => {
-      const c = mapCoord(p, spool);
-      if (i === 0) ctx.moveTo(xToPx(c.x), yToPx(c.y)); else ctx.lineTo(xToPx(c.x), yToPx(c.y));
-    });
-    ctx.stroke();
-  }
-  if (marker) {
-    const c = mapCoord(marker, spool);
-    const mx = xToPx(c.x), my = yToPx(c.y);
-    ctx.strokeStyle = palette.ink; ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(mx - 9, my); ctx.lineTo(mx + 9, my); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(mx, my - 9); ctx.lineTo(mx, my + 9); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.fillStyle = palette.accent;
-    ctx.beginPath(); ctx.arc(mx, my, 4.2, 0, Math.PI * 2); ctx.fill();
-  }
-
-  drawSeriesLabel(ctx, "Pressure ratio", pad + 4, pad - 30, palette.pressure);
-  drawSeriesLabel(ctx, "surge", pad + 4, pad - 16, palette.temperature);
-  drawSeriesLabel(ctx, "running line", pad + 64, pad - 16, palette.accent);
-  ctx.fillStyle = palette.textDim; ctx.font = "500 11px 'Inter', system-ui"; ctx.textAlign = "center";
-  for (let k = 0; k <= 5; k += 1) {
-    const x = xMin + ((xMax - xMin) * k) / 5;
-    ctx.fillText(numberFormat(x, 0), xToPx(x), pad + plotH + 18);
-  }
-  ctx.fillText("Corrected mass flow [kg/s]", pad + plotW / 2, pad + plotH + 36);
-  ctx.textAlign = "left";
 }
 
 function currentMarkerPoint() {

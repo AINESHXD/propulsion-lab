@@ -21,7 +21,7 @@ const API_SIM = "/piston/simulate";
 
 /* ---------- small helpers ---------- */
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(d));
+const fmt = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "n/a" : Number(v).toFixed(d));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Even-fire interval for a four-stroke: n firings per 720 deg. */
@@ -572,7 +572,7 @@ function reviewHtml() {
     ["BMEP", `${fmt(r.bmep_Pa / 1e5, 1)} bar`, ""],
     ["Effective CR", `${fmt(r.effective_compression_ratio, 2)}:1`, `geometric ${fmt(a.compression_ratio, 1)}`],
     ["Volumetric eff.", `${fmt(r.volumetric_efficiency * 100, 1)} %`, `inlet Mach ${fmt(r.inlet_mach_index, 2)}`],
-    ["Firing", L.even_fire ? "even" : "uneven", `every ${L.firing_intervals_deg ? fmt(L.firing_intervals_deg[0], 0) : "—"}°`],
+    ["Firing", L.even_fire ? "even" : "uneven", `every ${L.firing_intervals_deg ? fmt(L.firing_intervals_deg[0], 0) : "n/a"}°`],
   ];
   const warn = (r.operating_warnings || []).map((w) =>
     `<div class="bd-warn ${esc(w.severity)}"><b>${esc(w.kind.replace("_", " "))}</b><span>${esc(w.message)}</span></div>`).join("");
@@ -582,8 +582,8 @@ function reviewHtml() {
       <div class="bd-metric"><span>${esc(k)}</span><b>${esc(v)}</b>${s ? `<i>${esc(s)}</i>` : ""}</div>`).join("")}</div>
     ${warn}
     <div class="bd-verdicts">
-      <p><span>Balance</span>${esc(L.balance_verdict || "—")}</p>
-      <p><span>Breathing</span>${esc(r.breathing_verdict || "—")}</p>
+      <p><span>Balance</span>${esc(L.balance_verdict || "n/a")}</p>
+      <p><span>Breathing</span>${esc(r.breathing_verdict || "n/a")}</p>
     </div>`;
 }
 

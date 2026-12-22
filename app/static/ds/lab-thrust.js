@@ -120,7 +120,7 @@
     if (cur()?.result()) link(ws.live());
   });
   sync();
-  window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => i.id || null, meta: {
+  window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => i.id || null, from: (s) => (s.family === T.family() ? s.f : null), meta: {
     of: {def: 'Oxidiser mass flow over fuel mass flow.'}, pc: {def: 'Stagnation pressure in the combustion chamber.', ...log(...window.ThrustState.ranges.pc), digits: 3},
     eps: {def: 'Nozzle exit area over throat area.', ...log(...window.ThrustState.ranges.eps), digits: 2}, alt: {def: 'Where the engine is running. Ambient pressure follows the standard atmosphere.'},
     etac: {def: 'Delivered c* over the ideal value for this mixture.', source: 'Typical value for the propellant pair'}, etap: {def: 'Hydraulic power out over shaft power in.', source: 'Assumed default'}, tit: {def: 'Gas temperature entering the turbine.', source: 'Typical value for the cycle'},

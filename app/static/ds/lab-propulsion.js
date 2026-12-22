@@ -117,7 +117,7 @@
       return Promise.resolve(link(live)).then(() => live && near(live));
     },
   });
-  const attachFields = () => window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => (i.name && !i.closest('.profile-tools') ? i.name : null)});
+  const attachFields = () => window.DASFields.attach(ws.root.querySelector('.wk-left'), {key: (i) => (i.name && !i.closest('.profile-tools') ? i.name : null), from: (s) => (s.e !== P.engine() ? null : s.e === 'turbojet' ? s.tj : s.adv)});
   attachFields();
   addEventListener('das:tab', (e) => ws.show(e.detail === 'dashboard' ? 'engine' : e.detail));
   addEventListener('das:station', (e) => {
