@@ -63,7 +63,7 @@ grid.material.opacity = 0.55;
 scene.add(shade, grid);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.5, 0.85);
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.5, 0.95);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const controls = new OrbitControls(camera, canvas);
@@ -89,6 +89,7 @@ ui.innerHTML = `
     <div class="tools">
       <div class="seg" role="group" aria-label="View">
         <button id="b-cut" aria-pressed="true">Cutaway</button>
+        <button id="b-explode" aria-pressed="false" title="Pull the parts apart">Explode</button>
         <button id="b-labels" aria-pressed="false">Labels</button>
       </div>
       <a class="ghost" href="/thrust/3d/">Liquid engines</a>
@@ -102,7 +103,11 @@ ui.innerHTML = `
     <div class="grid mono" id="r-grid"></div>
     <canvas class="chart" id="chart" aria-label="Solved curve with the current instant marked"></canvas>
     <p class="note" id="r-note"></p>
-  </div></section>
+  </div>
+  <section class="panel part" id="pcard" hidden aria-live="polite" aria-label="Part">
+    <div class="phead"><div><div class="lbl">Part</div><b id="pc-name"></b></div><button class="x" id="pc-x" aria-label="Close the part card">&times;</button></div>
+    <div class="pbody"><p id="pc-text"></p><dl id="pc-rows"></dl></div>
+  </section></section>
   <div class="bottom panel" id="bottom">
     <div class="play"><button id="b-play" aria-label="Pause">Pause</button></div>
     <label class="speed scrub"><span class="lbl">Burn time</span><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time through the burn"></label>
@@ -113,7 +118,7 @@ const $ = (id) => document.getElementById(id);
 window.MOTORS = {state: null, scene, camera, controls};
 
 // ---------------------------------------------------------------- motors
-const state = {kind: null, preset: null, res: null, model: null, t: 0, playing: true, cut: true, labels: false};
+const state = {kind: null, preset: null, res: null, model: null, t: 0, playing: true, cut: true, labels: false, explode: false, ex: 0, part: null, pt: null};
 window.MOTORS.state = state;
 let presets = {solid: [], hybrid: [], electric: []};
 
@@ -187,6 +192,12 @@ function rebuild() {
   holder.position.y = (size.y / 2) * s + 0.001;                    // the stand's feet on the floor
   scene.add(holder);
   Object.assign(state, {model: m, holder, scale: s, extent: Math.max(size.z, size.x) * s, height: size.y * s});
+  const keep = state.part;
+  selectPart(null);
+  m.explode(state.ex);
+  holder.scale.setScalar(s / (1 + 0.3 * state.ex));
+  if (keep && state.lastKind === kind && state.lastId === p.id) selectPart(keep);
+  Object.assign(state, {lastKind: kind, lastId: p.id});
   controls.target.set(0, holder.position.y, 0);
   frame();
   $('t-name').textContent = p.name;
@@ -301,13 +312,16 @@ function drawLabels() {
   state.labelEls = state.model.labels.map((l) => {
     const d = el('span', 'tag', l.name);
     box.appendChild(d);
-    return [d, l.at];
+    return [d, l];
   });
 }
 function placeLabels() {
   if (!state.labels || !state.labelEls) return;
   const v = new THREE.Vector3();
-  for (const [d, at] of state.labelEls) {
+  for (const [d, l] of state.labelEls) {
+    const at = state.model.labelAt(l);
+    d.hidden = !at;
+    if (!at) continue;
     v.copy(at);
     state.model.root.localToWorld(v);
     v.project(camera);
@@ -315,6 +329,68 @@ function placeLabels() {
     d.hidden = v.z > 1;
   }
 }
+
+// ---------------------------------------------------------------- part inspector
+// Click a part (a click, not the end of an orbit drag) to name it, tint it and open its card. The card's figures come
+// from the preset and the solve; the live ones follow the burn.
+const ray = new THREE.Raycaster();
+const tint = new THREE.Color(ACCENT);
+const shown = (o) => {
+  for (let q = o; q; q = q.parent) if (!q.visible) return false;
+  return true;
+};
+function selectPart(id) {
+  if (state.tinted) for (const [m, mat] of state.tinted) m.material = mat;
+  state.tinted = null;
+  state.part = id;
+  const card = $('pcard');
+  document.querySelector('.rightcol').classList.toggle('has-part', !!id);
+  if (!id || !state.model) {
+    card.hidden = true;
+    return;
+  }
+  state.tinted = [];
+  state.model.root.traverse((o) => {
+    if (o.isMesh && o.userData.part === id && !o.material.isShaderMaterial) {
+      const c = o.material.clone();
+      c.emissive = tint;
+      c.emissiveIntensity = 0.1;
+      state.tinted.push([o, o.material]);
+      o.material = c;
+    }
+  });
+  card.hidden = false;
+  partCard(true);
+}
+function partCard(force = false) {
+  if (!state.part || !state.model) return;
+  const I = state.model.info(state.part, state.pt);
+  if (!I) return selectPart(null);
+  const html = I.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  if (!force && html === state.cardHtml) return;
+  state.cardHtml = html;
+  $('pc-name').textContent = I.name;
+  $('pc-text').textContent = I.text;
+  $('pc-rows').innerHTML = html;
+}
+let down = null;
+canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || !state.model) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObject(state.model.root, true).find((h) => h.object.userData.part && shown(h.object));
+  selectPart(hit ? (hit.object.userData.part === state.part ? null : hit.object.userData.part) : null);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.buttons || !state.model) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObject(state.model.root, true).find((h) => h.object.userData.part && shown(h.object));
+  canvas.style.cursor = hit ? 'pointer' : '';
+});
+$('pc-x').onclick = () => selectPart(null);
+addEventListener('keydown', (e) => e.key === 'Escape' && selectPart(null));
 
 // ---------------------------------------------------------------- controls
 const toggle = (b, key, after) => (b.onclick = () => {
@@ -324,6 +400,7 @@ const toggle = (b, key, after) => (b.onclick = () => {
 });
 toggle($('b-cut'), 'cut', () => state.model && rebuild());
 toggle($('b-labels'), 'labels', drawLabels);
+toggle($('b-explode'), 'explode', () => {});
 $('m-list').onclick = () => {
   const open = $('side').classList.toggle('open');
   $('m-list').setAttribute('aria-expanded', String(open));
@@ -352,7 +429,7 @@ addEventListener('resize', resize);
 resize();
 
 // a whole burn plays in about 12 s of wall time whatever its real length; the clock shows solver time
-let last = performance.now(), wall = 0;
+let last = performance.now(), wall = 0, frameNo = 0;
 function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -363,7 +440,17 @@ function tick(now) {
       if (state.t > cycleLength()) state.t = 0;
       $('scrub').value = String(Math.round((state.t / cycleLength()) * 1000));
     }
+    const target = state.explode ? 1 : 0;
+    if (state.ex !== target) {
+      state.ex = target > state.ex ? Math.min(1, state.ex + dt / 0.9) : Math.max(0, state.ex - dt / 0.6);
+      state.model.explode(state.ex);
+      // shrink a little while open so the spread-out parts still fit between the panels
+      const k = state.ex < 0.5 ? 4 * state.ex ** 3 : 1 - (-2 * state.ex + 2) ** 3 / 2;
+      state.holder.scale.setScalar(state.scale / (1 + 0.3 * k));
+    }
     const pt = state.model.pose(state.t, wall);
+    state.pt = pt;
+    if (state.part && (frameNo++ & 7) === 0) partCard();
     readouts(pt);
     chart();
     placeLabels();

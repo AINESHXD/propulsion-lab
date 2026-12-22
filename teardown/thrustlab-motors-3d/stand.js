@@ -41,8 +41,10 @@ function cradle(r, z, y0, M) {
   geo.translate(0, 0, z - depth / 2);
   const block = new THREE.Mesh(geo, M.frame);
   block.castShadow = block.receiveShadow = true;
+  block.userData.part = 'cradle';
   const strap = new THREE.Mesh(new THREE.TorusGeometry(r * 1.012, Math.max(0.012 * r, 0.0006), 8, 64), M.strap);
   strap.position.z = z;
+  strap.userData.part = 'cradle';
   g.add(block, strap);
   return g;
 }
@@ -76,16 +78,19 @@ export function horizontalStand({supports, zFwd, zAft, M}) {
   const wall = box(2.4 * Rmax, wallH, tW, M.wall);
   wall.position.set(0, y0 + wallH / 2, zWall + tW / 2);
   group.add(wall);
+  const walls = [wall];
   const braceL = 1.6 * Rmax;
   for (const x of [-0.9 * Rmax, 0.9 * Rmax]) {
     const b = box(0.16 * Rmax, Math.hypot(wallH * 0.8, braceL), 0.16 * Rmax, M.frame);
     b.position.set(x, y0 + wallH * 0.4, zWall + tW + braceL / 2);
     b.rotation.x = -Math.atan2(braceL, wallH * 0.8);
     group.add(b);
+    walls.push(b);
   }
   const pad = box(2.8 * Rmax, 0.1 * Rmax, braceL + tW + 0.4 * Rmax, M.concrete);
   pad.position.set(0, y0 + 0.05 * Rmax - 0.1 * Rmax, zWall + (braceL + tW) / 2);
   group.add(pad);
+  walls.push(pad);
   // load cell between the forward closure and the wall, with its signal cable
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(cellR, cellR, cellL * 0.7, 32), M.cell);
   cell.rotation.x = Math.PI / 2;
@@ -100,12 +105,16 @@ export function horizontalStand({supports, zFwd, zAft, M}) {
   ]);
   const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, Math.max(0.018 * Rmax, 0.0005), 6), M.cable);
   group.add(cell, plate, cable);
+  // inspector ids: the cradle blocks and straps, the load cell, the wall and its braces; the rest is the frame
+  group.traverse((o) => o.isMesh && (o.userData.part ??= 'stand'));
+  for (const o of [cell, plate, cable]) o.userData.part = 'loadcell';
+  for (const o of walls) o.userData.part = 'wall';
   return {
     group, y0,
     labels: [
-      {name: 'Thrust wall', at: new THREE.Vector3(0, y0 + wallH * 0.92, zWall + tW / 2)},
-      {name: 'Load cell', at: new THREE.Vector3(0, cellR, zFwd + cellL / 2)},
-      {name: 'Cradle', at: new THREE.Vector3(0.95 * supports[0].r, y0 + railH + 0.4 * Rmax, supports[0].z)},
+      {name: 'Thrust wall', at: new THREE.Vector3(0, y0 + wallH * 0.92, zWall + tW / 2), part: 'wall'},
+      {name: 'Load cell', at: new THREE.Vector3(0, cellR, zFwd + cellL / 2), part: 'loadcell'},
+      {name: 'Cradle', at: new THREE.Vector3(0.95 * supports[0].r, y0 + railH + 0.4 * Rmax, supports[0].z), part: 'cradle'},
     ],
   };
 }

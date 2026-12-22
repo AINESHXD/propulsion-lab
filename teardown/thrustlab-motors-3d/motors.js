@@ -12,7 +12,7 @@
 //  * electric: no physical dimensions are modelled or published here, so both thruster types are drawn at schematic
 //    proportions and say so. The plume brightness follows the solved beam power.
 import * as THREE from 'three';
-import {COLOURS, beamPlume, rocketPlume} from './plume.js';
+import {COLOURS, beamPlume, jetShape, rocketPlume} from './plume.js';
 import {horizontalStand, pedestalStand, standMaterials} from './stand.js';
 
 export const ACCENT = '#a78bfa';
@@ -29,11 +29,11 @@ export function materials() {
     grainPBAN: M({color: '#8a7c6a', metalness: 0, roughness: 0.92}),
     grainAPCP: M({color: '#6e6f73', metalness: 0.05, roughness: 0.85}),
     grainKNSU: M({color: '#d8cfb8', metalness: 0, roughness: 0.75}),
-    paraffin: M({color: '#e8e2cf', metalness: 0, roughness: 0.55}),
+    paraffin: M({color: '#cdc6b2', metalness: 0, roughness: 0.7}),
     htpb: M({color: '#3a3633', metalness: 0, roughness: 0.9}),
     tank: M({color: '#c9ced6', metalness: 0.75, roughness: 0.32, envMapIntensity: 0.6}),
     copper: M({color: '#b8734a', metalness: 0.9, roughness: 0.35}),
-    ceramic: M({color: '#ece8e0', metalness: 0, roughness: 0.6}),
+    ceramic: M({color: '#cfcbc3', metalness: 0, roughness: 0.75}),
     grid: M({color: '#55595f', metalness: 0.8, roughness: 0.4}),
     burn: new THREE.MeshBasicMaterial({color: '#ff9a3c', side: THREE.DoubleSide, transparent: true, opacity: 0.9}),
   };
@@ -160,10 +160,79 @@ function grainGeometry(seg, w, cut) {
   return g;
 }
 
+// ---------------------------------------------------------------- parts, explode and inspector plumbing
+const f3 = (v, d = 3) => (Math.abs(v) >= 1e4 ? v.toExponential(2) : Number(v.toPrecision(d)).toString());
+const N_ = (N) => (N >= 1e6 ? `${f3(N / 1e6)} MN` : N >= 1e3 ? `${f3(N / 1e3)} kN` : N >= 1 ? `${f3(N)} N` : `${f3(N * 1e3)} mN`);
+const P_ = (p) => (p >= 1e5 ? `${f3(p / 1e6)} MPa` : `${f3(p / 1e3)} kPa`);
+const L_ = (m) => (m >= 1 ? `${f3(m)} m` : `${f3(m * 1000)} mm`);
+const ease = (e) => (e < 0.5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2);
+
+/** what the nozzle is doing against the outside air at this instant */
+function regime(pe, pa) {
+  if (pa < 50) return 'vacuum: the jet blooms';
+  const r = pe / pa;
+  return Math.abs(Math.log(r)) < 0.04 ? 'close to matched' : r > 1 ? 'underexpanded: the jet blooms' : 'overexpanded: the air pinches the jet';
+}
+
+/**
+ * Tags every mesh of a part with its id (the picker reads it) and records how far the part moves when the motor is
+ * fully exploded, in motor space. Stand and plume are hidden while the motor is open.
+ */
+function makeKit(root) {
+  const moves = [];
+  const offs = new Map();
+  const hidden = [];
+  let e = 0;
+  return {
+    add(id, obj, v = [0, 0, 0], parent = root) {
+      obj.traverse((o) => {
+        if (o.isMesh && id) o.userData.part ??= id;
+      });
+      parent.add(obj);
+      const V = new THREE.Vector3(...v);
+      if (V.lengthSq() > 0) moves.push({obj, base: obj.position.clone(), v: V});
+      if (id && !offs.has(id)) offs.set(id, V);
+      return obj;
+    },
+    hideWhenOpen(...objs) {
+      hidden.push(...objs);
+    },
+    explode(x) {
+      e = x;
+      const k = ease(x);
+      for (const m of moves) m.obj.position.copy(m.base).addScaledVector(m.v, k);
+      for (const h of hidden) h.visible = x < 0.02;
+    },
+    /** where a label on this part sits now, or null if the part is hidden */
+    labelAt(l) {
+      if (e >= 0.02 && (l.part === 'stand' || l.part === 'loadcell' || l.part === 'wall' || l.part === 'cradle')) return null;
+      return l.at.clone().addScaledVector(offs.get(l.part) ?? new THREE.Vector3(), ease(e));
+    },
+  };
+}
+
+const STAND_INFO = (thrustNow, peak, extra = []) => ({
+  loadcell: {name: 'Load cell', text: 'Sits between the forward end of the motor and the thrust wall and reads the force the motor pushes forward with. The reading shown is the solved thrust at this instant; a real cell adds its own calibration and dynamic response.',
+    rows: [['Reading now', N_(thrustNow)], ['Peak', N_(peak)], ...extra]},
+  wall: {name: 'Thrust wall', text: 'Takes the thrust through the load cell into the ground, braced on the far side. Drawn to suit the motor, not a specific facility.', rows: [['Peak thrust it carries', N_(peak)]]},
+  cradle: {name: 'Cradles', text: 'Saddles strapped round the case that hold the motor level on the base rails and let it push forward onto the load cell. Drawn to suit, not a specific stand.', rows: []},
+  stand: {name: 'Test stand', text: 'Base frame of the horizontal static-test stand. Drawn to suit the motor, not a specific facility.', rows: []},
+});
+
+function plumeInfo(J, pe, pa, burning) {
+  return {name: 'Exhaust plume', text: 'Free jet from the nozzle exit. Its shape follows the solved exit and outside pressures with the same rule the liquid-engine viewer uses: it blooms when the exit pressure is above ambient and pinches into shock cells below it. Colour and smoke are illustrative.',
+    rows: burning ? [['Exit / ambient pressure', f3(pe / Math.max(pa, 1))], ['Regime', regime(pe, pa)], ['Fully expanded jet Mach', f3(J.Mj)],
+      ...(J.cells ? [['Shock-cell spacing, as drawn', L_(J.cells.spacing)]] : [])] : [['State', 'not firing']]};
+}
+
 // ---------------------------------------------------------------- builders
-/** each builder returns {root, pose(state), labels: [{name, at: Vector3}], len} */
+/**
+ * Each builder returns {root, pose(t, wall), labels: [{name, at, part}], explode(e), info(id, point)}. info gives the
+ * inspector card for a part: what it does, and figures from the preset and the solve (live ones from this instant).
+ */
 export function buildSolid(motor, res, mats, cut) {
   const root = new THREE.Group();
+  const K = makeKit(root);
   const segs = motor.segments;
   const R = segs[0].outer_diameter / 2;
   const t = Math.max(0.0015, R * 0.04);                               // schematic case wall
@@ -177,13 +246,16 @@ export function buildSolid(motor, res, mats, cut) {
     return [R * Math.cos(a), zTop + R * 0.45 * Math.sin(a)];
   }).reverse();
   const casePts = [...dome, [R, zBot], [R * 0.55, zBot - R * 0.3]];
-  root.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM));
-  root.add(new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
+  const caseG = new THREE.Group();
+  caseG.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM), new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
+  K.add('case', caseG, [0, 2.6 * R, 0]);
   const rt = motor.throat_diameter_m / 2;
   const re = rt * Math.sqrt(motor.area_ratio);
   const noz = nozzleMesh(R * 0.55, rt, re, zBot - R * 0.3, motor.half_angle_deg ?? 15, t * 1.2, mats, cut);
-  root.add(noz.group);
-  // grains
+  noz.group.children[2].userData.part = 'throat';
+  const spread = 0.35 * R + 0.06 * Ltot / segs.length;
+  K.add('nozzle', noz.group, [0, 0, -(1.6 * R + spread * segs.length / 2)]);
+  // grains, fanned out along the axis when exploded
   const gm = {PBAN: mats.grainPBAN, APCP: mats.grainAPCP, KNSU: mats.grainKNSU}[motor.propellant] ?? mats.grainAPCP;
   const centres = [];
   let z = zTop;
@@ -191,32 +263,43 @@ export function buildSolid(motor, res, mats, cut) {
     centres.push(z - s.length / 2);
     z -= s.length + gap;
   }
+  const mid = (segs.length - 1) / 2;
   const grains = segs.map((s, i) => {
     const m = new THREE.Mesh(grainGeometry(s, 0, cut) ?? new THREE.BufferGeometry(), gm);
     m.position.z = centres[i];
     m.castShadow = true;
-    root.add(m);
-    return m;
+    return K.add(`grain-${i}`, m, [0, 0, (mid - i) * spread]);
   });
   const smokeOf = {PBAN: 0.9, APCP: 0.75, KNSU: 0.85};
   const plume = rocketPlume({re, ze: noz.ze, colour: motor.propellant === 'KNSU' ? COLOURS.KNSU : COLOURS.aluminised, smoke: smokeOf[motor.propellant] ?? 0.7});
-  root.add(plume.group);
+  K.add('plume', plume.group);
+  plume.group.children[0].userData.part = null;                       // the smoke is not pickable
   const stand = horizontalStand({supports: [{z: zTop - Ltot * 0.18, r: R + t}, {z: zBot + Ltot * 0.18, r: R + t}], zFwd: zTop + R * 0.45 + t, zAft: noz.ze, M: standMaterials()});
-  stand.group.userData.stand = true;
-  root.add(stand.group);
+  K.add(null, stand.group);
+  K.hideWhenOpen(stand.group, plume.group);
   let lastW = -1;
   const curve = res.curve;
   const tB = res.burn_time_s;
   const peakF = res.peak_thrust_N;
+  const web = (s) => {
+    const Rs = s.outer_diameter / 2;
+    if (s.kind === 'endburner') return s.length;
+    if (s.kind === 'star') return Rs - s.star_inner;
+    const w = Rs - s.core_diameter / 2;
+    return s.kind === 'bates' && !s.inhibit_ends ? Math.min(w, s.length / 2) : w;
+  };
+  const shape = (s) => (s.kind === 'star' ? `star, ${s.points} points` : s.kind === 'bates' ? 'BATES (cylindrical core)' : s.kind === 'tube' ? 'tube' : 'end burner');
   return {
-    root, len: Ltot + R * 0.75 + (zBot - R * 0.3 - noz.ze), duration: tB,
+    root, duration: tB,
     labels: [
-      {name: 'Case', at: new THREE.Vector3(0, R + t, zTop * 0.6)},
-      {name: 'Propellant grain', at: new THREE.Vector3(0, R * 0.8, centres[0])},
-      {name: 'Throat', at: new THREE.Vector3(0, -rt, noz.zt)},
-      {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze)},
+      {name: 'Case', at: new THREE.Vector3(0, R + t, zTop * 0.6), part: 'case'},
+      {name: 'Propellant grain', at: new THREE.Vector3(0, R * 0.8, centres[0]), part: 'grain-0'},
+      {name: 'Throat', at: new THREE.Vector3(0, -rt, noz.zt), part: 'nozzle'},
+      {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze), part: 'nozzle'},
       ...stand.labels,
     ],
+    explode: (e) => K.explode(e),
+    labelAt: (l) => K.labelAt(l),
     pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.web_m - lastW) > 0.002 * segs[0].outer_diameter || (p.web_m === 0 && lastW !== 0)) {
@@ -231,11 +314,35 @@ export function buildSolid(motor, res, mats, cut) {
         strength: time < tB ? Math.max(0.15, p.thrust_N / peakF) : 0, t: wall});
       return p;
     },
+    info(id, p) {
+      const burning = p.chamber_pressure_Pa > 0;
+      if (id.startsWith('grain-')) {
+        const i = +id.slice(6);
+        const s = segs[i];
+        const w = web(s);
+        return {name: `Grain segment ${i + 1} of ${segs.length}`,
+          text: `${res.propellant_name}. It burns on every exposed surface at the rate the propellant's burn-rate law gives at the chamber pressure; the port drawn is the solver's burned web at this instant, the same on every segment.`,
+          rows: [['Shape', shape(s)], ['Outer diameter', L_(s.outer_diameter)], ['Length', L_(s.length)],
+            ...(s.kind === 'star' ? [['Star tip / valley radius', `${L_(s.star_outer)} / ${L_(s.star_inner)}`]] : s.kind === 'endburner' ? [] : [['Core diameter', L_(s.core_diameter)]]),
+            ['Ends', s.inhibit_ends || s.kind === 'tube' ? 'inhibited' : 'burning'], ['Web', L_(w)], ['Burned now', L_(Math.min(p.web_m, w))],
+            ['Burn rate now', `${f3(p.burn_rate_m_s * 1000)} mm/s`]]};
+      }
+      if (id === 'case') return {name: 'Motor case', text: 'Pressure vessel round the grain. Its inner diameter is the grain\'s outer diameter from the preset; the wall, forward dome and aft closure are drawn at schematic proportions, not sized for strength.',
+        rows: [['Inner diameter', L_(2 * R)], ['Grain length', L_(Ltot)], ['Chamber pressure now', P_(p.chamber_pressure_Pa)], ['Peak pressure', P_(res.peak_pressure_Pa)]]};
+      if (id === 'throat') return {name: 'Throat', text: 'The narrowest section, where the flow reaches the speed of sound. For a given burning area its size sets the chamber pressure: the ratio of burning area to throat area is Kn.',
+        rows: [['Throat diameter', L_(2 * rt)], ['Kn now', f3(p.kn)], ['Chamber pressure now', P_(p.chamber_pressure_Pa)], ['c*', `${f3(res.cstar_m_s)} m/s`]]};
+      if (id === 'nozzle') return {name: 'Nozzle', text: 'Conical nozzle drawn from the preset\'s throat and area ratio; the convergent section is schematic. It turns chamber pressure into exhaust speed.',
+        rows: [['Area ratio', f3(motor.area_ratio)], ['Exit diameter', L_(2 * re)], ['Half-angle', `${f3(motor.half_angle_deg ?? 15)}°`], ['Exit Mach', f3(res.exit_mach)],
+          ['Exit pressure now', P_(p.exit_pressure_Pa)], ['Ambient', P_(res.ambient_pressure_Pa)], ['Now', burning ? regime(p.exit_pressure_Pa, res.ambient_pressure_Pa) : 'not firing']]};
+      if (id === 'plume') return plumeInfo(jetShape({re, pc: p.chamber_pressure_Pa || 1, pe: p.exit_pressure_Pa || 1, pa: res.ambient_pressure_Pa, gamma: res.gamma, me: res.exit_mach}), p.exit_pressure_Pa, res.ambient_pressure_Pa, burning);
+      return STAND_INFO(p.thrust_N, peakF, [['Total impulse', `${f3(res.total_impulse_Ns)} N s`]])[id];
+    },
   };
 }
 
 export function buildHybrid(motor, res, mats, cut) {
   const root = new THREE.Group();
+  const K = makeKit(root);
   const R = motor.grain_outer_diameter_m / 2;
   const t = Math.max(0.002, R * 0.05);
   const Lg = motor.grain_length_m;
@@ -244,18 +351,16 @@ export function buildHybrid(motor, res, mats, cut) {
   const zBot = -Lg / 2 - post;
   // combustion chamber case
   const casePts = [[R * 0.35, zTop + R * 0.15], [R, zTop], [R, zBot], [R * 0.6, zBot - R * 0.25]];
-  root.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM));
-  root.add(new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
-  // injector plate
-  const inj = new THREE.Mesh(lathe([[0, zTop - t], [R * 0.98, zTop - t], [R * 0.98, zTop - 3 * t], [0, zTop - 3 * t]], cut), mats.copper);
-  root.add(inj);
+  const caseG = new THREE.Group();
+  caseG.add(new THREE.Mesh(lathe(casePts.map(([r, z]) => [r + t, z]), cut), mats.caseM), new THREE.Mesh(lathe(casePts, cut), mats.caseIn));
+  K.add('case', caseG, [0, 2.6 * R, 0]);
+  K.add('injector', new THREE.Mesh(lathe([[0, zTop - t], [R * 0.98, zTop - t], [R * 0.98, zTop - 3 * t], [0, zTop - 3 * t]], cut), mats.copper), [0, 0, 1.4 * R]);
   // fuel grain
   const fm = motor.propellants.includes('PARAFFIN') ? mats.paraffin : mats.htpb;
   const seg = {kind: 'tube', outer_diameter: 2 * R, length: Lg, core_diameter: motor.port_diameter_m, inhibit_ends: true};
-  const grain = new THREE.Mesh(grainGeometry(seg, 0, cut), fm);
+  const grain = K.add('grain', new THREE.Mesh(grainGeometry(seg, 0, cut), fm));
   grain.castShadow = true;
-  root.add(grain);
-  // oxidiser tank above: volume from the oxidiser mass at 750 kg/m^3, schematic length-to-diameter of 4
+  // oxidiser tank ahead: volume from the oxidiser mass at 750 kg/m^3, schematic length-to-diameter of 4
   const V = motor.ox_mass_kg / 750;
   const Rt = Math.cbrt(V / (8 * Math.PI));                           // cylinder of length 8 Rt (L/D 4)
   const Lt = 8 * Rt;
@@ -265,39 +370,45 @@ export function buildHybrid(motor, res, mats, cut) {
     return [Rt * Math.sin(a), z0 + dir * Rt * 0.5 * Math.cos(a)];
   });
   const tankPts = [...dome(zt0 + Rt * 0.5, -1), ...dome(zt0 + Rt * 0.5 + Lt, 1).reverse()];
-  root.add(new THREE.Mesh(lathe(tankPts, cut), mats.tank));
+  K.add('tank', new THREE.Mesh(lathe(tankPts, cut), mats.tank), [0, 0, 2.6 * R + 0.6 * Rt]);
   // feed line and valve
+  const feedG = new THREE.Group();
   const feed = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.08, R * 0.08, zt0 - zTop + R * 0.1, 16), mats.caseM);
   feed.rotation.x = Math.PI / 2;
   feed.position.z = (zt0 + zTop) / 2;
-  root.add(feed);
   const valve = new THREE.Mesh(new THREE.BoxGeometry(R * 0.35, R * 0.35, R * 0.25), mats.dark);
   valve.position.z = (zt0 + zTop) / 2;
-  root.add(valve);
+  feedG.add(feed, valve);
+  K.add('valve', feedG, [0, 0, 2.0 * R]);
   const rt = motor.throat_diameter_m / 2;
   const re = rt * Math.sqrt(motor.area_ratio);
   const noz = nozzleMesh(R * 0.6, rt, re, zBot - R * 0.25, 15, t * 1.2, mats, cut);
-  root.add(noz.group);
+  noz.group.children[2].userData.part = 'throat';
+  K.add('nozzle', noz.group, [0, 0, -1.8 * R]);
   const plume = rocketPlume({re, ze: noz.ze, colour: motor.propellants.includes('PARAFFIN') ? COLOURS.PARAFFIN : COLOURS.HTPB, smoke: 0.3});
-  root.add(plume.group);
+  K.add('plume', plume.group);
+  plume.group.children[0].userData.part = null;
   const stand = horizontalStand({
     supports: [{z: zTop - (zTop - zBot) * 0.2, r: R + t}, {z: zBot + (zTop - zBot) * 0.2, r: R + t}, {z: zt0 + Rt * 0.5 + Lt * 0.2, r: Rt * 1.01}, {z: zt0 + Rt * 0.5 + Lt * 0.8, r: Rt * 1.01}],
     zFwd: zt0 + Lt + Rt, zAft: noz.ze, M: standMaterials()});
-  root.add(stand.group);
+  K.add(null, stand.group);
+  K.hideWhenOpen(stand.group, plume.group);
   const curve = res.curve;
   const tB = res.burn_time_s;
   const peakF = res.peak_thrust_N;
   let lastD = -1;
   return {
-    root, len: zt0 + Lt + Rt - noz.ze, duration: tB,
+    root, duration: tB,
     labels: [
-      {name: 'Oxidiser tank', at: new THREE.Vector3(0, Rt, zt0 + Lt * 0.5)},
-      {name: 'Valve', at: new THREE.Vector3(0, R * 0.2, (zt0 + zTop) / 2)},
-      {name: 'Injector', at: new THREE.Vector3(0, R, zTop - 2 * t)},
-      {name: 'Fuel grain', at: new THREE.Vector3(0, R * 0.8, 0)},
-      {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze)},
+      {name: 'Oxidiser tank', at: new THREE.Vector3(0, Rt, zt0 + Lt * 0.5), part: 'tank'},
+      {name: 'Valve', at: new THREE.Vector3(0, R * 0.2, (zt0 + zTop) / 2), part: 'valve'},
+      {name: 'Injector', at: new THREE.Vector3(0, R, zTop - 2 * t), part: 'injector'},
+      {name: 'Fuel grain', at: new THREE.Vector3(0, R * 0.8, 0), part: 'grain'},
+      {name: 'Nozzle', at: new THREE.Vector3(0, -re, noz.ze), part: 'nozzle'},
       ...stand.labels,
     ],
+    explode: (e) => K.explode(e),
+    labelAt: (l) => K.labelAt(l),
     pose(time, wall) {
       const p = interp(curve, time);
       if (Math.abs(p.port_diameter_m - lastD) > 0.002 * R) {
@@ -309,75 +420,123 @@ export function buildHybrid(motor, res, mats, cut) {
         strength: time < tB ? Math.max(0.15, p.thrust_N / peakF) : 0, t: wall});
       return p;
     },
+    info(id, p) {
+      const burning = p.chamber_pressure_Pa > 0;
+      if (id === 'tank') return {name: 'Oxidiser tank', text: 'Holds the nitrous oxide. Its volume is the preset\'s oxidiser mass at a liquid density of 750 kg/m³; its proportions (length four diameters) are schematic.',
+        rows: [['Oxidiser loaded', `${f3(motor.ox_mass_kg)} kg`], ['Volume drawn', `${f3(V * 1000)} L`], ['Oxidiser flow', `${f3(motor.ox_mass_flow_kg_s)} kg/s`], ['Oxidiser used', `${f3(res.oxidiser_used_kg)} kg`]]};
+      if (id === 'valve') return {name: 'Feed line and main valve', text: 'Carries the oxidiser from the tank to the injector. The solver holds the oxidiser flow at the preset value for the whole burn; the line and valve are schematic.',
+        rows: [['Oxidiser flow', `${f3(motor.ox_mass_flow_kg_s)} kg/s`]]};
+      if (id === 'injector') return {name: 'Injector', text: 'Sprays the oxidiser into the head end of the port. The fuel only burns where this flow meets it, so the oxidiser flux through the port sets how fast the grain regresses.',
+        rows: [['Oxidiser flux now', `${f3(p.ox_flux_kg_m2_s)} kg/m²s`], ['Initial flux', `${f3(res.initial_flux_kg_m2_s)} kg/m²s`]]};
+      if (id === 'grain') return {name: 'Fuel grain', text: `${res.fuel_name}. Fuel only, cast round ${motor.ports > 1 ? `${motor.ports} ports (one drawn)` : 'a single port'}; the surface vaporises and burns with the oxidiser at the regression rate the solver takes from the oxidiser flux. The port drawn is the solver's at this instant.`,
+        rows: [['Outer diameter', L_(2 * R)], ['Length', L_(Lg)], ['Port now', L_(p.port_diameter_m)], ['Regression now', `${f3(p.regression_rate_m_s * 1000)} mm/s`],
+          ['Fuel flow now', `${f3(p.fuel_mass_flow_kg_s)} kg/s`], ['O/F now', f3(p.mixture_ratio)], ['Fuel burned', `${f3(res.fuel_burned_kg)} kg`], ['Burned through', res.burned_through ? 'yes' : 'no']]};
+      if (id === 'case') return {name: 'Combustion chamber', text: 'Case round the fuel grain, with pre- and post-combustion chambers. The inner diameter is the grain\'s; lengths of the end chambers and the wall are schematic.',
+        rows: [['Chamber pressure now', P_(p.chamber_pressure_Pa)], ['Peak pressure', P_(res.peak_pressure_Pa)], ['Chamber temperature now', `${f3(p.chamber_temperature_K)} K`]]};
+      if (id === 'throat') return {name: 'Throat', text: 'The narrowest section, where the flow reaches the speed of sound. With the total propellant flow it sets the chamber pressure.',
+        rows: [['Throat diameter', L_(2 * rt)], ['c* now', `${f3(p.cstar_m_s)} m/s`], ['Chamber pressure now', P_(p.chamber_pressure_Pa)]]};
+      if (id === 'nozzle') return {name: 'Nozzle', text: 'Drawn from the preset\'s throat and area ratio; the convergent section is schematic. Exit conditions come from the solver\'s equilibrium expansion.',
+        rows: [['Area ratio', f3(motor.area_ratio)], ['Exit diameter', L_(2 * re)], ['Exit Mach now', f3(p.exit_mach ?? 0)], ['Exit velocity now', `${f3(p.exit_velocity_m_s ?? 0)} m/s`],
+          ['Exit pressure now', P_(p.exit_pressure_Pa)], ['Ambient', P_(res.ambient_pressure_Pa)], ['Now', burning ? regime(p.exit_pressure_Pa, res.ambient_pressure_Pa) : 'not firing']]};
+      if (id === 'plume') return plumeInfo(jetShape({re, pc: p.chamber_pressure_Pa || 1, pe: p.exit_pressure_Pa || 1, pa: res.ambient_pressure_Pa, gamma: p.chamber_gamma ?? 1.2, me: p.exit_mach ?? 3}), p.exit_pressure_Pa, res.ambient_pressure_Pa, burning);
+      return STAND_INFO(p.thrust_N, peakF, [['Total impulse', `${f3(res.total_impulse_Ns)} N s`]])[id];
+    },
   };
 }
 
 export function buildElectric(th, res, mats, cut) {
   const root = new THREE.Group();
+  const K = makeKit(root);
   const D = 0.1;                                                       // schematic: 100 mm class, not a specification
   const labels = [];
+  const pol = (a) => [Math.cos(a), Math.sin(a)];
   let plume, stand;
   if (th.kind === 'hall') {
     const ro = D / 2, ri = D * 0.3, depth = D * 0.25;
-    // body and magnetic circuit
-    root.add(new THREE.Mesh(lathe([[ro * 1.35, 0.0], [ro * 1.35, -depth * 1.6], [ri * 0.6, -depth * 1.6], [ri * 0.6, 0.0]], cut), mats.dark));
-    // ceramic discharge channel walls
-    root.add(new THREE.Mesh(lathe([[ro, 0.002], [ro, -depth], [ro * 1.06, -depth], [ro * 1.06, 0.002]], cut), mats.ceramic));
-    root.add(new THREE.Mesh(lathe([[ri, 0.002], [ri, -depth], [ri * 0.94, -depth], [ri * 0.94, 0.002]], cut), mats.ceramic));
-    // anode at the channel floor
-    root.add(new THREE.Mesh(lathe([[ri, -depth * 0.95], [ro, -depth * 0.95], [ro, -depth], [ri, -depth]], cut), mats.copper));
-    // outer coils
+    K.add('body', new THREE.Mesh(lathe([[ro * 1.35, 0.0], [ro * 1.35, -depth * 1.6], [ri * 0.6, -depth * 1.6], [ri * 0.6, 0.0]], cut), mats.dark));
+    const ch = new THREE.Group();
+    ch.add(new THREE.Mesh(lathe([[ro, 0.002], [ro, -depth], [ro * 1.06, -depth], [ro * 1.06, 0.002]], cut), mats.ceramic),
+      new THREE.Mesh(lathe([[ri, 0.002], [ri, -depth], [ri * 0.94, -depth], [ri * 0.94, 0.002]], cut), mats.ceramic));
+    K.add('channel', ch, [0, 0, 0.9 * D]);
+    K.add('anode', new THREE.Mesh(lathe([[ri, -depth * 0.95], [ro, -depth * 0.95], [ro, -depth], [ri, -depth]], cut), mats.copper), [0, 0, 0.45 * D]);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU + Math.PI / 4;
       if (cut && Math.cos(a) > 0 && Math.sin(a) > 0) continue;
       const c = new THREE.Mesh(new THREE.CylinderGeometry(D * 0.09, D * 0.09, depth * 1.4, 24), mats.copper);
       c.rotation.x = Math.PI / 2;
-      c.position.set(Math.cos(a) * ro * 1.55, Math.sin(a) * ro * 1.55, -depth * 0.8);
-      root.add(c);
+      const [x, y] = pol(a);
+      c.position.set(x * ro * 1.55, y * ro * 1.55, -depth * 0.8);
+      K.add('coils', c, [x * 0.5 * D, y * 0.5 * D, 0]);
     }
-    // cathode beside the exit
     const cat = new THREE.Mesh(new THREE.CylinderGeometry(D * 0.05, D * 0.05, D * 0.5, 20), mats.grid);
     cat.rotation.z = Math.PI / 2;
     cat.position.set(0, ro * 1.35 + D * 0.05, -depth * 0.3);
-    root.add(cat);
+    K.add('cathode', cat, [0, 0.6 * D, 0.3 * D]);
     plume = beamPlume({kind: 'hall', D, ro, ri});
     stand = pedestalStand({r: ro * 1.35, zBack: -depth * 1.6, M: standMaterials()});
-    labels.push({name: 'Discharge channel', at: new THREE.Vector3(0, ro, 0)},
-      {name: 'Magnet coils', at: new THREE.Vector3(0, -ro * 1.55, -depth)},
-      {name: 'Cathode', at: new THREE.Vector3(0, ro * 1.35 + D * 0.05, -depth * 0.3)},
-      {name: 'Anode', at: new THREE.Vector3(0, -(ro + ri) / 2, -depth)});
+    labels.push({name: 'Discharge channel', at: new THREE.Vector3(0, ro, 0), part: 'channel'},
+      {name: 'Magnet coils', at: new THREE.Vector3(0, -ro * 1.55, -depth), part: 'coils'},
+      {name: 'Cathode', at: new THREE.Vector3(0, ro * 1.35 + D * 0.05, -depth * 0.3), part: 'cathode'},
+      {name: 'Anode', at: new THREE.Vector3(0, -(ro + ri) / 2, -depth), part: 'anode'});
   } else {
     const Rc = D / 2, L = D * 0.9;
-    root.add(new THREE.Mesh(lathe([[Rc * 0.3, -L], [Rc, -L * 0.8], [Rc, 0], [Rc * 1.08, 0], [Rc * 1.08, -L * 0.8], [Rc * 0.35, -L * 1.02]], cut), mats.dark));
-    // two grids: perforated discs drawn with a hole pattern texture
+    K.add('chamber', new THREE.Mesh(lathe([[Rc * 0.3, -L], [Rc, -L * 0.8], [Rc, 0], [Rc * 1.08, 0], [Rc * 1.08, -L * 0.8], [Rc * 0.35, -L * 1.02]], cut), mats.dark));
     const tex = holes();
-    for (const [z, m] of [[0.004, 0.9], [0.010, 0.86]]) {
+    [[0.004, 0.9, 0.35], [0.010, 0.86, 0.7]].forEach(([z, m, dz]) => {
       const disc = new THREE.Mesh(new THREE.RingGeometry(0, Rc * m, 64, 1, cut ? Math.PI / 2 : 0, cut ? TAU * 0.75 : TAU),
         new THREE.MeshStandardMaterial({color: '#7d828a', metalness: 0.85, roughness: 0.4, alphaMap: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide}));
       disc.position.z = z;
-      root.add(disc);
-    }
-    // neutraliser
+      K.add('grids', disc, [0, 0, dz * D]);
+    });
     const neu = new THREE.Mesh(new THREE.CylinderGeometry(D * 0.04, D * 0.04, D * 0.4, 20), mats.grid);
     neu.rotation.z = Math.PI / 2;
     neu.position.set(0, Rc * 1.08 + D * 0.04, -D * 0.12);
-    root.add(neu);
+    K.add('neutraliser', neu, [0, 0.6 * D, 0.3 * D]);
     plume = beamPlume({kind: 'ion', D, ro: Rc, ri: 0});
     stand = pedestalStand({r: Rc * 1.08, zBack: -L * 1.02, M: standMaterials()});
-    labels.push({name: 'Discharge chamber', at: new THREE.Vector3(0, Rc, -L * 0.5)},
-      {name: 'Ion optics (grids)', at: new THREE.Vector3(0, -Rc * 0.8, 0.01)},
-      {name: 'Neutraliser', at: new THREE.Vector3(0, Rc * 1.08 + D * 0.04, -D * 0.12)});
+    labels.push({name: 'Discharge chamber', at: new THREE.Vector3(0, Rc, -L * 0.5), part: 'chamber'},
+      {name: 'Ion optics (grids)', at: new THREE.Vector3(0, -Rc * 0.8, 0.01), part: 'grids'},
+      {name: 'Neutraliser', at: new THREE.Vector3(0, Rc * 1.08 + D * 0.04, -D * 0.12), part: 'neutraliser'});
   }
-  root.add(plume.group, stand.group);
-  labels.push(...stand.labels);
+  K.add('beam', plume.group);
+  K.add(null, stand.group);
+  stand.group.traverse((o) => o.isMesh && (o.userData.part = 'tstand'));
+  K.hideWhenOpen(stand.group, plume.group);
+  labels.push(...stand.labels.map((l) => ({...l, part: 'stand'})));
   // brightness rises with the solved input power (visual)
   const level = Math.min(0.75, 0.3 + 0.45 * Math.sqrt(res.power_W / 5000));
+  const V = `${f3(th.voltage_V)} V`, I = `${f3(th.current_A)} A`;
+  const hall = th.kind === 'hall';
+  const INFO = {
+    body: {name: 'Body and magnetic circuit', text: 'Iron pole pieces and housing that shape a radial magnetic field across the channel exit. The field traps electrons there, and they ionise the xenon flowing out of the channel.',
+      rows: [['Discharge voltage', V], ['Discharge current', I], ['Input power', `${f3(res.power_W)} W`]]},
+    channel: {name: 'Discharge channel', text: 'Annular ceramic channel. Ions born near the exit are accelerated out by the axial electric field between the anode and the electron cloud.',
+      rows: [['Ion velocity', `${f3(res.ion_velocity_m_s / 1000)} km/s`], ['Beam current', `${f3(res.beam_current_A)} A`], ['Thrust', N_(res.thrust_N)]]},
+    anode: {name: 'Anode and gas distributor', text: 'Positive electrode at the channel floor; the xenon is fed in through it.',
+      rows: [['Discharge voltage', V], ['Propellant flow', `${f3(res.mass_flow_kg_s * 1e6)} mg/s`]]},
+    coils: {name: 'Magnet coils', text: 'Drive the magnetic circuit. Their size and number here are schematic.', rows: []},
+    cathode: {name: 'Hollow cathode', text: 'Emits electrons: some run upstream to sustain the discharge, the rest join the ion beam so it leaves electrically neutral.',
+      rows: [['Beam current', `${f3(res.beam_current_A)} A`]]},
+    chamber: {name: 'Discharge chamber', text: 'Xenon is ionised here by electrons from a hollow cathode inside, held off the walls by magnets.',
+      rows: [['Propellant flow', `${f3(res.mass_flow_kg_s * 1e6)} mg/s`], ['Ion flow', `${f3(res.ion_mass_flow_kg_s * 1e6)} mg/s`], ['Input power', `${f3(res.power_W)} W`]]},
+    grids: {name: 'Ion optics', text: 'Two perforated grids. The screen grid holds the plasma back; the accelerator grid sets up the field that pulls the ions out through the holes at the beam voltage.',
+      rows: [['Beam voltage', V], ['Beam current', I], ['Ion velocity', `${f3(res.ion_velocity_m_s / 1000)} km/s`], ['Thrust factor', f3(res.thrust_factor)]]},
+    neutraliser: {name: 'Neutraliser', text: 'A hollow cathode beside the grids that adds electrons to the ion beam so the spacecraft does not charge up.',
+      rows: [['Beam current', I]]},
+    beam: {name: hall ? 'Plume' : 'Ion beam', text: 'Fast xenon ions leaving the thruster. The shape is schematic; the figures are the solver\'s at this operating point.',
+      rows: [['Thrust', N_(res.thrust_N)], ['Isp', `${f3(res.isp_s)} s`], ['Efficiency', `${f3(res.efficiency * 100)} %`], ['Thrust per power', `${f3(res.thrust_per_power_mN_kW)} mN/kW`]]},
+    tstand: {name: 'Thrust stand', text: 'Electric thrusters are fired inside vacuum chambers on sensitive thrust stands, since their thrust is millinewtons. This one is schematic.',
+      rows: [['Thrust to measure', N_(res.thrust_N)]]},
+  };
   return {
-    root, len: D * 3, duration: 0, labels,
+    root, duration: 0, labels,
+    explode: (e) => K.explode(e),
+    labelAt: (l) => K.labelAt(l),
     pose(time, wall) {
       plume.update({strength: level, t: wall});
       return null;
     },
+    info: (id) => INFO[id],
   };
 }
 
