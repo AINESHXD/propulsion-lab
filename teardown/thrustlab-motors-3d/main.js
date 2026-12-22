@@ -7,6 +7,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
+import {initPhoto} from '../shared/photo.js';
 import {ENVIRONMENTS, backdrop} from '../shared/environments.js';
 import {ACCENT, buildElectric, buildHybrid, buildSolid, interp, materials} from './motors.js';
 
@@ -37,7 +39,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.VSMShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.01, 100);
+const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(12 / 52)), 16 / 9, 0.01, 100);   // 52 mm equivalent, photo mode's default
 const E = ENVIRONMENTS.studio;
 const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(E.build(), 0.02).texture;
@@ -65,6 +67,10 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.5, 0.95);
 composer.addPass(bloom);
+// depth of field for photo mode only, focused on the orbit target
+const bokeh = new BokehPass(scene, camera, {focus: 1, aperture: 0.002, maxblur: 0.012});
+bokeh.enabled = false;
+composer.addPass(bokeh);
 composer.addPass(new OutputPass());
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -91,6 +97,7 @@ ui.innerHTML = `
         <button id="b-cut" aria-pressed="true">Cutaway</button>
         <button id="b-explode" aria-pressed="false" title="Pull the parts apart">Explode</button>
         <button id="b-labels" aria-pressed="false">Labels</button>
+        <button id="b-photo" title="Photo mode: camera presets, focal length, depth of field, high-resolution stills">Photo</button>
       </div>
       <a class="ghost" href="/thrust/3d/">Liquid engines</a>
       <a class="ghost" href="/thrust/">Console</a>
@@ -206,13 +213,20 @@ function rebuild() {
   drawLabels();
 }
 
+function frameDistance(free, hfov, vfov) {
+  free ??= document.body.classList.contains('photo') ? 0.8 : Math.max(0.45, (innerWidth - (innerWidth > 980 ? 640 : 40)) / innerWidth);
+  vfov ??= THREE.MathUtils.degToRad(camera.fov);
+  hfov ??= 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  return Math.max(0.9, (state.extent * 1.25) / free / (2 * Math.tan(hfov / 2)), (state.height * 2.4) / (2 * Math.tan(vfov / 2)));
+}
+
 // back the camera off until the motor fills the gap between the side panels
 function frame() {
   const free = Math.max(0.45, (innerWidth - (innerWidth > 980 ? 640 : 40)) / innerWidth);
   const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   // width between the panels, and height between the top bar and the bottom panel
-  const d = Math.max(0.9, (state.extent * 1.25) / free / (2 * Math.tan(hfov / 2)), (state.height * 2.4) / (2 * Math.tan(vfov / 2)));
+  const d = frameDistance(free, hfov, vfov);
   const dir = new THREE.Vector3(-0.22, 0.32, 1).normalize();
   // chemical motors: aim a little downstream so the nozzle and the start of the plume sit in the open
   if (state.kind !== 'electric') controls.target.x = state.extent * 0.12;
@@ -417,15 +431,17 @@ $('scrub').oninput = (e) => {
 };
 const cycleLength = () => (state.res?.burn_time_s ?? 1) * 1.15;
 
-function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+function resize(reframe = true) {
+  const pr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
+  composer.setPixelRatio(pr);
   composer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  if (state.model) frame();
+  if (state.model && reframe) frame();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => resize());
 resize();
 
 // a whole burn plays in about 12 s of wall time whatever its real length; the clock shows solver time
@@ -456,8 +472,101 @@ function tick(now) {
     placeLabels();
   }
   controls.update();
-  composer.render();
+  if (!stage.hold) {
+    if (bokeh.enabled) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+    composer.render();
+  }
   requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------- photo mode
+// The shared photo panel (teardown/shared/photo.js) drives a small stage adapter: focal length as a 35 mm-equivalent
+// field of view, exposure, environment rotation, depth of field, and a background that can be swapped to plain
+// black or white so the panel can pull a transparent still by difference matting.
+const bg = scene.background;
+const stage = {
+  renderer, hold: false,
+  get fit() {
+    return {center: controls.target.clone()};
+  },
+  setFocal(mm) {
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm));     // 24 mm frame height
+    camera.updateProjectionMatrix();
+  },
+  setExposure: (e) => (renderer.toneMappingExposure = e),
+  setEnvRotation: (a) => scene.environmentRotation.set(0, a, 0),
+  setDOF(on, ap = 0.3) {
+    bokeh.enabled = on;
+    bokeh.uniforms.aperture.value = 0.0004 + 0.006 * ap * ap;
+  },
+  resize(w, h) {
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(1);
+    composer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  },
+  setTransparent(on, white = false) {
+    scene.background = on ? new THREE.Color(white ? '#ffffff' : '#000000') : bg;
+    shade.visible = grid.visible = !on;
+    // bloom spreads light over the background, which difference matting reads as a solid halo
+    bloom.enabled = !on;
+  },
+};
+// camera presets: azimuth from the nozzle side round to the forward end, elevation, and distance as a share of the
+// framing distance (k = 0.62 is the default view)
+const camTo = {};
+let camBusy = false;
+const applyPreset = () => {
+  camBusy = false;
+  const T = camTo.target ?? controls.target;
+  controls.target.copy(T);
+  const d = (frameDistance() * camTo.k) / 0.62;
+  camera.position.set(T.x + d * Math.cos(camTo.el) * Math.cos(camTo.az), T.y + d * Math.sin(camTo.el), T.z + d * Math.cos(camTo.el) * Math.sin(camTo.az));
+  controls.update();
+};
+const camProxy = new Proxy(camTo, {set(o, k, v) {
+  o[k] = v;
+  if (!camBusy) {
+    camBusy = true;
+    queueMicrotask(applyPreset);
+  }
+  return true;
+}});
+const photo = initPhoto({st: stage, cam: {}, camTo: camProxy, app, name: () => `${state.kind}-${state.preset?.id ?? 'motor'}`,
+  takeOver: () => {
+    state.playing = false;
+    $('b-play').textContent = 'Play';
+  },
+  presets: () => [{name: 'Hero 3/4', az: 1.35, el: 0.3, k: 0.62}, {name: 'Side', az: Math.PI / 2, el: 0.04, k: 0.62},
+    {name: 'Nozzle end', az: 0.35, el: 0.15, k: 0.5}, {name: 'Forward end', az: Math.PI - 0.45, el: 0.2, k: 0.55}, {name: 'Top down', az: Math.PI / 2, el: 1.3, k: 0.7},
+    {name: 'Close on the nozzle', az: 0.9, el: 0.2, k: 0.16, target: () => nozzleWorld()}],
+  renderFrame: (jx, jy) => {
+    const w = renderer.domElement.width, h = renderer.domElement.height;
+    camera.setViewOffset(w, h, jx, jy, w, h);
+    if (bokeh.enabled) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+    composer.render();
+    camera.clearViewOffset();
+  },
+  restore: () => resize(false)});
+$('b-photo').onclick = () => (photo.active ? photo.leave() : photo.enter());
+// leaving photo mode (button, close or Escape) puts back the framed view and the default exposure and lighting
+new MutationObserver(() => {
+  const on = document.body.classList.contains('photo');
+  if (on === state.inPhoto) return;
+  state.inPhoto = on;
+  if (!on) {
+    renderer.toneMappingExposure = 1.3;
+    scene.environmentRotation.set(0, 0, 0);
+    frame();
+  }
+}).observe(document.body, {attributes: true, attributeFilter: ['class']});
+// the nozzle exit in world space (the electric thrusters: the exit plane), for the close-up preset
+function nozzleWorld() {
+  const b = new THREE.Box3();
+  state.model.root.traverse((o) => o.isMesh && ['nozzle', 'channel', 'grids'].includes(o.userData.part) && shown(o) && b.expandByObject(o));
+  return b.isEmpty() ? controls.target.clone() : b.getCenter(new THREE.Vector3());
 }
 
 loadPresets().then(() => {

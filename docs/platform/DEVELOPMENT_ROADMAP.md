@@ -89,7 +89,8 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
     (cradles, load cell, braced thrust wall; pedestal for electric) and the liquid viewer's flame shader and jet-shape
     rule added, the plume reshaping with each instant's solved exit and ambient pressures, plus exhaust smoke. Part
     inspector (click a part: what it does, preset and solved figures, live ones following the burn) and an animated
-    exploded view. Still short of the liquid viewer: no photo mode.
+    exploded view. Photo mode (the shared panel: camera presets, focal length, depth of field, exposure,
+    stills up to 4K with an optional transparent background).
 - Research deliverables (REFERENCES.bib, LITERATURE_REVIEW.md, MODEL_EQUATIONS.md, MODEL_REGISTRY.json,
   ASSUMPTIONS_REGISTER.md, DATASET_PROVENANCE.md, VERIFICATION_MATRIX.md, VALIDATION_REPORT.md,
   SCIENTIFIC_LIMITATIONS.md, THIRD_PARTY_LICENSES.md) covering all three divisions, written only from sources that have
