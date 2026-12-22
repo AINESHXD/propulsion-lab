@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +20,8 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE))
+import page_assets  # noqa: E402
 from app import seo  # noqa: E402
 
 SKILL = pathlib.Path(os.environ.get("TEARDOWN_DIR", pathlib.Path.home() / ".claude" / "skills" / "teardown"))
@@ -32,19 +33,6 @@ NOSCRIPT = seo.noscript('Jet engines in 3D', 'Cutaway 3D models of real jet engi
                         [(g["name"], (f"/lab/case-studies/{g['id']}.html" if g["id"] in seo.CASE_STUDIES else None)) for g in GALLERY])
 
 
-def _minify_css(html: str) -> str:
-    """The kit inlines the page's stylesheet as written; drop its comments and spare whitespace (conservatively: a
-    space around ':' is left alone, since it can matter in a selector)."""
-
-    def squeeze(m: re.Match) -> str:
-        css = re.sub(r"/\*.*?\*/", "", m.group(2), flags=re.S)
-        css = re.sub(r"\s+", " ", css)
-        css = re.sub(r"\s*([{};,>])\s*", r"\1", css).replace(";}", "}")
-        return f"{m.group(1)}{css.strip()}{m.group(3)}"
-
-    return re.sub(r"(<style>)(.*?)(</style>)", squeeze, html, count=1, flags=re.S)
-
-
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["node", str(SKILL / "sims" / "build.mjs"), str(HERE / "jetlab-3d")], cwd=tmp, check=True)
@@ -53,9 +41,10 @@ def main() -> None:
                          jsonld=seo.web_app('JetLab 3D', '/jet/3d/'))
     head += '\n<link rel="icon" href="/lab/favicon.ico">'
     html = html.replace("<body>", "<body>\n" + NOSCRIPT, 1)
-    html = _minify_css(html.replace("<title>jetlab-3d</title>", head, 1))
+    html = html.replace("<title>jetlab-3d</title>", head, 1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(html, encoding="utf-8")
+    html = page_assets.finish(html)
+    OUT.write_text(html, encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}  {len(html) // 1024} KB")
 
 

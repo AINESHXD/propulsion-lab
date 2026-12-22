@@ -12,6 +12,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
 import {buildEngine} from './engine.js';
 import {ENVIRONMENTS, backdrop} from '../shared/environments.js';
+import {attachViewTools} from '../shared/viewtools.js';
 import {applyWear, setWear as setWearLevel} from '../shared/wear.js';
 
 const V3 = THREE.Vector3;
@@ -298,12 +299,14 @@ export function createStage({canvas}) {
     camera.setViewOffset(size.w, size.h, -(cam.sx ?? 0), -(cam.sy ?? 0), size.w, size.h);
     camera.updateMatrixWorld();
     lodUpdate();
+    st.tools?.before(d);
     if (bokeh.enabled) {
       bokeh.uniforms.focus.value = d;
       bokeh.uniforms.aperture.value = (0.0004 + 0.008 * dofAperture) / Math.max(0.2, fit.radius);
     }
     // heat haze: refraction in the hot gas, strongest where the glow is (flames, plumes, glowing metal)
     mix.uniforms.uTime.value = performance.now() / 1000;
+    if (st.tools?.draw()) return;
     if (glowOn) glowComposer.render();
     composer.render();
   };
@@ -318,7 +321,7 @@ export function createStage({canvas}) {
         t.dispose();
       }
     }
-    if (ao !== undefined) gtao.enabled = ao;
+    if (ao !== undefined) gtao.enabled = st.aoWanted = ao;
     if (shadow !== undefined) {
       sun.shadow.mapSize.set(shadow, shadow);
       sun.shadow.map?.dispose();
@@ -340,7 +343,7 @@ export function createStage({canvas}) {
   const pick = (x, y) => {
     ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObject(eng.root, true).filter((h) => (h.object.isMesh || h.object.isInstancedMesh) && shown(h.object));
+    const hits = ray.intersectObject(eng.root, true).filter((h) => (h.object.isMesh || h.object.isInstancedMesh) && shown(h.object) && h.object.material.visible !== false && !st.tools?.clipped(h.point));
     const solid = hits.find((h) => !(h.object.material.transparent && h.object.material.opacity < 0.3));
     const h = solid || hits[0];
     if (!h) return null;
@@ -356,7 +359,7 @@ export function createStage({canvas}) {
       if (!m.isMesh) return;
       const c = m.material.clone();
       if (c.emissive) {
-        c.emissive.set('#e8923e');
+        c.emissive.set('#a78bfa');
         c.emissiveIntensity = 0.55;
       }
       lit.push([m, m.material]);
@@ -392,5 +395,8 @@ export function createStage({canvas}) {
   }, get eng() {
     return eng;
   }};
+  st.gtao = gtao;
+  st.build = buildEngine;
+  attachViewTools(st, {accent: '#a78bfa'});
   return st;
 }

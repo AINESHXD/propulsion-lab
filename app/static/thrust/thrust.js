@@ -323,14 +323,12 @@
       const { id, name, vehicle, published_isp_vacuum_s: pv, published_isp_sea_level_s: ps, ...b } = e;
       try { return { e, r: await api("/thrust/simulate", b) }; } catch (err) { return { e }; }
     }));
-    let worst = 0;
-    const err = (m, p) => { if (!p || !m) return "<td>–</td>"; const d = (m / p - 1) * 100; worst = Math.max(worst, Math.abs(d)); return `<td class="${Math.abs(d) <= 3 ? "ok" : ""}">${d >= 0 ? "+" : "−"}${fmt(Math.abs(d), 1)}%</td>`; };
+    const err = (m, p) => { if (!p || !m) return "<td>–</td>"; const d = (m / p - 1) * 100; return `<td class="${Math.abs(d) <= 3 ? "ok" : ""}">${d >= 0 ? "+" : "−"}${fmt(Math.abs(d), 1)}%</td>`; };
     $("valTbl").innerHTML = `<thead><tr><th class="s-name">Engine</th><th class="s-name val-cycle">Cycle</th><th>Isp vacuum</th><th>Published</th><th>Error</th><th title="Chamber only, vacuum: frozen-composition to shifting-equilibrium expansion. The real nozzle lies between the two.">Chemistry range</th><th>Isp sea level</th><th>Published</th><th>Error</th></tr></thead><tbody>${rows.map(({ e, r }) =>
       `<tr class="pick" data-id="${esc(e.id)}" tabindex="0"><td class="s-name">${esc(e.name)}<span class="veh">${esc(e.vehicle)}</span></td><td class="s-name val-cycle">${CYCLE[e.cycle]}</td>
        <td>${r ? fmt(r.isp_vacuum_s, 1) : "–"}</td><td>${fmt(e.published_isp_vacuum_s, 1)}</td>${err(r && r.isp_vacuum_s, e.published_isp_vacuum_s)}
        <td>${r && r.chamber.isp_vacuum_frozen_s ? `${fmt(r.chamber.isp_vacuum_frozen_s, 0)}–${fmt(r.chamber.isp_vacuum_s, 0)}` : "–"}</td>
        <td>${r && r.isp_sea_level_s > 0 ? fmt(r.isp_sea_level_s, 1) : "–"}</td><td>${e.published_isp_sea_level_s ? fmt(e.published_isp_sea_level_s, 1) : "–"}</td>${err(r && r.isp_sea_level_s > 0 && r.isp_sea_level_s, e.published_isp_sea_level_s)}</tr>`).join("")}</tbody>`;
-    $("worstErr").innerHTML = `${fmt(worst, 1)}<span class="hero-stat-unit">%</span>`;
     $("valTbl").querySelectorAll("tr.pick").forEach((tr) => {
       const go = () => { loadPreset(presets.find((e) => e.id === tr.dataset.id)); $("console").scrollIntoView({ behavior: "smooth" }); };
       tr.addEventListener("click", go); tr.addEventListener("keydown", (ev) => ev.key === "Enter" && go());

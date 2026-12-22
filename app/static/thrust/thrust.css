@@ -45,10 +45,11 @@
   --c-grid:   rgba(255, 255, 255, 0.07);
   --c-axis:   rgba(244, 244, 245, 0.42);
 
-  /* status */
+  /* status: only for engineering conditions. The warning yellow and the red sit well away from every lab's accent
+     (ice blue, copper, violet), and each message also carries a sign (see .warnings, .limit), never colour alone. */
   --ok:    #84cc8a;
-  --warn:  #d4a155;
-  --err:   #d97670;
+  --warn:  #f2c744;
+  --err:   #ff6b62;
 
   /* typography */
   --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
@@ -1891,15 +1892,15 @@ canvas { display: block; width: 100%; }
 .fe-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text-2); }
 .fe-table td b { color: var(--text); font-weight: 550; }
 .fe-table .num { text-align: right; white-space: nowrap; font-feature-settings: "tnum"; }
-.fe-table .up { color: var(--warn); }
+.fe-table .up { color: var(--text); }
 .fe-table .down { color: var(--text-2); }
 .fe-basis { display: block; margin-top: 3px; color: var(--text-3); font-size: 11.5px; line-height: 1.5; max-width: 62ch; }
 .fe-compact td { padding: 6px 8px; }
 .fe-pill { font-family: var(--font-mono); font-size: 11px; padding: 2px 8px; border-radius: 999px;
   border: 1px solid var(--line); white-space: nowrap; }
 .fe-pill.st-pass { color: var(--ok); border-color: rgba(132,204,138,0.35); }
-.fe-pill.st-caution { color: var(--warn); border-color: rgba(212,161,85,0.4); }
-.fe-pill.st-fail { color: var(--err); border-color: rgba(217,118,112,0.45); }
+.fe-pill.st-caution { color: var(--warn); border-color: rgba(242,199,68,0.4); }
+.fe-pill.st-fail { color: var(--err); border-color: rgba(255,107,98,0.45); }
 .fe-pill.st-na { color: var(--text-3); }
 
 .fe-step { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
@@ -2065,3 +2066,7 @@ canvas { display: block; width: 100%; }
 .cfd-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 @media (max-width: 760px) { .cfd-legend { display: none; } }
 .cfd-top .nocap { text-transform: none; }
+
+/* a sign beside every warning, so its level does not rest on colour */
+.warning-item span::before, .limit b::before, .bd-warn b::before { content: "\25B2\00A0"; font-size: .8em; }
+.warning-item.critical span::before, .limit.warning b::before, .bd-warn.warning b::before { content: "\25C6\00A0"; }

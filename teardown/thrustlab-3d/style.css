@@ -206,4 +206,4 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .legend { display: grid; grid-template-columns: 1fr 1fr; font-size: 10px; color: var(--ink-3, #8a8f98); margin: 6px 2px 4px; }
 .legend i { grid-column: 1 / -1; height: 8px; border-radius: 2px; margin-bottom: 3px; }
 .legend span:last-child { text-align: right; }
-#pane-cyc input[type=range], .envrow input[type=range] { accent-color: #e8923e; }
+#pane-cyc input[type=range], .envrow input[type=range] { accent-color: var(--accent); }

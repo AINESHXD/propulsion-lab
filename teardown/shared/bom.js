@@ -57,14 +57,14 @@ export const SHARED_CSS = `
 .photo-panel .quick { flex-wrap: wrap; margin-bottom: 8px; }
 .photo-panel .envrow { grid-template-columns: 70px 1fr 62px; }
 .photo-panel .envrow .mono { font-size: 11px; text-align: right; white-space: nowrap; }
-.photo-panel input[type=range] { accent-color: #e8923e; }
-.photo-panel .primary { width: 100%; margin-top: 8px; background: #e8923e; color: #111; border-color: #e8923e; font-weight: 600; }
+.photo-panel input[type=range] { accent-color: var(--accent); }
+.photo-panel .primary { width: 100%; margin-top: 8px; background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
 .bomsum { font-size: 11px; color: var(--ink-3, #8a8f98); margin: 2px 2px 8px; }
 table.bom { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.bom th { text-align: left; font-weight: 600; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3, #8a8f98); padding: 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
 table.bom td { padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: top; }
 table.bom td small { display: block; color: var(--ink-3, #8a8f98); font-size: 10px; }
 table.bom tr[data-i] { cursor: pointer; }
-table.bom tr[data-i]:hover, table.bom tr[data-i]:focus { background: rgba(232,146,62,.08); outline: none; }
+table.bom tr[data-i]:hover, table.bom tr[data-i]:focus { background: var(--accent-soft); outline: none; }
 #pane-bom { max-height: calc(100vh - 220px); overflow: auto; }
 `;

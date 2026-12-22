@@ -20,6 +20,8 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE))
+import page_assets  # noqa: E402
 from app import seo  # noqa: E402
 
 SKILL = pathlib.Path(os.environ.get("TEARDOWN_DIR", pathlib.Path.home() / ".claude" / "skills" / "teardown"))
@@ -42,7 +44,8 @@ def main() -> None:
     html = html.replace("<body>", "<body>\n" + NOSCRIPT, 1)
     html = html.replace("<title>thrustlab-motors-3d</title>", head, 1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(html, encoding="utf-8")
+    html = page_assets.finish(html)
+    OUT.write_text(html, encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}  {len(html) // 1024} KB")
 
 

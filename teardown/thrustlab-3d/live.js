@@ -11,6 +11,7 @@ import {partInfo} from './info.js';
 import {makeRocket} from './kin.js';
 import {createStage} from './stage.js';
 import {initPhoto} from '../shared/photo.js';
+import {initInspect} from '../shared/inspect.js';
 import {SHARED_CSS, buildBOM, renderBOM} from '../shared/bom.js';
 import {STATES as WEAR_STATES} from '../shared/wear.js';
 
@@ -100,6 +101,7 @@ export function runLive() {
       <button role="tab" id="tab-lay" aria-selected="false">Layers</button>
       <button role="tab" id="tab-cyc" aria-selected="false">Cycle</button>
       <button role="tab" id="tab-bom" aria-selected="false">Parts</button>
+      <button role="tab" id="tab-view" aria-selected="false">View</button>
     </div>
     <div id="pane-eng"></div>
     <div id="pane-bom" hidden></div>
@@ -210,7 +212,8 @@ export function runLive() {
   // ------------------------------------------------------------ state
   let J = null;
   let t = 0;
-  let paused = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = calm;
   let playI = 2;
   let stationI = 0;
   let cut = 'Cutaway';
@@ -261,12 +264,13 @@ export function runLive() {
 
   // ------------------------------------------------------------ side panel
   const showTab = (which) => {
-    for (const k of ['eng', 'lay', 'cyc', 'bom']) {
+    for (const k of ['eng', 'lay', 'cyc', 'bom', 'view']) {
       $(`tab-${k}`).setAttribute('aria-selected', String(which === k));
       $(`pane-${k}`).hidden = which !== k;
     }
   };
   $('tab-cyc').onclick = () => showTab('cyc');
+  $('tab-view').onclick = () => showTab('view');
   $('tab-bom').onclick = () => {
     showTab('bom');
     refreshBOM();
@@ -547,6 +551,7 @@ export function runLive() {
     eng.setExplode(explode);
     applyOverlays();
     collectAnchors();
+    inspect.solved();
     // an open parts list follows the model (a new engine, cut or detail level)
     if (!$('pane-bom').hidden) refreshBOM();
   };
@@ -661,6 +666,7 @@ export function runLive() {
     if (seq !== loadSeq) return;
     msg.hidden = true;
     J = makeRocket(g, body, out);
+    if (!resolve) design = J;
     J.detail = TIERS[tier].detail;
     rebuild();
     if (resolve) {
@@ -922,7 +928,7 @@ export function runLive() {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     T += dt;
-    if (!tourOn && T - lastInput > IDLE) startTour();
+    if (!tourOn && T - lastInput > IDLE && !busy()) startTour();
     if (J && msg.hidden) {
       if (!paused) t += dt * PLAYS[playI];
       st.eng.setPlayRate(paused ? 0 : PLAYS[playI]);
@@ -940,7 +946,7 @@ export function runLive() {
         const si = ((Math.floor(u / 3) % n) + n) % n;
         if (si !== stationI) setStation(si);
       }
-      const ease = 1 - Math.exp(-dt * 5);
+      const ease = calm ? 1 : 1 - Math.exp(-dt * 5);
       for (const k of ['az', 'el', 'k']) cam[k] += (camTo[k] - cam[k]) * ease;
       if (cam.target) {
         const goal = camTo.target ?? st.fit.center;
@@ -963,6 +969,7 @@ export function runLive() {
         view3.k = cam.k * (1 + (Math.max(1, xf.ratio) - 1 + 0.2) * explode);
       }
       st.frame(t, view3);
+      inspect.afterFrame();
       readouts();
       drawOverlay(fa);
       if (hoverAt) {
@@ -1003,9 +1010,37 @@ export function runLive() {
       select(hit);
     }, esc);
   };
+  // the View panel: projection, drawing modes, section planes, station planes, cross-section, design comparison
+  let design = null;
+  const busy = () => !!selected || st.tools.state.mode !== 'shaded' || Object.values(st.tools.state.planes).some(Boolean) || st.tools.hasBaseline;
+  const inspect = initInspect({
+    st, app, side, takeOver: () => takeOver(), solved: () => !!J && msg.hidden, selected: () => selected, exploded: () => explode > 0.04,
+    commands: () => [...GALLERY.map((g) => ({group: 'Engine', name: g.name, run: () => {
+      takeOver();
+      location.hash = `g=${g.id}`;
+    }})), ...Object.keys(VIEWS).map((v) => ({group: 'Camera', name: v, run: () => {
+      takeOver();
+      setView(v);
+      refreshSegs();
+    }})), ...CUTS.map((c) => ({group: 'Cutaway', name: c, run: () => {
+      takeOver();
+      setCutMode(c);
+      refreshSegs();
+    }})), {group: 'View', name: 'Explode', run: () => $('b-explode').click()}, {group: 'View', name: 'Labels', run: () => $('b-labels').click()}, {group: 'View', name: 'Photo mode', run: () => $('b-photo').click()}],
+    stations: () => J.stations.map((s, i) => ({i, z: s.z, r: Math.max(J.re, J.rc) * 1.15, label: s.label, value: `${fmt(s.Tt)} K, ${fmt(s.Pt / 1e6, s.Pt < 1e6 ? 3 : 1)} MPa`})).filter((s) => J.stations[s.i].kind === 'gas'),
+    station: () => stationI, setStation: (i) => setStation(i),
+    sectionAt: () => ({z: J.stations[stationI].z, r: Math.max(J.re, J.rc) * 1.25, label: J.stations[stationI].label}),
+    compare: () => {
+      if (!J || !design || !Object.keys(overrides).length) return null;
+      design.cut = J.cut;
+      const [a, b] = [design.out, J.out];
+      return {engine: st.build(design), rows: [['Thrust here, kN', a.thrust_here_N / 1e3, b.thrust_here_N / 1e3, 0], ['Isp here, s', a.isp_here_s, b.isp_here_s, 1], ['Chamber, K', design.Tc, J.Tc, 0], ['Throat, mm', design.rt * 2000, J.rt * 2000, 1], ['Exit, m', design.re * 2, J.re * 2, 2], ['Flow, kg/s', a.mass_flow_kg_s, b.mass_flow_kg_s, 1]]};
+    },
+  });
   current = parseHash() || GALLERY[0];
   renderEngines();
-  load(current).then(startTour);
+  load(current).then(() => (calm ? takeOver() : startTour()));
+  $('b-play').textContent = paused ? 'Play' : 'Pause';
   requestAnimationFrame(loop);
   window.LIVE = {rebuild: () => rebuild(), setTier: (n) => {
     tier = n;

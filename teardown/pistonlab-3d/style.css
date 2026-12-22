@@ -12,10 +12,10 @@
   --text-2: rgba(244, 244, 245, 0.62);
   --text-3: rgba(244, 244, 245, 0.42);
   --text-4: rgba(244, 244, 245, 0.26);
-  --accent: #e8923e;
-  --accent-strong: #f2ab63;
-  --accent-soft: rgba(232, 146, 62, 0.10);
-  --accent-line: rgba(232, 146, 62, 0.32);
+  --accent: #d9824a;
+  --accent-strong: #eaa27a;
+  --accent-soft: rgba(217, 130, 74, 0.10);
+  --accent-line: rgba(217, 130, 74, 0.32);
   color-scheme: dark;
 }
 html, body { background: var(--bg); }
@@ -193,6 +193,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 /* Cycle tab */
 .cycnote { font-size: 12px; color: var(--ink-3, #8a8f98); margin: 2px 2px 10px; line-height: 1.45; }
 .cycrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 10px; }
-.cycrow input { grid-column: 1 / -1; width: 100%; accent-color: #e8923e; }
+.cycrow input { grid-column: 1 / -1; width: 100%; accent-color: #d9824a; }
 .cycstat { font-size: 11px; color: var(--ink-2, #c9cbd0); margin: 4px 2px 10px; line-height: 1.5; min-height: 1.5em; }
 #cyc-reset { font-size: 12px; }

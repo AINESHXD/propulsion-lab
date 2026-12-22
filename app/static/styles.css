@@ -40,10 +40,11 @@
   --chart-prop:     #a1a1aa;
   --chart-overall:  #71717a;
 
-  /* status */
+  /* status: only for engineering conditions. The warning yellow and the red sit well away from every lab's accent
+     (ice blue, copper, violet), and each message also carries a sign (see .warnings, .limit), never colour alone. */
   --ok:    #84cc8a;
-  --warn:  #d4a155;
-  --err:   #d97670;
+  --warn:  #f2c744;
+  --err:   #ff6b62;
 
   /* typography */
   --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
@@ -2793,3 +2794,7 @@ a:focus-visible,
      handled, so nothing relies on a wide second column. */
   .glossary-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* a sign beside every warning, so its level does not rest on colour */
+.warning-item span::before, .limit b::before, .bd-warn b::before { content: "\25B2\00A0"; font-size: .8em; }
+.warning-item.critical span::before, .limit.warning b::before, .bd-warn.warning b::before { content: "\25C6\00A0"; }

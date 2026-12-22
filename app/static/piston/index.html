@@ -23,7 +23,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PistonLab","url":"https://daslabs.uk/piston/","description":"Free piston engine simulator: a crank-angle cycle with two-zone combustion, turbocharging, knock limits, a live P-V loop and dyno curves, for petrol and diesel engines.","applicationCategory":"EducationalApplication","operatingSystem":"Any (runs in a web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"creator":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]},"featureList":["Crank-angle resolved four-stroke and two-stroke cycle","Two-zone Wiebe combustion and Woschni heat transfer","Turbocharging, knock and smoke limits","Live P-V loop and dyno curves","3D engine viewer driven by the solver"]}</script>
-    <link rel="stylesheet" href="/lab/piston/piston.css?v=20261103-f136" />
+    <link rel="stylesheet" href="/lab/piston/piston.css?v=20261222-vp" />
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
@@ -104,26 +104,6 @@
             thermochemistry. Every loss is modelled and shown.
           </p>
 
-          <div class="hero-stats" aria-label="Capability summary">
-            <div class="hero-stat">
-              <div class="hero-stat-label">Solver parameters</div>
-              <div class="hero-stat-value">49</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Loss models</div>
-              <div class="hero-stat-value">6</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Combustion zones</div>
-              <div class="hero-stat-value">2</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Compression envelope</div>
-              <div class="hero-stat-value">
-                6<span class="hero-stat-arrow">→</span>24
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- Hero visual: the Ferrari F136 running in the 3D viewer, touring itself -->
@@ -510,9 +490,10 @@
 
     <script src="/lab/model-status.js?v=20261218"></script>
     <script type="module">
-      import { startPiston } from "/lab/piston/piston.js?v=20261221-rich";
+      import { startPiston } from "/lab/piston/piston.js?v=20261222-vp";
       startPiston();
     </script>
-    <script src="/lab/piston/piston-tour.js?v=20261011-nodash" defer></script>
+    <script src="/lab/piston/piston-tour.js?v=20261222-vp" defer></script>
+    <script src="/lab/workstation.js?v=20261222a" defer></script>
   </body>
 </html>

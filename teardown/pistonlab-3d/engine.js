@@ -14,7 +14,7 @@ import {chargeOf, mod} from './kin.js';
 
 const D2R = Math.PI / 180;
 const V3 = THREE.Vector3;
-export const ACCENT = '#e8923e';
+export const ACCENT = '#d9824a';
 const CHARGE = [new THREE.Color('#4f9be0'), new THREE.Color('#2f6fb8'), new THREE.Color('#ff8a1f'), new THREE.Color('#8d877c')];
 
 export const LAYERS = [

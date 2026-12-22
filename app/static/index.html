@@ -46,7 +46,7 @@
          by uncommenting and setting data-domain to your production domain. Left
          inert here so no third-party script loads before you opt in. -->
     <!-- <script defer data-domain="YOUR-DOMAIN.com" src="https://plausible.io/js/script.js"></script> -->
-    <link rel="stylesheet" href="/lab/styles.css?v=20261011-hyphen" />
+    <link rel="stylesheet" href="/lab/styles.css?v=20261222-vp" />
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
       <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
@@ -265,26 +265,6 @@
             <button type="button" class="ghost-button" id="heroSweepButton">Run a sweep</button>
           </div>
 
-          <div class="hero-stats" aria-label="Capability summary">
-            <div class="hero-stat">
-              <div class="hero-stat-label">Engine families</div>
-              <div class="hero-stat-value" data-counter="5">5</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Stations tracked</div>
-              <div class="hero-stat-value" data-counter="9">9</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Solver parameters</div>
-              <div class="hero-stat-value" data-counter="22">22</div>
-            </div>
-            <div class="hero-stat">
-              <div class="hero-stat-label">Mach envelope</div>
-              <div class="hero-stat-value">
-                0<span class="hero-stat-arrow">→</span>8
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- ============================================
@@ -1807,5 +1787,6 @@
         });
       })();
     </script>
+    <script src="/lab/workstation.js?v=20261222a" defer></script>
   </body>
 </html>

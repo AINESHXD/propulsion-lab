@@ -71,7 +71,7 @@
       #plabTourBackdrop.in{opacity:1;}
       #plabTourBackdrop.clear{background:transparent;}
       #plabTourHi{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;opacity:0;
-        box-shadow:0 0 0 9999px rgba(8,7,6,.74),0 0 0 1.5px rgba(232,146,62,.95),0 0 30px rgba(232,146,62,.45);
+        box-shadow:0 0 0 9999px rgba(8,7,6,.74),0 0 0 1.5px rgba(217,130,74,.95),0 0 30px rgba(217,130,74,.45);
         transition:opacity .2s ease;}
       #plabTourHi.show{opacity:1;}
       #plabTourTip{position:fixed;z-index:9002;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
@@ -83,20 +83,20 @@
         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;}
       #plabTourTip.show{opacity:1;transform:translateX(-50%) translateY(0);}
       #plabTourTip .eyebrow{font:600 .6rem/1 ui-monospace,monospace;letter-spacing:.18em;
-        text-transform:uppercase;color:#e8923e;margin:0 0 9px;}
+        text-transform:uppercase;color:#d9824a;margin:0 0 9px;}
       #plabTourTip h3{margin:0 0 7px;font-size:1.04rem;font-weight:650;letter-spacing:-.01em;}
       #plabTourTip p{margin:0 0 16px;color:#c9c3bb;font-size:.88rem;}
       #plabTourTip .foot{display:flex;align-items:center;gap:12px;}
       #plabTourTip .prog{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;}
-      #plabTourTip .prog i{display:block;height:100%;background:#e8923e;border-radius:3px;
+      #plabTourTip .prog i{display:block;height:100%;background:#d9824a;border-radius:3px;
         transition:width .3s cubic-bezier(.4,0,.2,1);}
       #plabTourTip .acts{display:flex;gap:7px;align-items:center;}
       #plabTourTip button{font:inherit;font-size:.8rem;border-radius:10px;padding:7px 13px;cursor:pointer;
         border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#f4f2ef;
         transition:border-color .15s,color .15s,background .15s;}
-      #plabTourTip button:hover{border-color:#e8923e;color:#fff;background:rgba(232,146,62,.14);}
-      #plabTourTip button.primary{background:#e8923e;border-color:#e8923e;color:#141210;font-weight:600;}
-      #plabTourTip button.primary:hover{background:#f2ab63;}
+      #plabTourTip button:hover{border-color:#d9824a;color:#fff;background:rgba(217,130,74,.14);}
+      #plabTourTip button.primary{background:#d9824a;border-color:#d9824a;color:#141210;font-weight:600;}
+      #plabTourTip button.primary:hover{background:#eaa27a;}
       #plabTourTip button.skip{background:none;border:none;color:#8d857b;padding:7px 6px;}
       #plabTourTip button.skip:hover{color:#f4f2ef;}
       @media(prefers-reduced-motion:reduce){

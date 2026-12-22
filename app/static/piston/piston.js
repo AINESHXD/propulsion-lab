@@ -465,7 +465,7 @@ function renderAnalysis(r) {
   const wall = Math.max(0, r.wall_heat_loss_J);
   const exhaust = Math.max(0, heat - work - wall);
   const tot = work + wall + exhaust || 1;
-  const segs = [["work", work, "Indicated work", "#e8923e"], ["wall", wall, "Wall heat loss", "#d97757"], ["exhaust", exhaust, "Exhaust", "#4b5468"]];
+  const segs = [["work", work, "Indicated work", "#d9824a"], ["wall", wall, "Wall heat loss", "#d97757"], ["exhaust", exhaust, "Exhaust", "#4b5468"]];
   document.getElementById("energyBar").innerHTML = segs.map(([c, v]) => `<div class="ebar-seg ${c}" style="flex-grow:${(v / tot).toFixed(4)}"></div>`).join("");
   document.getElementById("energyLegend").innerHTML = segs.map(([c, v, lab, col]) => `<span><i style="background:${col}"></i>${lab} <b>${fmt(v / heat * 100, 0)}%</b></span>`).join("");
 
@@ -950,7 +950,7 @@ function gasExchangeTint(a, Tmin, Tmax) {
 
 function gasTint(tnorm) {
   // steel-blue (cool) -> amber -> bright cream (combustion)
-  const stops = [[74, 92, 120], [232, 146, 62], [255, 216, 150]];
+  const stops = [[74, 92, 120], [217, 130, 74], [255, 216, 150]];
   let a0, a1, f;
   if (tnorm < 0.6) { a0 = stops[0]; a1 = stops[1]; f = tnorm / 0.6; }
   else { a0 = stops[1]; a1 = stops[2]; f = (tnorm - 0.6) / 0.4; }
@@ -1145,7 +1145,7 @@ function drawEngine() {
   const slow = 1 - playbackRate(animTheta);
   if (animPlaying && slow > 0.12) {
     ctx.textAlign = "right";
-    ctx.fillStyle = `rgba(232,146,62,${Math.min(0.72, (slow - 0.12) * 1.25)})`;
+    ctx.fillStyle = `rgba(217,130,74,${Math.min(0.72, (slow - 0.12) * 1.25)})`;
     ctx.fillText("slow motion through combustion", w - 12, h - 12);
     ctx.textAlign = "left";
   }

@@ -11,6 +11,7 @@ import {makeEngine, mod, strokeOf} from './kin.js';
 import {Vector3 as THREE_V3} from 'three';
 import {createStage} from './stage.js';
 import {initPhoto} from '../shared/photo.js';
+import {initInspect} from '../shared/inspect.js';
 import {SHARED_CSS, buildBOM, renderBOM} from '../shared/bom.js';
 import {STATES as WEAR_STATES} from '../shared/wear.js';
 
@@ -99,6 +100,7 @@ export function runLive() {
       <button role="tab" id="tab-lay" aria-selected="false">Layers</button>
       <button role="tab" id="tab-cyc" aria-selected="false">Cycle</button>
       <button role="tab" id="tab-bom" aria-selected="false">Parts</button>
+      <button role="tab" id="tab-view" aria-selected="false">View</button>
     </div>
     <div id="pane-eng"></div>
     <div id="pane-bom" hidden></div>
@@ -194,7 +196,8 @@ export function runLive() {
   // ------------------------------------------------------------ state
   let E = null;
   let th = 0;
-  let paused = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = calm;
   let playI = 2;
   let track = 1;
   let cut = 'Glass';
@@ -243,12 +246,13 @@ export function runLive() {
 
   // ------------------------------------------------------------ side panel: engines and layers
   const showTab = (which) => {
-    for (const k of ['eng', 'lay', 'cyc', 'bom']) {
+    for (const k of ['eng', 'lay', 'cyc', 'bom', 'view']) {
       $(`tab-${k}`).setAttribute('aria-selected', String(which === k));
       $(`pane-${k}`).hidden = which !== k;
     }
   };
   $('tab-cyc').onclick = () => showTab('cyc');
+  $('tab-view').onclick = () => showTab('view');
   $('tab-bom').onclick = () => {
     showTab('bom');
     refreshBOM();
@@ -682,6 +686,7 @@ export function runLive() {
     if (seq !== loadSeq) return;
     msg.hidden = true;
     E = makeEngine(body, out, g.hardware || {});
+    if (!resolve) design = E;
     const eng = st.setEngine(E);
     for (const L of LAYERS) eng.setLayer(L.id, shownLayers[L.id]);
     eng.setExplode(explode);
@@ -696,6 +701,7 @@ export function runLive() {
     setCutMode(cut);
     precomputeCycle();
     collectAnchors();
+    inspect.solved();
     if (!resolve) renderCycle();
     cycStat();
     await warmComposer(st.renderer, st.composer, st.scene, st.camera).catch(() => {});
@@ -970,7 +976,7 @@ export function runLive() {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     T += dt;
-    if (!tourOn && T - lastInput > IDLE) startTour();
+    if (!tourOn && T - lastInput > IDLE && !busy()) startTour();
     if (E && msg.hidden) {
       if (!paused) th += dt * E.rpm * 6 * PLAYS[playI];
       if (tourOn) {
@@ -986,7 +992,7 @@ export function runLive() {
         const nextN = E.order[(E.order.indexOf(track) + 1) % E.order.length];
         if (E.order.length > 1 && u > 3 && mod(E.psi(cylOf(nextN), th), 720) < 6 && E.psi(c, th) > 90) setTrack(nextN);
       }
-      const ease = 1 - Math.exp(-dt * 6);
+      const ease = calm ? 1 : 1 - Math.exp(-dt * 6);
       for (const k of ['az', 'el', 'k']) cam[k] += (camTo[k] - cam[k]) * ease;
       if (cam.target) {
         const goal = camTo.target ?? st.fit.center;
@@ -1002,6 +1008,7 @@ export function runLive() {
       }
       const fa = freeArea();
       st.frame(th, {...cam, ...fa}, {track, cut: cut.toLowerCase()});
+      inspect.afterFrame();
       readouts();
       drawOverlay(fa);
       const rows = nowRows();
@@ -1047,9 +1054,34 @@ export function runLive() {
       select(hit);
     }, esc);
   };
+  // the View panel: projection, drawing modes, section planes, station planes, cross-section, design comparison
+  let design = null;
+  const busy = () => !!selected || st.tools.state.mode !== 'shaded' || Object.values(st.tools.state.planes).some(Boolean) || st.tools.hasBaseline;
+  const inspect = initInspect({
+    st, app, side, takeOver: () => takeOver(), solved: () => !!E && msg.hidden, selected: () => selected, exploded: () => explode > 0.04,
+    commands: () => [...GALLERY.map((g) => ({group: 'Engine', name: g.name, run: () => {
+      takeOver();
+      location.hash = `g=${g.id}`;
+    }})), ...Object.keys(VIEWS).map((v) => ({group: 'Camera', name: v, run: () => {
+      takeOver();
+      setView(v);
+      refreshSegs();
+    }})), ...CUTS.map((c) => ({group: 'Cutaway', name: c, run: () => {
+      takeOver();
+      setCutMode(c);
+      refreshSegs();
+    }})), {group: 'View', name: 'Explode', run: () => $('b-explode').click()}, {group: 'View', name: 'Labels', run: () => $('b-labels').click()}, {group: 'View', name: 'Photo mode', run: () => $('b-photo').click()}],
+    sectionAt: () => ({z: cylOf(track).z, r: st.fit.radius * 0.62, centre: [st.fit.center.x, st.fit.center.y], label: `cylinder ${track}`}),
+    compare: () => {
+      if (!E || !design || !Object.keys(overrides).length) return null;
+      const [a, b] = [design.out, E.out];
+      return {engine: null, rows: [['Power, kW', a.brake_power_W / 1e3, b.brake_power_W / 1e3, 0], ['Torque, N m', a.brake_torque_Nm, b.brake_torque_Nm, 0], ['Efficiency, %', a.brake_thermal_efficiency * 100, b.brake_thermal_efficiency * 100, 1], ['Peak pressure, bar', a.peak_pressure_Pa / 1e5, b.peak_pressure_Pa / 1e5, 0], ['Header wall, K', design.wallTemp, E.wallTemp, 0]]};
+    },
+  });
   current = parseHash() || {...GALLERY[0], sub: GALLERY[0].car};
   renderEngines();
-  load(current).then(startTour);
+  load(current).then(() => (calm ? takeOver() : startTour()));
+  $('b-play').textContent = paused ? 'Play' : 'Pause';
   requestAnimationFrame(loop);
   window.LIVE = {setTier: (n) => {
     tier = n;

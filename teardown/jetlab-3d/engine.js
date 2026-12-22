@@ -14,7 +14,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
-export const ACCENT = '#e8923e';
+export const ACCENT = '#7ba7eb';
 
 export const LAYERS = [
   {id: 'nacelle', name: 'Nacelle and cowls'},

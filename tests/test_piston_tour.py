@@ -63,7 +63,7 @@ def test_the_tour_replays_and_remembers() -> None:
 
 
 def test_the_tour_wears_pistonlab_orange_not_propulsionlab_blue() -> None:
-    assert "#e8923e" in _TOUR
+    assert "#d9824a" in _TOUR
     assert "#7ba7eb" not in _TOUR
 
 
