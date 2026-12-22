@@ -250,6 +250,7 @@ async function solve() {
     engineDirty = true;
     renderResult(r);
     setStatus("Solved", "ok");
+    window.dispatchEvent(new CustomEvent("das:solved"));
   } catch (err) {
     setStatus(err.message.slice(0, 48) || "Error", "err");
   }
@@ -269,7 +270,6 @@ const METRICS = [
   { id: "mBsfc", label: "BSFC", cls: "", kind: "bsfc", get: (r) => r.bsfc_g_per_kWh, dig: () => (unit === "US" ? 3 : 0),
     tip: "Fuel burned per unit of work; lower is more efficient. ~250 g/kWh good petrol, ~200 diesel." },
 ];
-const metricLive = {}, metricRAF = {};
 function buildMetricCards() {
   document.getElementById("metricCards").innerHTML = METRICS.map((m) =>
     `<div class="metric ${m.cls}"><div class="k">${m.label}${info(m.tip)}</div><div class="v" id="${m.id}">—</div></div>`).join("");
@@ -277,27 +277,15 @@ function buildMetricCards() {
 function setMetric(id, target, digits, unitLabel) {
   const node = document.getElementById(id);
   if (!node) return;
-  if (metricRAF[id]) cancelAnimationFrame(metricRAF[id]);
-  if (target == null) {            // undefined quantity (e.g. BSFC with no brake work): say so, don't animate to 0
-    metricLive[id] = undefined;
+  if (target == null) {            // undefined quantity (e.g. BSFC with no brake work): say so
     node.innerHTML = `n/a<span class="u">${unitLabel}</span>`;
     return;
   }
-  const from = metricLive[id] !== undefined ? metricLive[id] : 0;
-  const start = performance.now(), dur = 420;
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / dur);
-    const v = from + (target - from) * easeOutCubic(t);
-    metricLive[id] = v;
-    node.innerHTML = `${fmt(v, digits)}<span class="u">${unitLabel}</span>`;
-    if (t < 1) metricRAF[id] = requestAnimationFrame(step);
-    else { metricLive[id] = target; metricRAF[id] = null; }
-  };
-  metricRAF[id] = requestAnimationFrame(step);
+  node.innerHTML = `${fmt(target, digits)}<span class="u">${unitLabel}</span>`;
 }
 
 function renderResult(r) {
-  // metric cards (eased count-up)
+  // metric cards: the solver's numbers as they arrive, never counted up
   for (const m of METRICS) setMetric(m.id, uconv(m.kind, m.get(r)), m.dig(), ulabel(m.kind));
 
   // limit banner
@@ -465,7 +453,7 @@ function renderAnalysis(r) {
   const wall = Math.max(0, r.wall_heat_loss_J);
   const exhaust = Math.max(0, heat - work - wall);
   const tot = work + wall + exhaust || 1;
-  const segs = [["work", work, "Indicated work", "#d9824a"], ["wall", wall, "Wall heat loss", "#d97757"], ["exhaust", exhaust, "Exhaust", "#4b5468"]];
+  const segs = [["work", work, "Indicated work", "#d48a5a"], ["wall", wall, "Wall heat loss", "#d97757"], ["exhaust", exhaust, "Exhaust", "#4b5468"]];
   document.getElementById("energyBar").innerHTML = segs.map(([c, v]) => `<div class="ebar-seg ${c}" style="flex-grow:${(v / tot).toFixed(4)}"></div>`).join("");
   document.getElementById("energyLegend").innerHTML = segs.map(([c, v, lab, col]) => `<span><i style="background:${col}"></i>${lab} <b>${fmt(v / heat * 100, 0)}%</b></span>`).join("");
 
@@ -520,41 +508,8 @@ function designHeight(canvas, fallback) {
   if (!canvas.dataset.designH) canvas.dataset.designH = canvas.getAttribute("height") || fallback;
   return Number(canvas.dataset.designH);
 }
-function scaleCanvas(canvas) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const w = canvas.clientWidth || 600;
-  const h = canvas.clientHeight || designHeight(canvas, 300);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w, h };
-}
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888";
 
-function frame(ctx, x, y, w, h) {
-  ctx.strokeStyle = cssVar("--c-grid");
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const yy = y + (h * i) / 4;
-    ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
-  }
-}
-function plotLine(ctx, pts, color, width = 1.8, fill = false, baseY = null) {
-  if (pts.length < 2) return;
-  if (fill && baseY != null) {
-    ctx.save(); ctx.globalAlpha = 0.10; ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], baseY);
-    pts.forEach(([px, py]) => ctx.lineTo(px, py));
-    ctx.lineTo(pts[pts.length - 1][0], baseY);
-    ctx.closePath(); ctx.fill(); ctx.restore();
-  }
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
-  ctx.beginPath();
-  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-  ctx.stroke();
-}
 
 /* ---------- diagrams ---------- */
 const DIAGRAMS = {
@@ -580,107 +535,30 @@ const DIAGRAMS = {
   },
 };
 
-/* Full grid (both axes) with value labels, the way the old console drew it. */
-function gridFull(ctx, x, y, w, h, xlo, xhi, ylo, yhi) {
-  ctx.strokeStyle = cssVar("--c-grid"); ctx.lineWidth = 1;
-  ctx.fillStyle = cssVar("--c-axis"); ctx.font = "500 9px 'JetBrains Mono', monospace";
-  const ticks = 4;
-  ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (let i = 0; i <= ticks; i++) {
-    const v = ylo + ((yhi - ylo) * i) / ticks;
-    const yy = y + h - ((v - ylo) / (yhi - ylo || 1)) * h;
-    ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
-    ctx.fillText(fmt(v, 0), x - 6, yy);
-  }
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (let i = 0; i <= ticks; i++) {
-    const v = xlo + ((xhi - xlo) * i) / ticks;
-    const xx = x + ((v - xlo) / (xhi - xlo || 1)) * w;
-    ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); ctx.stroke();
-    ctx.fillText(fmt(v, 0), xx, y + h + 5);
-  }
-}
 
-/* TDC / BDC markers on a loop, the annotated-node feel of the old diagrams. */
-function markNodes(ctx, trace, X, Y, d) {
-  const nearest = (target) => trace.reduce((best, t, i) =>
-    Math.abs(t.theta_deg - target) < Math.abs(trace[best].theta_deg - target) ? i : best, 0);
-  ctx.font = "500 9px 'JetBrains Mono', monospace";
-  for (const [idx, label] of [[nearest(0), "TDC"], [nearest(-180), "BDC"]]) {
-    const t = trace[idx], x = X(d.x(t)), y = Y(d.y(t));
-    ctx.fillStyle = cssVar("--accent"); ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
-    ctx.fillStyle = cssVar("--c-axis"); ctx.textAlign = "left"; ctx.textBaseline = "bottom";
-    ctx.fillText(label, x + 5, y - 3);
-  }
-}
 
+
+
+/** "Volume [L]" as the label and unit the chart wants */
+const axisOf = (text) => {
+  const m = /^(.*?)\s*\[([^\]]+)\]$/.exec(text);
+  return m ? { label: m[1], unit: m[2] } : { label: text };
+};
 function drawChart(canvas, kind) {
-  if (!canvas || !lastResult || canvas.clientWidth === 0) return;
-  const trace = lastResult.trace || [];
-  if (trace.length < 2) return;
+  const trace = lastResult?.trace || [];
+  if (!canvas || trace.length < 2) return;
   const d = DIAGRAMS[kind];
-  const { ctx, w, h } = scaleCanvas(canvas);
-  ctx.clearRect(0, 0, w, h);
-  const padL = 50, padR = 14, padT = 12, padB = 30;
-  const px = padL, py = padT, pw = w - padL - padR, ph = h - padT - padB;
-
-  const xs = trace.map(d.x), ys = trace.map(d.y);
-  // The ghost shares the axes, so both loops are read at one scale — a ghost on
-  // its own axes would make a smaller loop look identical to a bigger one.
-  const gxs = ghostTrace ? ghostTrace.map(d.x) : [];
-  const gys = ghostTrace ? ghostTrace.map(d.y) : [];
-  let xlo = Math.min(...xs, ...gxs), xhi = Math.max(...xs, ...gxs);
-  let ylo = Math.min(...ys, ...gys), yhi = Math.max(...ys, ...gys);
-  const xp = (xhi - xlo) * 0.05 || 1, yp = (yhi - ylo) * 0.08 || 1;
-  xlo -= xp; xhi += xp;
-  ylo = d.loop ? ylo - yp : Math.min(ylo, 0); yhi += yp;
-  const X = (v) => px + ((v - xlo) / (xhi - xlo || 1)) * pw;
-  const Y = (v) => py + ph - ((v - ylo) / (yhi - ylo || 1)) * ph;
-
-  gridFull(ctx, px, py, pw, ph, xlo, xhi, ylo, yhi);
-
-  const pts = xs.map((v, i) => [X(v), Y(ys[i])]);
-  const col = d.color();
-
-  // Ghost first, so the live loop always sits on top of it.
-  if (ghostTrace) {
-    const gpts = gxs.map((v, i) => [X(v), Y(gys[i])]);
-    ctx.save();
-    ctx.globalAlpha = 0.4;
-    ctx.strokeStyle = cssVar("--c-axis");
-    ctx.lineWidth = 1.2;
-    ctx.lineJoin = "round";
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    gpts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
-    if (d.loop) ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (d.loop) {
-    ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = col;
-    ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
-    ctx.closePath(); ctx.fill(); ctx.restore();
-  }
-  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round";
-  ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
-  if (d.loop) ctx.closePath();
-  ctx.stroke();
-
-  if (d.loop) markNodes(ctx, trace, X, Y, d);
-
-  // synced position marker driven by the live engine animation
-  if (d.loop && markerIdx != null && trace[markerIdx]) {
-    const t = trace[markerIdx], mx = X(d.x(t)), my = Y(d.y(t));
-    ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff"; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
-  }
-
-  ctx.fillStyle = cssVar("--c-axis"); ctx.font = "500 9px 'JetBrains Mono', monospace";
-  ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(d.xlab(), px + pw / 2, h - 1);
-  ctx.save(); ctx.translate(11, py + ph / 2); ctx.rotate(-Math.PI / 2);
-  ctx.textBaseline = "top"; ctx.textAlign = "center"; ctx.fillText(d.ylab(), 0, 0); ctx.restore();
+  const pts = (tr) => tr.map((t) => [d.x(t), d.y(t), t.theta_deg]);
+  const near = (deg) => trace.reduce((a, t) => (Math.abs(t.theta_deg - deg) < Math.abs(a.theta_deg - deg) ? t : a));
+  const y = axisOf(d.ylab());
+  window.DASPlot.draw(canvas, {
+    title: d.title, x: axisOf(d.xlab()), y: [{ ...y, zero: !d.loop }], link: "theta", hold: trace[markerIdx]?.theta_deg ?? null,
+    // the previous solve shares the axes, so a smaller loop looks smaller
+    series: [...(ghostTrace ? [{ name: "Before this change", color: "var(--text-3)", prev: true, loop: false, pts: pts(ghostTrace) }] : []),
+      { name: y.label, color: `var(--c-${/^p/.test(kind) ? "pv" : "temp"})`, loop: d.loop, pts: pts(trace) }],
+    points: d.loop ? [[0, "TDC"], [-180, "BDC"]].map(([deg, label]) => ({ x: d.x(near(deg)), y: d.y(near(deg)), label })) : [],
+    marks: d.loop ? [] : [{ x: 0, label: "TDC" }],
+  });
 }
 
 function drawAllDiagrams() {
@@ -950,7 +828,7 @@ function gasExchangeTint(a, Tmin, Tmax) {
 
 function gasTint(tnorm) {
   // steel-blue (cool) -> amber -> bright cream (combustion)
-  const stops = [[74, 92, 120], [217, 130, 74], [255, 216, 150]];
+  const stops = [[74, 92, 120], [212, 138, 90], [255, 216, 150]];
   let a0, a1, f;
   if (tnorm < 0.6) { a0 = stops[0]; a1 = stops[1]; f = tnorm / 0.6; }
   else { a0 = stops[1]; a1 = stops[2]; f = (tnorm - 0.6) / 0.4; }
@@ -1145,7 +1023,7 @@ function drawEngine() {
   const slow = 1 - playbackRate(animTheta);
   if (animPlaying && slow > 0.12) {
     ctx.textAlign = "right";
-    ctx.fillStyle = `rgba(217,130,74,${Math.min(0.72, (slow - 0.12) * 1.25)})`;
+    ctx.fillStyle = `rgba(212, 138, 90,${Math.min(0.72, (slow - 0.12) * 1.25)})`;
     ctx.fillText("slow motion through combustion", w - 12, h - 12);
     ctx.textAlign = "left";
   }
@@ -1448,7 +1326,8 @@ function animFrame(ts) {
     lastStrokeLabel = stroke;
   }
   if (ts - lastLoopDraw > 38 && markerIdx !== lastLoopMarker) {
-    drawAllDiagrams(); lastLoopDraw = ts; lastLoopMarker = markerIdx;
+    window.DASPlot.cursor("theta", lastResult?.trace?.[markerIdx]?.theta_deg ?? null);
+    lastLoopDraw = ts; lastLoopMarker = markerIdx;
   }
   requestAnimationFrame(animFrame);
 }
@@ -1543,63 +1422,20 @@ async function runSweep() {
 
 function drawDyno() {
   const canvas = document.getElementById("dynoCanvas");
-  if (!canvas || !lastSweep || canvas.clientWidth === 0) return;
-  const { ctx, w, h } = scaleCanvas(canvas);
-  ctx.clearRect(0, 0, w, h);
-  const cases = (lastSweep.payload.cases || []).filter((c) => c.success && c.output);
-  const padL = 46, padR = 46, padT = 22, padB = 28;
-  const px = padL, py = padT, pw = w - padL - padR, ph = h - padT - padB;
-  frame(ctx, px, py, pw, ph);
-  if (cases.length < 2) return;
-
-  const xs = cases.map((c) => c.input_value);
-  const power = cases.map((c) => uconv("power", c.output.brake_power_W));
-  const torque = cases.map((c) => uconv("torque", c.output.brake_torque_Nm));
-
-  // Only compare like with like: a sweep of a different parameter has a
-  // different x axis, so ghosting it would draw a curve that means nothing.
-  const gcases = ghostSweep && ghostSweep.param === lastSweep.param
-    ? (ghostSweep.payload.cases || []).filter((c) => c.success && c.output)
-    : [];
-  const gPower = gcases.map((c) => uconv("power", c.output.brake_power_W));
-  const gTorque = gcases.map((c) => uconv("torque", c.output.brake_torque_Nm));
-
-  const xlo = Math.min(...xs), xhi = Math.max(...xs), xspan = xhi - xlo || 1;
-  // Both runs share the axes, so a curve that moved up really did move up.
-  const pHi = Math.max(...power, ...gPower) * 1.08 || 1;
-  const tHi = Math.max(...torque, ...gTorque) * 1.08 || 1;
-  const X = (v) => px + (pw * (v - xlo)) / xspan;
-  const YP = (v) => py + ph - (ph * v) / pHi;
-  const YT = (v) => py + ph - (ph * v) / tHi;
-
-  if (gcases.length > 1) {
-    const gxs = gcases.map((c) => c.input_value);
-    ctx.save();
-    ctx.globalAlpha = 0.38;
-    ctx.setLineDash([4, 4]);
-    plotLine(ctx, gxs.map((v, i) => [X(v), YT(gTorque[i])]), cssVar("--c-torque"), 1.3);
-    plotLine(ctx, gxs.map((v, i) => [X(v), YP(gPower[i])]), cssVar("--c-power"), 1.3);
-    ctx.restore();
-  }
-
-  plotLine(ctx, xs.map((v, i) => [X(v), YT(torque[i])]), cssVar("--c-torque"), 1.9);
-  plotLine(ctx, xs.map((v, i) => [X(v), YP(power[i])]), cssVar("--c-power"), 1.9);
-  cases.forEach((c, i) => {
-    for (const [arr, Yf, col] of [[torque, YT, cssVar("--c-torque")], [power, YP, cssVar("--c-power")]]) {
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(xs[i]), Yf(arr[i]), 2.4, 0, 7); ctx.fill();
-    }
+  if (!canvas) return;
+  const x = lastSweep ? axisOf(SWEEP_LABEL[lastSweep.param]) : { label: "" };
+  const of = (sw, get) => (sw.payload.cases || []).map((c) => [c.input_value, c.success && c.output ? get(c.output) : null]);
+  const P = (o) => uconv("power", o.brake_power_W), T = (o) => uconv("torque", o.brake_torque_Nm);
+  // Only a sweep of the same parameter can be compared: any other has a different x axis.
+  const g = lastSweep && ghostSweep && ghostSweep.param === lastSweep.param ? ghostSweep : null;
+  window.DASPlot.draw(canvas, {
+    title: "Dyno curve", x, y: [{ label: "Power", unit: ulabel("power"), zero: true }, { label: "Torque", unit: ulabel("torque"), zero: true }],
+    empty: "Press Sweep to run this engine across the range.",
+    series: lastSweep ? [
+      { name: "Power", color: "var(--c-power)", dots: true, pts: of(lastSweep, P) }, { name: "Torque", axis: 1, color: "var(--c-torque)", dots: true, pts: of(lastSweep, T) },
+      ...(g ? [{ name: "Power, previous", color: "var(--c-power)", prev: true, pts: of(g, P) }, { name: "Torque, previous", axis: 1, color: "var(--c-torque)", prev: true, pts: of(g, T) }] : []),
+    ] : [],
   });
-  // x ticks
-  ctx.fillStyle = cssVar("--c-axis"); ctx.font = "500 9px 'JetBrains Mono', monospace";
-  ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(fmt(xlo, 0), px, py + ph + 4);
-  ctx.textAlign = "right"; ctx.fillText(fmt(xhi, 0), px + pw, py + ph + 4);
-  ctx.textAlign = "center"; ctx.fillText(SWEEP_LABEL[lastSweep.param], px + pw / 2, py + ph + 4);
-  // legend
-  ctx.font = "500 10px 'JetBrains Mono', monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  ctx.fillStyle = cssVar("--c-power"); ctx.fillRect(px, py - 8, 12, 2);
-  ctx.fillStyle = cssVar("--c-axis"); ctx.fillText(`Power [${ulabel("power")}]`, px + 16, py - 7);
-  ctx.fillStyle = cssVar("--c-torque"); ctx.fillRect(px + 120, py - 8, 12, 2);
-  ctx.fillStyle = cssVar("--c-axis"); ctx.fillText(`Torque [${ulabel("torque")}]`, px + 136, py - 7);
 }
 
 /* ---------- boot ---------- */
@@ -1611,6 +1447,28 @@ function open3d() {
   const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   window.location.href = `/piston/3d/#e=${b64}`;
 }
+
+/* What the workspace shell reads and writes: every control by its solver key, plus the builder's layout, cam and head. */
+window.PistonLab = {
+  getState: () => ({
+    values: Object.fromEntries([...document.querySelectorAll("[data-key]")].map((el) => [el.dataset.key, el.value])),
+    extras: builderExtras,
+  }),
+  setState: (s) => {
+    for (const el of document.querySelectorAll("[data-key]")) if (s.values?.[el.dataset.key] != null) el.value = s.values[el.dataset.key];
+    builderExtras = s.extras ?? null;
+    const card = document.getElementById("configCard");
+    if (card && !builderExtras) card.hidden = true;
+    document.querySelectorAll(".preset").forEach((b) => b.classList.remove("is-active"));
+    updateReadouts();
+    syncEngineType();
+    return solve();
+  },
+  result: () => lastResult,
+  input: readInputs,
+  setMode,
+  units: () => unit,
+};
 
 export function startPiston() {
   buildMetricCards();

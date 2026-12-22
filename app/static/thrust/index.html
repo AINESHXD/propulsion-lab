@@ -9,13 +9,17 @@
     <link rel="canonical" href="https://daslabs.uk/thrust/" />
     <!-- In development: kept out of search until launch (THRUSTLAB_PLAN.md, phase 6) -->
     <meta name="robots" content="noindex" />
-    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20261222-vp" />
+    <link rel="stylesheet" href="/lab/thrust/thrust.css?v=20270102" />
+    <!-- The workspace shell builds the page's layout; hold the first paint until it has, for four seconds at most. -->
+    <script>document.documentElement.classList.add("wk-boot");setTimeout(function(){document.documentElement.classList.remove("wk-boot")},4000);</script>
+    <link rel="stylesheet" href="/lab/ds/workspace.css?v=1" />
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/lab/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
   </head>
   <body>
+    <div class="wk-splash" aria-hidden="true">Opening the workspace</div>
     <div class="boot-screen" aria-hidden="true">
       <div class="boot-logo">
         <img class="boot-logo-img" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" width="822" height="116"
@@ -436,13 +440,17 @@
     </footer>
 
     <script src="/lab/thrust/cfd.js?v=20261201-st" defer></script>
-    <script src="/lab/model-status.js?v=20261218"></script>
-    <script src="/lab/thrust/thrust.js?v=20261222-vp" defer></script>
+    <script src="/lab/ds/plot.js?v=1"></script>
+    <script src="/lab/model-status.js?v=20270102"></script>
+    <script src="/lab/thrust/thrust.js?v=20270102" defer></script>
     <script src="/lab/thrust/nozzle-cfd.js?v=20261201-st2" defer></script>
-    <script src="/lab/thrust/solid.js?v=20261221-eb" defer></script>
-    <script src="/lab/thrust/hybrid.js?v=20261218-ms" defer></script>
+    <script src="/lab/thrust/solid.js?v=20270102" defer></script>
+    <script src="/lab/thrust/hybrid.js?v=20270102" defer></script>
     <script src="/lab/thrust/plume.js?v=20261201-gl3" defer></script>
-    <script src="/lab/thrust/electric.js?v=20261218-ms" defer></script>
-    <script src="/lab/workstation.js?v=20261222c" defer></script>
+    <script src="/lab/thrust/electric.js?v=20270102" defer></script>
+    <script src="/lab/workstation.js?v=20270102" defer></script>
+    <script src="/lab/ds/workspace.js?v=1" defer></script>
+    <script src="/lab/ds/fields.js?v=1" defer></script>
+    <script src="/lab/ds/lab-thrust.js?v=1" defer></script>
   </body>
 </html>

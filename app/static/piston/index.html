@@ -23,7 +23,10 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PistonLab","url":"https://daslabs.uk/piston/","description":"Free piston engine simulator: a crank-angle cycle with two-zone combustion, turbocharging, knock limits, a live P-V loop and dyno curves, for petrol and diesel engines.","applicationCategory":"EducationalApplication","operatingSystem":"Any (runs in a web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"creator":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]},"featureList":["Crank-angle resolved four-stroke and two-stroke cycle","Two-zone Wiebe combustion and Woschni heat transfer","Turbocharging, knock and smoke limits","Live P-V loop and dyno curves","3D engine viewer driven by the solver"]}</script>
-    <link rel="stylesheet" href="/lab/piston/piston.css?v=20261222-vp" />
+    <link rel="stylesheet" href="/lab/piston/piston.css?v=20270102" />
+    <!-- The workspace shell builds the page's layout; hold the first paint until it has, for four seconds at most. -->
+    <script>document.documentElement.classList.add("wk-boot");setTimeout(function(){document.documentElement.classList.remove("wk-boot")},4000);</script>
+    <link rel="stylesheet" href="/lab/ds/workspace.css?v=1" />
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
@@ -31,6 +34,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
   </head>
   <body>
+    <div class="wk-splash" aria-hidden="true">Opening the workspace</div>
     <!-- ============================================
          BOOT SCREEN  (~1s DAS LABS intro)
          ============================================ -->
@@ -488,12 +492,16 @@
       </div>
     </div>
 
-    <script src="/lab/model-status.js?v=20261218"></script>
+    <script src="/lab/ds/plot.js?v=1"></script>
+    <script src="/lab/model-status.js?v=20270102"></script>
     <script type="module">
-      import { startPiston } from "/lab/piston/piston.js?v=20261222-vp";
+      import { startPiston } from "/lab/piston/piston.js?v=20270102";
       startPiston();
     </script>
-    <script src="/lab/piston/piston-tour.js?v=20261222-vp" defer></script>
-    <script src="/lab/workstation.js?v=20261222c" defer></script>
+    <script src="/lab/piston/piston-tour.js?v=20270102" defer></script>
+    <script src="/lab/workstation.js?v=20270102" defer></script>
+    <script src="/lab/ds/workspace.js?v=1" defer></script>
+    <script src="/lab/ds/fields.js?v=1" defer></script>
+    <script src="/lab/ds/lab-piston.js?v=1" defer></script>
   </body>
 </html>

@@ -90,6 +90,23 @@
   }
   function nozzleEdited() { solve(); }
 
+  const IDS = ["sProp", "sKind", "sN", "sOD", "sL", "sCore", "sPts", "sTip", "sVal", "sDt", "sEps", "sAlt"];
+  (window.ThrustState ??= {}).solid = {
+    get: () => ({ f: Object.fromEntries(IDS.map((id) => [id, $(id).value])), inhibit: $("sInh").checked, segments: segs, preset: presetId }),
+    set: (s) => {
+      IDS.forEach((id) => { if (s.f[id] != null) $(id).value = s.f[id]; });
+      $("sInh").checked = !!s.inhibit;
+      presetId = presets.some((p) => p.id === s.preset) ? s.preset : null;
+      segs = presetId && Array.isArray(s.segments) ? s.segments.map((x) => ({ ...x })) : null;
+      $("sGrainTag").textContent = segs ? "Grain from the preset" : "Uniform stack";
+      mark(); showKind(); solve();
+    },
+    result: () => last && last.r, input: () => last && last.b,
+    name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom solid motor", preset: () => presetId,
+  };
+  window.ThrustState.family = () => family;
+  window.ThrustState.setFamily = setFamily;
+
   function solve() {
     $("sAltv").textContent = +$("sAlt").value >= 100 ? "vacuum" : `${fmt(+$("sAlt").value, 1)} km`;
     clearTimeout(timer);
@@ -103,6 +120,7 @@
       last = { r, b: body() };
       $("sWarn").innerHTML = r.warnings.map((w) => `<div class="limit"><b>Note</b><span>${esc(w)}</span></div>`).join("");
       render();
+      window.dispatchEvent(new CustomEvent("das:solved"));
     } catch (e) {
       if (e.name === "AbortError") return;
       $("sWarn").innerHTML = `<div class="limit warning"><b>Error</b><span>${esc(e.message)}</span></div>`;
@@ -171,25 +189,13 @@
 
   // a two-axis line chart: thrust on the left, chamber pressure on the right
   function chart() {
-    const box = $("sChart"), W = box.clientWidth, H = box.clientHeight;
-    if (!W) return;
-    const r = last.r, c = r.curve, m = { l: 52, r: 52, t: 16, b: 30 };
-    const tr = r.transient && r.transient.solved ? r.transient : null;
-    const T = Math.max(r.burn_time_s, tr ? tr.end_time_s : 0) * 1.04 || 1, Fm = r.peak_thrust_N * 1.12 || 1, Pm = r.peak_pressure_Pa * 1.12 || 1;
-    const X = (v) => m.l + (v / T) * (W - m.l - m.r), YF = (v) => H - m.b - (v / Fm) * (H - m.t - m.b), YP = (v) => H - m.b - (v / Pm) * (H - m.t - m.b);
+    const r = last.r, tr = r.transient && r.transient.solved ? r.transient : null;
     const [, fu] = force(r.peak_thrust_N), fk = fu === "MN" ? 1e6 : fu === "kN" ? 1e3 : 1;
-    let g = "";
-    for (let k = 0; k <= 4; k++) {
-      const f = (Fm / 1.12) * k / 4, p = (Pm / 1.12) * k / 4;
-      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${YF(f)}" y2="${YF(f)}" stroke="var(--c-grid)"/><text x="${m.l - 8}" y="${YF(f) + 3}" text-anchor="end">${fmt(f / fk, fk > 1 ? 1 : 0)}</text><text x="${W - m.r + 8}" y="${YP(p) + 3}">${fmt(p / 1e6, 1)}</text>`;
-    }
-    for (let k = 0; k <= 5; k++) { const v = (T / 1.04) * k / 5; g += `<text x="${X(v)}" y="${H - m.b + 17}" text-anchor="middle">${fmt(v, v < 10 ? 1 : 0)}</text>`; }
-    g += `<text x="${m.l}" y="${m.t - 4}">THRUST, ${fu.toUpperCase()}</text><text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" fill="var(--c-torque)">PRESSURE, MPA</text><text x="${W - m.r}" y="${H - 1}" text-anchor="end">TIME, S</text>`;
-    const line = (key, Y, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${c.map((q) => `${X(q.time_s).toFixed(1)},${Y(q[key]).toFixed(1)}`).join(" ")}"/>`;
-    g += line("chamber_pressure_Pa", YP, "var(--c-torque)", 1.3) + line("thrust_N", YF, "var(--accent)", 1.8);
-    if (tr) g += `<polyline fill="none" stroke="var(--text)" stroke-width="1.1" stroke-dasharray="4 3" opacity="0.8" points="${tr.curve.map((q) => `${X(q.time_s).toFixed(1)},${YF(q.thrust_N).toFixed(1)}`).join(" ")}"/>`;
-    g += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line-emphasis)" stroke-dasharray="2 4"/>`;
-    box.innerHTML = `<svg>${g}</svg>`;
+    window.DASPlot.draw($("sChart"), { title: "Thrust and chamber pressure", x: { label: "Time", unit: "s" },
+      y: [{ label: "Thrust", unit: fu, zero: true }, { label: "Chamber pressure", unit: "MPa", zero: true }],
+      series: [{ name: "Thrust", color: "var(--accent)", pts: r.curve.map((q) => [q.time_s, q.thrust_N / fk]) },
+        { name: "Chamber pressure", axis: 1, color: "var(--c-torque)", pts: r.curve.map((q) => [q.time_s, q.chamber_pressure_Pa / 1e6]) },
+        ...(tr ? [{ name: "Thrust with the chamber filling and emptying", color: "var(--text)", dash: "4 3", pts: tr.curve.map((q) => [q.time_s, q.thrust_N / fk]) }] : [])] });
   }
 
   function draw() { if (!last) return; chart(); }

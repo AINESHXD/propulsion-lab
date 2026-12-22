@@ -17,6 +17,7 @@ _PISTON = _ROOT / "app" / "static" / "piston"
 _HTML = (_PISTON / "index.html").read_text(encoding="utf-8")
 _TOUR = (_PISTON / "piston-tour.js").read_text(encoding="utf-8")
 _CONSOLE = (_PISTON / "piston.js").read_text(encoding="utf-8")
+_PLOT = (Path(__file__).resolve().parents[1] / "app/static/ds/plot.js").read_text(encoding="utf-8")
 # Both tours share a lineage, so a positioning fix belongs in both.
 _PL_TOUR = (_ROOT / "app" / "static" / "tour.js").read_text(encoding="utf-8")
 _BOTH_TOURS = {"piston-tour.js": _TOUR, "tour.js": _PL_TOUR}
@@ -63,8 +64,8 @@ def test_the_tour_replays_and_remembers() -> None:
 
 
 def test_the_tour_wears_pistonlab_orange_not_propulsionlab_blue() -> None:
-    assert "#d9824a" in _TOUR
-    assert "#7ba7eb" not in _TOUR
+    assert "#d48a5a" in _TOUR
+    assert "#8cb8e8" not in _TOUR
 
 
 # --------------------------------------------------------------------------- #
@@ -122,18 +123,19 @@ def test_the_ghost_is_captured_before_the_edit_not_after() -> None:
 def test_the_ghost_shares_the_axes_with_the_live_loop() -> None:
     # This is the whole point: two loops on one scale. If the ghost were scaled
     # to itself, a change in size would be invisible.
-    assert "Math.min(...xs, ...gxs)" in _CONSOLE
-    assert "Math.max(...xs, ...gxs)" in _CONSOLE
-    assert "Math.min(...ys, ...gys)" in _CONSOLE
-    assert "Math.max(...ys, ...gys)" in _CONSOLE
+    # The console passes the ghost as one more series of the same chart, and the shared
+    # chart fits each axis over every curve on it, so neither can have a scale of its own.
+    assert 'name: "Before this change"' in _CONSOLE and "pts: pts(ghostTrace)" in _CONSOLE
+    assert "pool.filter((q) => (q.axis ?? 0) === i)" in _PLOT
+    assert "const xs = pool.flatMap(" in _PLOT
 
 
 def test_the_dyno_only_ghosts_a_comparable_sweep() -> None:
     # A sweep of a different parameter has a different x axis, so ghosting it
     # would draw a curve that means nothing.
     assert "ghostSweep.param === lastSweep.param" in _CONSOLE
-    assert "Math.max(...power, ...gPower)" in _CONSOLE
-    assert "Math.max(...torque, ...gTorque)" in _CONSOLE
+    assert 'name: "Power, previous"' in _CONSOLE
+    assert 'name: "Torque, previous", axis: 1' in _CONSOLE
 
 
 def test_the_faint_line_explains_itself() -> None:

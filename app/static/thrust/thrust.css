@@ -10,55 +10,22 @@
    swapped for ThrustLab's violet.
    ============================================================= */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("/lab/ds/tokens.css?v=1");
 
 :root {
-  /* surfaces */
-  --bg:          #08090b;
-  --surface:     #0d0e11;
-  --surface-2:   #131418;
-  --surface-3:   #191b20;
-  --surface-4:   #20232a;
-
-  /* hairlines */
-  --line:          rgba(255, 255, 255, 0.06);
-  --line-strong:   rgba(255, 255, 255, 0.10);
-  --line-emphasis: rgba(255, 255, 255, 0.18);
-
-  /* ink */
-  --text:        #f4f4f5;
-  --text-2:      rgba(244, 244, 245, 0.62);
-  --text-3:      rgba(244, 244, 245, 0.42);
-  --text-4:      rgba(244, 244, 245, 0.26);
-
   /* accent (used sparingly) — PropulsionLab's blue, one hue over */
-  --accent:        #a78bfa;
-  --accent-strong: #c4b5fd;
-  --accent-soft:   rgba(167, 139, 250, 0.10);
-  --accent-line:   rgba(167, 139, 250, 0.32);
+  --accent:        #b39ae8;
+  --accent-strong: #cdbdf2;
+  --accent-soft:   rgba(179, 154, 232, 0.10);
+  --accent-line:   rgba(179, 154, 232, 0.32);
 
   /* chart palette — muted, premium */
-  --c-pv:     #a78bfa;   /* P–V loop / pressure — the accent line */
+  --c-pv:     #b39ae8;   /* P–V loop / pressure — the accent line */
   --c-temp:   #7fb4ff;   /* temperature */
-  --c-power:  #a78bfa;   /* power */
+  --c-power:  #b39ae8;   /* power */
   --c-torque: #94a3b8;   /* torque — cool slate, for contrast */
   --c-grid:   rgba(255, 255, 255, 0.07);
   --c-axis:   rgba(244, 244, 245, 0.42);
-
-  /* status: only for engineering conditions. The warning yellow and the red sit well away from every lab's accent
-     (ice blue, copper, violet), and each message also carries a sign (see .warnings, .limit), never colour alone. */
-  --ok:    #84cc8a;
-  --warn:  #f2c744;
-  --err:   #ff6b62;
-
-  /* typography */
-  --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, "Cascadia Mono", "Menlo", monospace;
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
-
-  /* motion */
-  --ease-soft: cubic-bezier(0.32, 0.72, 0.0, 1.0);
-  --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
   font-family: var(--font-sans);
@@ -1096,7 +1063,7 @@ canvas { display: block; width: 100%; }
   background: var(--surface-2);
 }
 .ebar-seg { height: 100%; min-width: 1px; transition: flex-grow 360ms var(--ease-soft); }
-.ebar-seg.work    { background: #a78bfa; }
+.ebar-seg.work    { background: #b39ae8; }
 .ebar-seg.wall    { background: #7fb4ff; }
 .ebar-seg.exhaust { background: #4b5468; }
 .ebar-legend {
@@ -1339,7 +1306,7 @@ canvas { display: block; width: 100%; }
 }
 .primary-button.build-cta:hover:not(:disabled) {
   background: var(--surface);
-  border-color: rgba(167, 139, 250, 0.5);
+  border-color: rgba(179, 154, 232, 0.5);
 }
 
 /* =========================================================
@@ -2021,8 +1988,6 @@ canvas { display: block; width: 100%; }
 .text-link:hover { color: var(--text); }
 
 .tchart { position: relative; height: 280px; }
-.tchart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tchart text { font: 10px var(--font-mono); fill: var(--text-3); letter-spacing: 0.02em; }
 .tchart:empty::before { content: "Solving…"; position: absolute; inset: 0; display: grid; place-items: center; font: 11px var(--font-mono); color: var(--text-4); }
 
 .state-table td.l, .state-table th.l { text-align: left; }

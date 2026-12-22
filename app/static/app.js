@@ -285,13 +285,13 @@ const palette = {
   // "wanted down") for TSFC. The transient chart already uses #f0883e for
   // thrust, so this keeps the vocabulary consistent across the whole console.
   thrust:      "#f0883e",
-  tsfc:        "#7ba7eb",
+  tsfc:        "#8cb8e8",
   temperature: "#d97757",
-  pressure:    "#7ba7eb",
+  pressure:    "#8cb8e8",
   efficiency:  "#94a3b8",
   prop:        "#a1a1aa",
   overall:     "#71717a",
-  accent:      "#7ba7eb",
+  accent:      "#8cb8e8",
 };
 
 const thermoReference = {
@@ -314,7 +314,7 @@ function effPct(result, key) {
 }
 
 function numberFormat(value, digits = 2) {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) return ", ";
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return "n/a";
   return Number(value).toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
@@ -439,7 +439,6 @@ function canvasScale(canvas) {
   return { context: ctx, width, height };
 }
 
-function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
 /* FastAPI returns request-validation failures as an ARRAY of error objects
  * under `detail` (Pydantic), while the solver's own 400s return a plain
@@ -484,55 +483,13 @@ async function postJson(url, body) {
 }
 
 /* ------------------------------------------------------------ *
- *  5. CALM HERO STAT COUNTERS                                   *
+ *  5. METRICS                                                   *
+ *  A number appears as the solver returned it. It never counts  *
+ *  up through values nobody calculated.                         *
  * ------------------------------------------------------------ */
 
-function animateHeroCounters() {
-  document.querySelectorAll("[data-counter]").forEach((node) => {
-    const target = Number(node.dataset.counter || 0);
-    if (!Number.isFinite(target)) return;
-    const unitNode = node.querySelector(".hero-stat-unit");
-    const unitMarkup = unitNode ? unitNode.outerHTML : "";
-    const start = performance.now();
-    const duration = 900;
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const value = Math.round(easeOutCubic(t) * target);
-      node.innerHTML = `${value}${unitMarkup}`;
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-}
-
-/* ------------------------------------------------------------ *
- *  6. METRIC COUNT-UP (subtle)                                  *
- * ------------------------------------------------------------ */
-
-const metricFromValue = new WeakMap();
-
-function animateMetric(node, finalText, finalNumber) {
-  if (!node) return;
-  if (finalNumber === null || finalNumber === undefined || Number.isNaN(finalNumber)) {
-    node.textContent = finalText;
-    metricFromValue.delete(node);
-    return;
-  }
-  const prev = metricFromValue.get(node);
-  const start = (prev === undefined || Number.isNaN(prev)) ? finalNumber * 0.7 : prev;
-  metricFromValue.set(node, finalNumber);
-  const t0 = performance.now();
-  const duration = 340;
-  const formatter = (v) =>
-    finalText.replace(/[\d.,−-]+/, () => numberFormat(v, finalText.includes(".") ? 2 : 1));
-  const step = (now) => {
-    const t = Math.min(1, (now - t0) / duration);
-    const v = start + (finalNumber - start) * easeOutCubic(t);
-    node.textContent = formatter(v);
-    if (t < 1) requestAnimationFrame(step);
-    else node.textContent = finalText;
-  };
-  requestAnimationFrame(step);
+function animateMetric(node, finalText) {
+  if (node) node.textContent = finalText;
 }
 
 /* ------------------------------------------------------------ *
@@ -714,6 +671,19 @@ async function applySharedState(state) {
   }
   return true;
 }
+
+/* What the workspace shell reads and writes: the inputs, the last result, the picked station. */
+window.PropulsionLab = {
+  getState: buildShareState,
+  setState: applySharedState,
+  engine: () => selectedEngine,
+  label: () => engineLabels[selectedEngine],
+  result: () => lastResult,
+  input: () => (selectedEngine === "turbojet" ? readFormInput() : readAdvancedInput()),
+  station: () => activeStation,
+  setStation: (n) => setActiveStation(n),
+  units: () => unitSystem,
+};
 
 /* Public hook for the case-studies tab. Jumps to the Cycle tab, selects an
  * engine family (e.g. "turbofan"), overrides its design-point inputs with a
@@ -924,6 +894,9 @@ function setActiveStation(stationNumber) {
   updateStationInspector(next);
   syncStationHighlights();
   drawEngineCrossSection();
+  const picked = stationByNumber(next);
+  window.DASPlot.cursor("station", next);
+  window.dispatchEvent(new CustomEvent("das:station", { detail: { station: next, name: picked ? `Station ${next}, ${picked.name}` : "" } }));
 }
 
 /* ------------------------------------------------------------ *
@@ -975,7 +948,7 @@ function fillStationTable(tableBody, stationTable) {
       unum("temp", station.stagnation_temperature_K, 1),
       unum("press", station.stagnation_pressure_Pa / 1000, 1),
       unum("temp", station.static_temperature_K, 1),
-      station.static_pressure_Pa ? unum("press", station.static_pressure_Pa / 1000, 1) : ", ",
+      station.static_pressure_Pa ? unum("press", station.static_pressure_Pa / 1000, 1) : "n/a",
       numberFormat(station.mach, 2),
       unum("vel", station.velocity_m_s, 1),
       (station.notes || []).join("; "),
@@ -1302,51 +1275,6 @@ function drawChartFrame(ctx, x, y, w, h) {
  *  18. CHART HELPERS                                             *
  * ------------------------------------------------------------ */
 
-function drawSeriesLine(ctx, points, color, lineWidth = 1.5, dash = null) {
-  ctx.beginPath();
-  points.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  if (dash) ctx.setLineDash(dash);
-  ctx.stroke();
-  if (dash) ctx.setLineDash([]);   // restore solid for the next caller
-}
-
-function drawSeriesAreaFill(ctx, points, baseY, color) {
-  if (points.length < 2) return;
-  ctx.beginPath();
-  points.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
-  ctx.lineTo(points[points.length - 1][0], baseY);
-  ctx.lineTo(points[0][0], baseY);
-  ctx.closePath();
-  // very subtle 3% fill
-  ctx.fillStyle = color + "10";  // ~6% alpha
-  ctx.fill();
-}
-
-function drawSeriesDots(ctx, points, color, shape = "circle") {
-  for (const [px, py] of points) {
-    ctx.beginPath();
-    if (shape === "diamond") {
-      // small upright diamond, same outer footprint as the circle marker
-      const r = 3;
-      ctx.moveTo(px, py - r);
-      ctx.lineTo(px + r, py);
-      ctx.lineTo(px, py + r);
-      ctx.lineTo(px - r, py);
-      ctx.closePath();
-    } else {
-      ctx.arc(px, py, 2.4, 0, Math.PI * 2);
-    }
-    ctx.fillStyle = palette.surface;
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-}
 
 function drawSeriesLabel(ctx, text, x, y, color) {
   ctx.fillStyle = color;
@@ -1370,18 +1298,7 @@ const prefersReducedMotion = window.matchMedia
  * final frame immediately.
  */
 function animateStationChart(result, targetCanvas = stationCanvas) {
-  if (prefersReducedMotion) {
-    drawStationChart(result, targetCanvas, 1);
-    return;
-  }
-  const t0 = performance.now();
-  const duration = 520;
-  const step = (now) => {
-    const t = Math.min(1, (now - t0) / duration);
-    drawStationChart(result, targetCanvas, easeOutCubic(t));
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  drawStationChart(result, targetCanvas);
 }
 
 /* Order stations by physical flow position, not raw number, so charts read
@@ -1433,74 +1350,27 @@ function interpolateProcess(points, mode) {
   return out;
 }
 
-function drawStationChart(result, targetCanvas = stationCanvas, progress = 1) {
-  const { context: ctx, width, height } = canvasScale(targetCanvas);
+/* Charts that run through the engine share one cursor, keyed by station number. */
+function stationSpec(result) {
   const stations = Object.values(result.station_table).sort(byFlowOrder);
-  ctx.clearRect(0, 0, width, height);
+  return {
+    stations,
+    x: { label: "Station", cats: stations.map((s) => String(s.station)) },
+    pts: (get) => stations.map((s, i) => [i, get(s), Number(s.station)]),
+    link: "station", hold: activeStation, onPick: setActiveStation,
+  };
+}
 
-  const pad = 40;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  // Convert into the active unit system before plotting; the chart frame, axis
-  // labels and range hints all carry the converted unit.
-  const tempConv = (K) => unitConvert("temp", K);
-  const pressConv = (Pa) => unitConvert("press", Pa / 1000);   // press unit is kPa-based
-  const tempUnit = unitLabel("temp");
-  const pressUnit = unitLabel("press");
-
-  const maxTemp = Math.max(...stations.map((s) => tempConv(s.stagnation_temperature_K)));
-  const maxPress = Math.max(...stations.map((s) => pressConv(s.stagnation_pressure_Pa)));
-
-  function point(i, value, max) {
-    return [
-      pad + (plotW * i) / Math.max(1, stations.length - 1),
-      pad + plotH - (plotH * value) / max,
-    ];
-  }
-
-  const tempPoints = stations.map((s, i) => point(i, tempConv(s.stagnation_temperature_K), maxTemp));
-  const pressPoints = stations.map((s, i) => point(i, pressConv(s.stagnation_pressure_Pa), maxPress));
-
-  // Progressive left-to-right reveal: clip the series to a rectangle whose
-  // width grows with `progress`. The frame, axis numbers, and labels are drawn
-  // unclipped so they stay stable while the traces draw in like an
-  // oscilloscope sweep.
-  ctx.save();
-  if (progress < 1) {
-    ctx.beginPath();
-    ctx.rect(pad, pad - 6, plotW * progress, plotH + 12);
-    ctx.clip();
-  }
-  drawSeriesAreaFill(ctx, tempPoints, pad + plotH, palette.temperature);
-  drawSeriesAreaFill(ctx, pressPoints, pad + plotH, palette.pressure);
-  drawSeriesLine(ctx, tempPoints, palette.temperature);
-  drawSeriesLine(ctx, pressPoints, palette.pressure);
-  drawSeriesDots(ctx, tempPoints, palette.temperature);
-  drawSeriesDots(ctx, pressPoints, palette.pressure);
-  ctx.restore();
-
-  drawSeriesLabel(ctx, `Tt  [${tempUnit}]`, pad + 4, pad - 14, palette.temperature);
-  drawSeriesLabel(ctx, `Pt  [${pressUnit}]`, pad + 80, pad - 14, palette.pressure);
-
-  // x-axis: station numbers
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10.5px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.textAlign = "center";
-  stations.forEach((s, i) => {
-    const xx = pad + (plotW * i) / Math.max(1, stations.length - 1);
-    ctx.fillText(String(s.station), xx, height - 16);
+function drawStationChart(result, targetCanvas = stationCanvas) {
+  const q = stationSpec(result);
+  window.DASPlot.draw(targetCanvas, {
+    title: "Stagnation state through the engine", x: q.x, link: q.link, hold: q.hold, onPick: q.onPick,
+    y: [{ label: "Stagnation temperature", unit: unitLabel("temp"), zero: true }, { label: "Stagnation pressure", unit: unitLabel("press"), zero: true }],
+    series: [
+      { name: "Temperature", color: palette.temperature, dots: true, pts: q.pts((s) => unitConvert("temp", s.stagnation_temperature_K)) },
+      { name: "Pressure", axis: 1, color: palette.pressure, dots: true, dash: "6 4", pts: q.pts((s) => unitConvert("press", s.stagnation_pressure_Pa / 1000)) },
+    ],
   });
-  ctx.textAlign = "left";
-
-  // range hints
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(`max Tt ${numberFormat(maxTemp, 0)} ${tempUnit}`, pad + 4, height - 2);
-  ctx.textAlign = "right";
-  ctx.fillText(`max Pt ${numberFormat(maxPress, 0)} ${pressUnit}`, width - pad - 4, height - 2);
-  ctx.textAlign = "left";
 }
 
 /* ------------------------------------------------------------ *
@@ -1508,63 +1378,21 @@ function drawStationChart(result, targetCanvas = stationCanvas, progress = 1) {
  * ------------------------------------------------------------ */
 
 function drawSweepChart(payload) {
-  const { context: ctx, width, height } = canvasScale(sweepCanvas);
-  ctx.clearRect(0, 0, width, height);
-  const successes = payload.cases.filter((e) => e.success && e.output);
+  sweepPlot(sweepCanvas, payload, $("#sweepParameter").selectedOptions[0]?.textContent || payload.sweep_parameter);
+}
 
-  const pad = 48;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  if (!successes.length) {
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 12px 'Inter', system-ui";
-    ctx.fillText("No successful sweep cases", pad + 8, pad + 22);
-    return;
-  }
-
-  // Convert both series to active units so the axes match the rest of the deck.
-  const thrustUnit = unitLabel("thrust");
-  const tsfcUnit = unitLabel("tsfc");
-  const thrustConv = (v) => unitConvert("thrust", v);
-  const tsfcConv = (v) => unitConvert("tsfc", v);
-
-  const maxThrust = Math.max(...successes.map((e) => thrustConv(e.output.thrust_kN)));
-  const maxTsfc = Math.max(...successes.map((e) => tsfcConv(e.output.TSFC_kg_per_kN_hr)));
-
-  function pts(getter, max) {
-    return successes.map((entry, i) => [
-      pad + (plotW * i) / Math.max(1, successes.length - 1),
-      pad + plotH - (plotH * getter(entry.output)) / max,
-    ]);
-  }
-
-  const thrustPts = pts((o) => thrustConv(o.thrust_kN), maxThrust);
-  const tsfcPts = pts((o) => tsfcConv(o.TSFC_kg_per_kN_hr), maxTsfc);
-
-  // Thrust: amber, solid line, round markers, light area fill.
-  // TSFC:   blue,  dashed line, diamond markers, no fill — so the curves are
-  // distinguishable on color, line style and marker shape together.
-  drawSeriesAreaFill(ctx, thrustPts, pad + plotH, palette.thrust);
-  drawSeriesLine(ctx, thrustPts, palette.thrust);
-  drawSeriesLine(ctx, tsfcPts, palette.tsfc, 1.5, [6, 4]);
-  drawSeriesDots(ctx, thrustPts, palette.thrust);
-  drawSeriesDots(ctx, tsfcPts, palette.tsfc, "diamond");
-
-  // Legend with shape-bearing glyphs (─ thrust, ⋯ TSFC) so the line-style cue
-  // is visible in the labels too, not only on the traces.
-  drawSeriesLabel(ctx, `── ● Thrust  [${thrustUnit}]`, pad + 4, pad - 14, palette.thrust);
-  drawSeriesLabel(ctx, `─ ─ ◆ TSFC  [${tsfcUnit}]`, pad + 160, pad - 14, palette.tsfc);
-
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10.5px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.textAlign = "center";
-  successes.forEach((entry, i) => {
-    const xx = pad + (plotW * i) / Math.max(1, successes.length - 1);
-    ctx.fillText(numberFormat(entry.input_value, 1), xx, height - 16);
+/* A failed case stays in the list as a gap, so the curve never runs across a point the solver could not reach. */
+function sweepPlot(canvas, payload, xLabel) {
+  const of = (get) => payload.cases.map((c) => [c.input_value, c.success && c.output ? get(c.output) : null]).sort((a, b) => a[0] - b[0]);
+  const [, label, unit] = /^(.*?)\s*[[(]([^\])]+)[\])]\s*$/.exec(xLabel) || [null, xLabel, ""];
+  window.DASPlot.draw(canvas, {
+    title: "Thrust and TSFC across the sweep", x: { label, unit }, empty: "No case in this sweep solved.",
+    y: [{ label: "Thrust", unit: unitLabel("thrust") }, { label: "TSFC", unit: unitLabel("tsfc") }],
+    series: [
+      { name: "Thrust", color: palette.thrust, dots: true, pts: of((o) => unitConvert("thrust", o.thrust_kN)) },
+      { name: "TSFC", axis: 1, color: palette.tsfc, dash: "6 4", dots: true, pts: of((o) => unitConvert("tsfc", o.TSFC_kg_per_kN_hr)) },
+    ],
   });
-  ctx.textAlign = "left";
 }
 
 /* ------------------------------------------------------------ *
@@ -1572,99 +1400,15 @@ function drawSweepChart(payload) {
  * ------------------------------------------------------------ */
 
 function drawPlaceholder(canvas, message) {
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 40;
-  drawChartFrame(ctx, pad, pad, width - pad * 2, height - pad * 2);
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 12px 'Inter', system-ui";
-  ctx.fillText(message, pad + 8, pad + 22);
+  window.DASPlot.draw(canvas, { title: message, x: { label: "" }, y: [{ label: "" }], series: [], empty: message });
 }
 
-function drawLineGraph(canvas, labels, values, color, unitLabel, xLabel = "Station") {
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  if (!values.length) { drawPlaceholder(canvas, "No graph data yet"); return; }
 
-  const pad = 44;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  const minValue = Math.min(...values);
-  const maxValue = Math.max(...values);
-  const span = Math.max(1e-9, maxValue - minValue);
-
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(numberFormat(maxValue, 1), 8, pad + 4);
-  ctx.fillText(numberFormat(minValue, 1), 8, pad + plotH);
-
-  const pts = values.map((v, i) => [
-    pad + (plotW * i) / Math.max(1, values.length - 1),
-    pad + plotH - (plotH * (v - minValue)) / span,
-  ]);
-
-  drawSeriesAreaFill(ctx, pts, pad + plotH, color);
-  drawSeriesLine(ctx, pts, color);
-  drawSeriesDots(ctx, pts, color);
-
-  drawSeriesLabel(ctx, unitLabel, pad + 4, pad - 14, color);
-
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10.5px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.textAlign = "center";
-  labels.forEach((label, i) => {
-    const xx = pad + (plotW * i) / Math.max(1, labels.length - 1);
-    ctx.fillText(String(label), xx, height - 16);
+function drawBarGraph(canvas, title, labels, values, colors, unit, max) {
+  window.DASPlot.draw(canvas, {
+    title, x: { label: "", cats: labels }, y: [{ label: title, unit, zero: true, max }],
+    series: [{ name: title, bars: true, color: colors[0], colors, pts: values.map((v, i) => [i, v]) }],
   });
-  ctx.font = "500 10px 'Inter', system-ui";
-  ctx.fillText(xLabel, pad + plotW / 2, height - 2);
-  ctx.textAlign = "left";
-}
-
-function drawBarGraph(canvas, labels, values, colors, unitLabel, fixedMaxValue = null) {
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 44;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  // Headroom (×1.18) so the tallest bar never reaches the top, its value label
-  // is drawn above the bar on the dark background, not buried inside it.
-  const maxValue = fixedMaxValue || Math.max(1e-9, ...values.map((v) => Math.abs(v))) * 1.18;
-  const slot = plotW / Math.max(1, values.length);
-  const barWidth = Math.max(28, slot - 32);
-
-  if (fixedMaxValue) {
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace";
-    ctx.fillText(String(fixedMaxValue), 8, pad + 4);
-    ctx.fillText("0", 18, pad + plotH);
-  }
-
-  values.forEach((value, i) => {
-    const x = pad + i * slot + (slot - barWidth) / 2;
-    const barHeight = (Math.min(Math.abs(value), maxValue) / maxValue) * plotH;
-    const y = pad + plotH - barHeight;
-    const color = colors[i % colors.length];
-
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, barWidth, barHeight);
-
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 11px 'Inter', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(labels[i], x + barWidth / 2, height - 16);
-
-    ctx.fillStyle = palette.ink;
-    ctx.font = "500 11px 'JetBrains Mono', ui-monospace, monospace";
-    ctx.fillText(numberFormat(value, 1), x + barWidth / 2, Math.max(pad + 12, y - 8));
-  });
-  ctx.textAlign = "left";
-
-  drawSeriesLabel(ctx, unitLabel, pad + 4, pad - 14, palette.text);
 }
 
 /* Stagnation-property cycle-diagram coordinates for one station.
@@ -1698,194 +1442,61 @@ function stationThermoProperties(station) {
   };
 }
 
-/** "Nice number" ticks (Heckbert 1990 style), returns ~5 round values. */
-function niceTicks(min, max, targetCount = 5) {
-  const range = Math.max(1e-12, max - min);
-  const roughStep = range / targetCount;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
-  const norm = roughStep / magnitude;
-  const niceStep =
-    (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * magnitude;
-  const start = Math.ceil(min / niceStep) * niceStep;
-  const out = [];
-  for (let v = start; v <= max + niceStep * 1e-6; v += niceStep) {
-    out.push(Number(v.toFixed(12)));
-  }
-  return out;
-}
 
-function formatTick(value) {
-  const abs = Math.abs(value);
-  if (abs === 0) return "0";
-  if (abs >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (abs >= 10) return value.toFixed(1);
-  if (abs >= 1) return value.toFixed(2);
-  return value.toPrecision(2);
-}
-
-function drawXYGraph(canvas, points, options) {
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  if (points.length < 2) { drawPlaceholder(canvas, "No thermodynamic data yet"); return; }
-
-  const padLeft = 64, padRight = 22, padTop = 36, padBottom = 44;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
-  drawChartFrame(ctx, padLeft, padTop, plotW, plotH);
-
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  // Pad the y-range a touch so the top point isn't clipped by the frame.
-  const padFracY = 0.08;
-  const yLo = minY - padFracY * Math.max(1e-9, maxY - minY);
-  const yHi = maxY + padFracY * Math.max(1e-9, maxY - minY);
-  const spanX = Math.max(1e-9, maxX - minX);
-  const spanY = Math.max(1e-9, yHi - yLo);
-
-  const xToPx = (x) => padLeft + ((x - minX) / spanX) * plotW;
-  const yToPx = (y) => padTop + plotH - ((y - yLo) / spanY) * plotH;
-
-  const pts = points.map((p) => [xToPx(p.x), yToPx(p.y)]);
-
-  // numeric tick marks on both axes
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.textAlign = "right";
-  for (const yv of niceTicks(yLo, yHi, 5)) {
-    const py = yToPx(yv);
-    if (py < padTop - 1 || py > padTop + plotH + 1) continue;
-    ctx.fillText(formatTick(yv), padLeft - 6, py + 3);
-  }
-  ctx.textAlign = "center";
-  for (const xv of niceTicks(minX, maxX, 5)) {
-    const px = xToPx(xv);
-    if (px < padLeft - 1 || px > padLeft + plotW + 1) continue;
-    ctx.fillText(formatTick(xv), px, padTop + plotH + 14);
-  }
-  ctx.textAlign = "left";
-
-  drawSeriesAreaFill(ctx, pts, padTop + plotH, options.color);
-  drawSeriesLine(ctx, pts, options.color);
-  // Dots only on the real stations, interpolated process points have station == null.
-  drawSeriesDots(ctx, pts.filter((_, i) => points[i].station != null), options.color);
-
-  // station labels with simple greedy collision avoidance, when two label
-  // positions are within COLLISION_PX, offset the second by a vertical step.
-  ctx.fillStyle = palette.text;
-  ctx.font = "600 10.5px 'JetBrains Mono', ui-monospace, monospace";
-  const COLLISION_PX = 22;
-  const placedLabels = [];  // {x, y} of label anchor points already placed
-  pts.forEach(([px, py], i) => {
-    if (points[i].station == null) return;     // skip interpolated process points
-    let lx = px + 6;
-    let ly = py - 6;
-    let attempt = 0;
-    while (
-      attempt < 6 &&
-      placedLabels.some(
-        (p) => Math.hypot(p.x - lx, p.y - ly) < COLLISION_PX,
-      )
-    ) {
-      attempt += 1;
-      ly = py - 6 + attempt * 12 * (attempt % 2 === 1 ? 1 : -1);
-    }
-    placedLabels.push({ x: lx, y: ly });
-    ctx.fillText(String(points[i].station), lx, ly);
+function drawXYGraph(canvas, points, o) {
+  const real = points.filter((p) => p.station != null);
+  window.DASPlot.draw(canvas, {
+    title: o.title, x: o.x, y: [o.y], link: "station", hold: activeStation, onPick: setActiveStation,
+    // points between stations trace the process; NaN keeps the cursor on the stations themselves
+    series: [{ name: o.name, color: o.color, pts: points.map((p) => [p.x, p.y, p.station == null ? NaN : Number(p.station)]) }],
+    points: real.map((p) => ({ x: p.x, y: p.y, label: String(p.station), color: o.color, r: 2.8 })),
   });
-
-  if (options.title) {
-    drawSeriesLabel(ctx, options.title, padLeft + 4, padTop - 14, options.color);
-  }
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 11px 'Inter', system-ui";
-  ctx.textAlign = "center";
-  ctx.fillText(options.xLabel, padLeft + plotW / 2, height - 10);
-  ctx.save();
-  ctx.translate(16, padTop + plotH / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText(options.yLabel, 0, 0);
-  ctx.restore();
-  ctx.textAlign = "left";
 }
 
 function updateGraphCanvases() {
   if (!lastResult) {
-    // Engine switched without a fresh run, wipe the charts so stale stations
-    // from a previous architecture don't bleed across.
-    [
-      "#graphStationTemp", "#graphStationPressure", "#graphTsDiagram",
-      "#graphPvDiagram", "#graphEfficiency", "#graphThrustBreakdown",
-      "#graphSweepThrust", "#graphSweepTsfc",
-    ].forEach((sel) => {
-      const c = $(sel);
-      if (c) drawPlaceholder(c, "Run a cycle to populate this chart");
-    });
+    ["#graphStationTemp", "#graphStationPressure", "#graphTsDiagram", "#graphPvDiagram", "#graphEfficiency",
+      "#graphThrustBreakdown", "#graphSweepThrust", "#graphSweepTsfc"].forEach((sel) => drawPlaceholder($(sel), "Run a cycle to fill this chart"));
     return;
   }
-  const stations = Object.values(lastResult.station_table).sort(byFlowOrder);
-  const stationLabels = stations.map((s) => s.station);
+  const q = stationSpec(lastResult);
+  const along = (sel, title, unit, color, get) => window.DASPlot.draw($(sel), {
+    title, x: q.x, link: q.link, hold: q.hold, onPick: q.onPick, y: [{ label: title, unit }],
+    series: [{ name: title, color, dots: true, pts: q.pts(get) }],
+  });
+  along("#graphStationTemp", "Stagnation temperature", unitLabel("temp"), palette.temperature, (s) => unitConvert("temp", s.stagnation_temperature_K));
+  along("#graphStationPressure", "Stagnation pressure", unitLabel("press"), palette.pressure, (s) => unitConvert("press", s.stagnation_pressure_Pa / 1000));
 
-  drawLineGraph($("#graphStationTemp"), stationLabels,
-    stations.map((s) => s.stagnation_temperature_K),
-    palette.temperature, "Tt [K] · stagnation");
-  drawLineGraph($("#graphStationPressure"), stationLabels,
-    stations.map((s) => s.stagnation_pressure_Pa / 1000),
-    palette.pressure, "Pt [kPa] · stagnation");
-
-  // The T-s / P-v cycle loop is the *core* Brayton cycle. The bypass-duct
-  // stations (13/16/18/19) are a separate cold stream, including them in the
-  // connecting line makes it jump out to the bypass and dangle, breaking the
-  // loop. They still appear on the station temperature/pressure charts above.
+  // The cycle loop is the core Brayton cycle. The bypass stations are a separate cold stream: joining them on would
+  // draw a process that does not happen. They are still on the two station charts above.
   const CYCLE_BYPASS = new Set([13, 16, 18, 19]);
-  const thermo = stations
-    .filter((s) => !CYCLE_BYPASS.has(Number(s.station)))
-    .map(stationThermoProperties);
-  drawXYGraph($("#graphTsDiagram"),
-    interpolateProcess(
-      thermo.map((p) => ({ station: p.station, x: p.entropyKjKgK, y: p.temperatureK })), "exp"),
-    { color: palette.temperature, title: "", xLabel: "s  [kJ/kg·K]", yLabel: "Tt [K] · stagnation" });
-  drawXYGraph($("#graphPvDiagram"),
-    interpolateProcess(
-      thermo.map((p) => ({ station: p.station, x: p.specificVolume, y: p.pressureKPa })), "power"),
-    { color: palette.pressure, title: "", xLabel: "v  [m³/kg] · stagnation", yLabel: "Pt [kPa] · stagnation" });
+  const thermo = q.stations.filter((s) => !CYCLE_BYPASS.has(Number(s.station))).map(stationThermoProperties);
+  drawXYGraph($("#graphTsDiagram"), interpolateProcess(thermo.map((p) => ({ station: p.station, x: p.entropyKjKgK, y: p.temperatureK })), "exp"),
+    { title: "T-s diagram", name: "Core cycle, stagnation", color: palette.temperature, x: { label: "Entropy, relative", unit: "kJ/(kg K)" }, y: { label: "Stagnation temperature", unit: "K" } });
+  drawXYGraph($("#graphPvDiagram"), interpolateProcess(thermo.map((p) => ({ station: p.station, x: p.specificVolume, y: p.pressureKPa })), "power"),
+    { title: "P-v diagram", name: "Core cycle, stagnation", color: palette.pressure, x: { label: "Specific volume", unit: "m\u00b3/kg" }, y: { label: "Stagnation pressure", unit: "kPa" } });
 
-  drawBarGraph($("#graphEfficiency"),
-    ["thermal", "prop", "overall"],
-    [
-      lastResult.thermal_efficiency_estimate * 100,
-      lastResult.propulsive_efficiency_estimate * 100,
-      lastResult.overall_efficiency_estimate * 100,
-    ],
-    [palette.efficiency, palette.prop, palette.overall],
-    "Efficiency  [%]", 100);
+  const pc = (v) => (v == null ? null : v * 100);
+  drawBarGraph($("#graphEfficiency"), "Efficiency", ["thermal", "propulsive", "overall"],
+    [pc(lastResult.thermal_efficiency_estimate), pc(lastResult.propulsive_efficiency_estimate), pc(lastResult.overall_efficiency_estimate)],
+    [palette.efficiency, palette.prop, palette.overall], "%", 100);
+  const kN = (v) => (v == null ? null : unitConvert("thrust", v / 1000));
+  drawBarGraph($("#graphThrustBreakdown"), "Thrust", ["momentum", "pressure"], [kN(lastResult.momentum_thrust_N), kN(lastResult.pressure_thrust_N)],
+    [palette.thrust, palette.tsfc], unitLabel("thrust"));
 
-  drawBarGraph($("#graphThrustBreakdown"),
-    ["momentum", "pressure"],
-    [lastResult.momentum_thrust_N / 1000, lastResult.pressure_thrust_N / 1000],
-    [palette.thrust, palette.tsfc],
-    "Thrust  [kN]");
-
-  if (selectedEngine !== "turbojet") {
-    drawPlaceholder($("#graphSweepThrust"), "Turbojet sweep only for now");
-    drawPlaceholder($("#graphSweepTsfc"), "Turbojet sweep only for now");
+  const sweep = selectedEngine === "turbojet" ? lastSweepPayload : lastAdvancedSweep;
+  if (!sweep) {
+    drawPlaceholder($("#graphSweepThrust"), "Run a parameter sweep first");
+    drawPlaceholder($("#graphSweepTsfc"), "Run a parameter sweep first");
     return;
   }
-  if (!lastSweepPayload) {
-    drawPlaceholder($("#graphSweepThrust"), "Run a sweep first");
-    drawPlaceholder($("#graphSweepTsfc"), "Run a sweep first");
-    return;
-  }
-  const successes = lastSweepPayload.cases.filter((e) => e.success && e.output);
-  const sweepLabels = successes.map((e) => e.input_value);
-  const sweepXLabel = $("#sweepParameter").selectedOptions[0]?.textContent || "Sweep input";
-  drawLineGraph($("#graphSweepThrust"), sweepLabels,
-    successes.map((e) => e.output.thrust_kN),
-    palette.thrust, "Thrust  [kN]", sweepXLabel);
-  drawLineGraph($("#graphSweepTsfc"), sweepLabels,
-    successes.map((e) => e.output.TSFC_kg_per_kN_hr),
-    palette.tsfc, "TSFC  [kg/kN/hr]", sweepXLabel);
+  const xl = selectedEngine === "turbojet" ? $("#sweepParameter").selectedOptions[0]?.textContent : sweep.sweep_parameter;
+  const one = (sel, title, unit, color, get) => window.DASPlot.draw($(sel), {
+    title, x: { label: xl || "Sweep input" }, y: [{ label: title, unit }], link: "sweep",
+    series: [{ name: title, color, dots: true, pts: sweep.cases.map((c) => [c.input_value, c.success && c.output ? get(c.output) : null]).sort((a, b) => a[0] - b[0]) }],
+  });
+  one("#graphSweepThrust", "Thrust", unitLabel("thrust"), palette.thrust, (o) => unitConvert("thrust", o.thrust_kN));
+  one("#graphSweepTsfc", "TSFC", unitLabel("tsfc"), palette.tsfc, (o) => unitConvert("tsfc", o.TSFC_kg_per_kN_hr));
 }
 
 /* ------------------------------------------------------------ *
@@ -2209,6 +1820,7 @@ async function runAdvancedSimulation() {
   updateGraphCanvases();
   window.renderLevelCompare && window.renderLevelCompare(document.getElementById("advancedL1Panel"), selectedEngine, inputs);
   $("#advancedCaseLabel").textContent = `${engineLabels[selectedEngine]} run`;
+  window.dispatchEvent(new CustomEvent("das:solved"));
   return result;
 }
 
@@ -2272,6 +1884,7 @@ async function runSimulation() {
   updateRealGasPanel(result);
   window.renderLevelCompare && window.renderLevelCompare(document.getElementById("l1Panel"), "turbojet", inputs);
   $("#caseLabel").textContent = "Latest run";
+  window.dispatchEvent(new CustomEvent("das:solved"));
   return result;
 }
 
@@ -2353,10 +1966,10 @@ async function updateEmissions(result) {
       fuel_air_ratio: Math.min(0.074, Math.max(1e-4, far)),
     });
     const fmt = (v, d = 1) =>
-      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : ", ";
+      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : "n/a";
     set("eiNoxValue", fmt(emis.ei_nox_g_per_kg, 1));
     set("eiCoValue", fmt(emis.ei_co_g_per_kg, 2));
-    set("flameTempValue", emis.primary_zone_temperature_K ? fmt(emis.primary_zone_temperature_K, 0) : ", ");
+    set("flameTempValue", emis.primary_zone_temperature_K ? fmt(emis.primary_zone_temperature_K, 0) : "n/a");
     set("phiOverallValue", fmt(emis.phi_overall, 2));
     if (note) {
       const src = emis.source === "reactor-network"
@@ -2378,7 +1991,7 @@ async function estimateLtoNox() {
   try {
     const out = await postJson("/emissions/turbojet/lto", { design: inputs });
     const fmt = (v, d = 1) =>
-      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : ", ";
+      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : "n/a";
     const rows = out.modes.map((m) =>
       `<tr><td>${m.name}</td><td>${fmt(m.thrust_fraction * 100, 0)}%</td>` +
       `<td>${fmt(m.combustor_inlet_temperature_K, 0)}</td>` +
@@ -2428,7 +2041,7 @@ async function runOptimization() {
     });
     lastPareto = out;
     const fmt = (v, d = 1) =>
-      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : ", ";
+      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : "n/a";
     const front = out.pareto_front;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     set("optFrontSize", String(front.length));
@@ -2446,55 +2059,20 @@ async function runOptimization() {
 }
 
 function drawParetoFront(out) {
-  const canvas = document.getElementById("optimizeCanvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
   const front = out.pareto_front;
-  if (!front.length) return;
-
-  const pad = { l: 64, r: 18, t: 18, b: 48 };
-  const xs = front.map((p) => p.TSFC_kg_per_kN_hr);
-  const ys = front.map((p) => p.specific_thrust_N_per_kg_s);
-  let xmin = Math.min(...xs), xmax = Math.max(...xs);
-  let ymin = Math.min(...ys), ymax = Math.max(...ys);
-  const xpad = (xmax - xmin) * 0.08 || 1, ypad = (ymax - ymin) * 0.08 || 1;
-  xmin -= xpad; xmax += xpad; ymin -= ypad; ymax += ypad;
-  const px = (v) => pad.l + ((v - xmin) / (xmax - xmin)) * (W - pad.l - pad.r);
-  const py = (v) => H - pad.b - ((v - ymin) / (ymax - ymin)) * (H - pad.t - pad.b);
-
-  // Axes
-  ctx.strokeStyle = "rgba(255,255,255,0.18)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.font = "11px ui-monospace, monospace";
-  ctx.fillText("TSFC  [kg/kN·h]  →", pad.l, H - 16);
-  ctx.save();
-  ctx.translate(16, pad.t + 8); ctx.rotate(-Math.PI / 2);
-  ctx.fillText("Specific thrust  [N·s/kg]  →", 0, 0);
-  ctx.restore();
-
-  // Connecting line (front is sorted by TSFC ascending).
-  ctx.strokeStyle = "rgba(123,167,235,0.45)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  front.forEach((p, i) => {
-    const X = px(p.TSFC_kg_per_kN_hr), Y = py(p.specific_thrust_N_per_kg_s);
-    if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
-  });
-  ctx.stroke();
-
-  // Points coloured by turbine-inlet temperature (cool→hot).
-  front.forEach((p) => {
-    const X = px(p.TSFC_kg_per_kN_hr), Y = py(p.specific_thrust_N_per_kg_s);
-    const t = (p.turbine_inlet_temperature_K - 1100) / (1800 - 1100);
-    const hue = 210 - Math.max(0, Math.min(1, t)) * 190;   // blue → red
-    ctx.fillStyle = `hsl(${hue}, 70%, 60%)`;
-    ctx.beginPath(); ctx.arc(X, Y, 3.4, 0, Math.PI * 2); ctx.fill();
+  const T = front.map((p) => p.turbine_inlet_temperature_K);
+  const lo = Math.min(...T), hi = Math.max(...T);
+  // cividis, five stops: ordered by lightness, so it also reads without colour
+  const stops = [[0, 34, 78], [65, 77, 107], [124, 123, 120], [188, 175, 111], [254, 232, 56]];
+  const heat = (v) => {
+    const k = (hi > lo ? (v - lo) / (hi - lo) : 1) * 3.2 + 0.8;
+    const i = Math.min(3, Math.floor(k));
+    return `rgb(${stops[i].map((a, n) => Math.round(a + (stops[i + 1][n] - a) * (k - i))).join(",")})`;
+  };
+  window.DASPlot.draw(document.getElementById("optimizeCanvas"), {
+    title: "Pareto front", empty: "No feasible design was found.", x: { label: "TSFC", unit: "kg/(kN h)", pad: 0.06 }, y: [{ label: "Specific thrust", unit: "N s/kg" }],
+    series: [{ name: `Front, points coloured by turbine inlet temperature, ${numberFormat(lo, 0)} K dark to ${numberFormat(hi, 0)} K light`, color: palette.accent, pts: front.map((p) => [p.TSFC_kg_per_kN_hr, p.specific_thrust_N_per_kg_s]) }],
+    points: front.map((p) => ({ x: p.TSFC_kg_per_kN_hr, y: p.specific_thrust_N_per_kg_s, color: heat(p.turbine_inlet_temperature_K), fill: true })),
   });
 }
 
@@ -2515,7 +2093,7 @@ function updateCycleInsights(result, inputs) {
   const fmt = (v, d = 1) =>
     Number.isFinite(Number(v))
       ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d })
-      : ", ";
+      : "n/a";
 
   // Compressor exit temperature
   if (t3.stagnation_temperature_K) {
@@ -2626,7 +2204,7 @@ function updateHeroTelemetry(result, inputs) {
   const fmt = (v, d = 1) =>
     Number.isFinite(Number(v))
       ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d })
-      : ", ";
+      : "n/a";
   const setText = (id, text) => {
     const node = document.getElementById(id);
     if (node) node.textContent = text;
@@ -2687,43 +2265,24 @@ function renderCompareCards(cases) {
   }
 }
 
+/* Two quantities with different units get two charts, not two bars side by side on one unlabelled scale. */
+let lastCompare = [];
 function drawCompareChart(cases) {
-  const { context: ctx, width, height } = canvasScale(compareCanvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 48;
-  drawChartFrame(ctx, pad, pad, width - pad * 2, height - pad * 2);
-
+  lastCompare = cases;
+  let second = document.getElementById("compareCanvasTsfc");
+  if (!second) {
+    second = compareCanvas.cloneNode();
+    second.id = "compareCanvasTsfc";
+    compareCanvas.parentElement.append(second);
+  }
   if (!cases.length) {
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 12px 'Inter', system-ui";
-    ctx.fillText("Run compare to populate this chart", pad + 8, pad + 22);
+    drawPlaceholder(compareCanvas, "Pick two or more engines and run the comparison");
+    drawPlaceholder(second, "TSFC appears here");
     return;
   }
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  const maxThrust = Math.max(...cases.map((e) => e.result.thrust_kN));
-  const maxTsfc = Math.max(...cases.map((e) => e.result.TSFC_kg_per_kN_hr));
-
-  cases.forEach((entry, i) => {
-    const slot = plotW / cases.length;
-    const x0 = pad + i * slot + slot * 0.18;
-    const thrustH = (entry.result.thrust_kN / maxThrust) * plotH;
-    const tsfcH = (entry.result.TSFC_kg_per_kN_hr / maxTsfc) * plotH;
-
-    ctx.fillStyle = palette.thrust;
-    ctx.fillRect(x0, pad + plotH - thrustH, slot * 0.22, thrustH);
-    ctx.fillStyle = palette.tsfc;
-    ctx.fillRect(x0 + slot * 0.28, pad + plotH - tsfcH, slot * 0.22, tsfcH);
-
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 11px 'Inter', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(entry.label, x0 + slot * 0.22, height - 16);
-    ctx.textAlign = "left";
-  });
-
-  drawSeriesLabel(ctx, "Thrust  [kN]", pad + 4, pad - 14, palette.thrust);
-  drawSeriesLabel(ctx, "TSFC  [kg/kN/hr]", pad + 110, pad - 14, palette.tsfc);
+  const names = cases.map((e) => e.label);
+  drawBarGraph(compareCanvas, "Thrust", names, cases.map((e) => unitConvert("thrust", e.result.thrust_kN)), [palette.thrust], unitLabel("thrust"));
+  drawBarGraph(second, "TSFC", names, cases.map((e) => unitConvert("tsfc", e.result.TSFC_kg_per_kN_hr)), [palette.tsfc], unitLabel("tsfc"));
 }
 
 async function runCompare() {
@@ -2798,66 +2357,10 @@ async function runAdvancedSweep() {
     `min TSFC ${uval("tsfc", s.min_TSFC_kg_per_kN_hr, 2)}`;
 }
 
+let lastAdvancedSweep = null;
 function drawAdvancedSweepChart(payload) {
-  const canvas = $("#advancedSweepCanvas");
-  if (!canvas) return;
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 48;
-  drawChartFrame(ctx, pad, pad, width - pad * 2, height - pad * 2);
-
-  const successful = payload.cases.filter((c) => c.success);
-  if (!successful.length) {
-    ctx.fillStyle = palette.textDim;
-    ctx.font = "500 12px 'Inter', system-ui";
-    ctx.fillText("Sweep produced no successful cases.", pad + 8, pad + 22);
-    return;
-  }
-  const xs = successful.map((c) => c.input_value);
-  const thrustKN = successful.map((c) => c.output.thrust_kN);
-  const tsfc = successful.map((c) => c.output.TSFC_kg_per_kN_hr);
-  const xMin = Math.min(...xs);
-  const xMax = Math.max(...xs);
-  const tMin = Math.min(...thrustKN);
-  const tMax = Math.max(...thrustKN);
-  const sMin = Math.min(...tsfc);
-  const sMax = Math.max(...tsfc);
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  const xToPx = (x) => pad + ((x - xMin) / Math.max(xMax - xMin, 1e-9)) * plotW;
-  const tToPx = (t) => pad + plotH - ((t - tMin) / Math.max(tMax - tMin, 1e-9)) * plotH;
-  const sToPx = (s) => pad + plotH - ((s - sMin) / Math.max(sMax - sMin, 1e-9)) * plotH;
-
-  ctx.strokeStyle = palette.thrust;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  successful.forEach((c, i) => {
-    const x = xToPx(c.input_value), y = tToPx(c.output.thrust_kN);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  ctx.strokeStyle = palette.tsfc;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  successful.forEach((c, i) => {
-    const x = xToPx(c.input_value), y = sToPx(c.output.TSFC_kg_per_kN_hr);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  // x-axis ticks
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 11px 'Inter', system-ui";
-  ctx.textAlign = "center";
-  xs.forEach((x) => {
-    ctx.fillText(numberFormat(x, 2), xToPx(x), pad + plotH + 18);
-  });
-  ctx.textAlign = "left";
-  drawSeriesLabel(ctx, "Thrust [kN]", pad + 4, pad - 14, palette.thrust);
-  drawSeriesLabel(ctx, "TSFC [kg/kN/hr]", pad + 120, pad - 14, palette.tsfc);
-  ctx.fillStyle = palette.textDim;
-  ctx.fillText(payload.sweep_parameter, pad + plotW / 2 - 40, pad + plotH + 36);
+  lastAdvancedSweep = payload;
+  sweepPlot($("#advancedSweepCanvas"), payload, payload.sweep_parameter);
 }
 
 /* ------------------------------------------------------------ *
@@ -3081,7 +2584,7 @@ function drawTornado(out) {
       ctx.fillStyle = color;
       ctx.fillRect(x0, yc - barH / 2, w, barH);
     };
-    drawBar(r.delta_high, "rgba(123,167,235,0.85)"); // input raised → blue
+    drawBar(r.delta_high, "rgba(140, 184, 232,0.85)"); // input raised → blue
     drawBar(r.delta_low, "rgba(240,136,62,0.85)");   // input lowered → amber
   });
 
@@ -3181,87 +2684,17 @@ async function runTransient() {
 }
 
 function drawTransient(out) {
-  const canvas = document.getElementById("transientCanvas");
-  if (!canvas) return;
-  const { context: ctx, width: W, height: H } = canvasScale(canvas);
-  ctx.clearRect(0, 0, W, H);
-  const s = out.samples || [];
-  if (s.length < 2) return;
-
-  const padL = 48, padR = 52, padT = 16, padB = 34;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const tMax = s[s.length - 1].t_s || 1;
-  const twoSpool = !!out._twoSpool;
-  // spool axis in %
-  const spoolVals = twoSpool
-    ? s.flatMap((p) => [p.spool_hp, p.spool_lp, p.spool_lp_target])
-    : s.flatMap((p) => [p.spool_fraction, p.spool_target]);
-  let nMin = Math.min(...spoolVals), nMax = Math.max(...spoolVals);
-  nMin = Math.max(0, nMin - (nMax - nMin) * 0.12 - 0.02);
-  nMax = nMax + (nMax - nMin) * 0.05 + 0.01;
-  // thrust axis (converted)
-  const thr = s.map((p) => unitConvert("thrust", p.thrust_kN));
-  const thrMax = Math.max(...thr) * 1.12 || 1;
-
-  const X = (t) => padL + (t / tMax) * plotW;
-  const Yn = (n) => padT + plotH - ((n - nMin) / (nMax - nMin)) * plotH;
-  const Yt = (v) => padT + plotH - (v / thrMax) * plotH;
-
-  // grid + frame
-  ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const y = padT + (plotH * i) / 4;
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-  }
-
-  const line = (fn, color, dash) => {
-    ctx.beginPath();
-    ctx.setLineDash(dash || []);
-    s.forEach((p, i) => { const x = X(p.t_s), y = fn(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
-    ctx.setLineDash([]);
-  };
-  if (twoSpool) {
-    // command (dashed grey), core/HP (green, leads), fan/LP (blue, lags), thrust (amber)
-    line((p) => Yn(p.spool_lp_target), "rgba(180,186,196,0.5)", [5, 4]);
-    line((p) => Yn(p.spool_hp), "#37d39a");
-    line((p) => Yn(p.spool_lp), "#7ba7eb");
-    line((p) => Yt(unitConvert("thrust", p.thrust_kN)), "#f0883e");
-  } else {
-    // commanded spool (dashed grey), actual spool (blue), thrust (amber)
-    line((p) => Yn(p.spool_target), "rgba(180,186,196,0.5)", [5, 4]);
-    line((p) => Yn(p.spool_fraction), "#7ba7eb");
-    line((p) => Yt(unitConvert("thrust", p.thrust_kN)), "#f0883e");
-  }
-
-  // axes labels + ticks
-  ctx.fillStyle = "#8b9099"; ctx.font = "10px ui-monospace, monospace";
-  ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (let i = 0; i <= 4; i++) {
-    const n = nMin + ((nMax - nMin) * (4 - i)) / 4;
-    ctx.fillText(`${Math.round(n * 100)}`, padL - 5, padT + (plotH * i) / 4);
-  }
-  ctx.textAlign = "left"; ctx.fillStyle = "rgba(240,136,62,0.9)";
-  for (let i = 0; i <= 4; i++) {
-    const v = (thrMax * (4 - i)) / 4;
-    ctx.fillText(`${numberFormat(v, 0)}`, W - padR + 5, padT + (plotH * i) / 4);
-  }
-  ctx.fillStyle = "#8b9099"; ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (let i = 0; i <= 5; i++) {
-    const t = (tMax * i) / 5;
-    ctx.fillText(`${numberFormat(t, 1)}`, X(t), padT + plotH + 6);
-  }
-  ctx.font = "11px -apple-system, system-ui, sans-serif"; ctx.textAlign = "left";
-  if (twoSpool) {
-    ctx.fillStyle = "#37d39a"; ctx.fillText("core % N", padL + 30, 4);
-    ctx.fillStyle = "#7ba7eb"; ctx.fillText("fan % N", padL + 95, 4);
-  } else {
-    ctx.fillStyle = "#7ba7eb"; ctx.fillText("spool % N", padL + 30, 4);
-  }
-  ctx.fillStyle = "rgba(240,136,62,0.9)"; ctx.textAlign = "right";
-  ctx.fillText(`thrust ${unitLabel("thrust")}`, W - padR, 4);
-  ctx.fillStyle = "#8b9099"; ctx.textAlign = "center";
-  ctx.fillText("time (s)", padL + plotW / 2, H - 12);
+  const p = out.samples || [];
+  const two = !!out._twoSpool;
+  const line = (name, color, get, more) => ({ name, color, pts: p.map((q) => [q.t_s, get(q)]), ...more });
+  window.DASPlot.draw(document.getElementById("transientCanvas"), {
+    title: "Spool transient", x: { label: "Time", unit: "s" }, y: [{ label: "Spool speed", unit: "% of design" }, { label: "Thrust", unit: unitLabel("thrust"), zero: true }],
+    series: [
+      ...(two ? [line("Commanded fan speed", "#9aa3b0", (q) => q.spool_lp_target * 100, { dash: "5 4" }), line("Core speed", "#69bcb0", (q) => q.spool_hp * 100), line("Fan speed", palette.accent, (q) => q.spool_lp * 100)]
+        : [line("Commanded speed", "#9aa3b0", (q) => q.spool_target * 100, { dash: "5 4" }), line("Spool speed", palette.accent, (q) => q.spool_fraction * 100)]),
+      line("Thrust", palette.thrust, (q) => unitConvert("thrust", q.thrust_kN), { axis: 1 }),
+    ],
+  });
 }
 
 function initTransient() {
@@ -3315,52 +2748,20 @@ async function runVariableGeometry() {
 }
 
 function drawVgEnvelope(out) {
-  const canvas = document.getElementById("vgEnvelopeCanvas");
-  if (!canvas) return;
-  const { context: ctx, width: W, height: H } = canvasScale(canvas);
-  ctx.clearRect(0, 0, W, H);
   const env = out.envelope || [];
   if (env.length < 2) return;
-  const padL = 46, padR = 16, padT = 18, padB = 36;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const altMax = env[env.length - 1].altitude_m / 1000;
-  const phiRich = out.stability.phi_rich_limit;
-  const phiOp = out.stability.phi;
-  const yMax = Math.max(phiRich * 1.08, phiOp * 1.1, ...env.map((e) => e.phi_lean_limit), 1.7);
-  const X = (km) => padL + (km / altMax) * plotW;
-  const Y = (phi) => padT + plotH - (phi / yMax) * plotH;
-
-  ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) { const y = padT + (plotH * i) / 4; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke(); }
-
-  // stable band: between the rising lean limit and the rich limit
-  ctx.beginPath();
-  env.forEach((e, i) => { const x = X(e.altitude_m / 1000), y = Y(e.phi_lean_limit); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-  for (let i = env.length - 1; i >= 0; i--) ctx.lineTo(X(env[i].altitude_m / 1000), Y(phiRich));
-  ctx.closePath(); ctx.fillStyle = "rgba(55,211,154,0.08)"; ctx.fill();
-
-  // rich limit (dashed)
-  ctx.setLineDash([5, 4]); ctx.strokeStyle = "rgba(240,136,62,0.8)"; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(X(0), Y(phiRich)); ctx.lineTo(X(altMax), Y(phiRich)); ctx.stroke();
-  // lean limit (rising)
-  ctx.beginPath();
-  env.forEach((e, i) => { const x = X(e.altitude_m / 1000), y = Y(e.phi_lean_limit); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-  ctx.stroke(); ctx.setLineDash([]);
-  // operating phi (solid accent)
-  ctx.strokeStyle = "#7ba7eb"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(X(0), Y(phiOp)); ctx.lineTo(X(altMax), Y(phiOp)); ctx.stroke();
-
-  // labels
-  ctx.fillStyle = "#8b9099"; ctx.font = "10px ui-monospace, monospace";
-  ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (let i = 0; i <= 4; i++) { const phi = (yMax * (4 - i)) / 4; ctx.fillText(phi.toFixed(1), padL - 5, padT + (plotH * i) / 4); }
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (let i = 0; i <= 4; i++) { const km = (altMax * i) / 4; ctx.fillText(km.toFixed(0), X(km), padT + plotH + 6); }
-  ctx.font = "11px -apple-system, system-ui, sans-serif";
-  ctx.fillText("altitude (km)", padL + plotW / 2, H - 13);
-  ctx.fillStyle = "rgba(240,136,62,0.9)"; ctx.textAlign = "left"; ctx.fillText("rich limit", padL + 4, padT + 2);
-  ctx.fillStyle = "#7ba7eb"; ctx.fillText("operating φ", padL + 70, padT + 2);
-  ctx.fillStyle = "#8b9099"; ctx.fillText("lean limit ↑", padL + 4, padT + plotH - 12);
+  const km = (e) => e.altitude_m / 1000;
+  const lean = env.map((e) => [km(e), e.phi_lean_limit]);
+  const flat = (v) => env.map((e) => [km(e), v]);
+  window.DASPlot.draw(document.getElementById("vgEnvelopeCanvas"), {
+    title: "Flame stability with altitude", x: { label: "Altitude", unit: "km" }, y: [{ label: "Equivalence ratio", zero: true }],
+    bands: [{ lo: lean, hi: flat(out.stability.phi_rich_limit), color: "#69bcb0" }],
+    series: [
+      { name: "Operating point", color: palette.accent, pts: flat(out.stability.phi) },
+      { name: "Lean limit", color: palette.thrust, dash: "5 4", pts: lean },
+      { name: "Rich limit", color: "#9aa3b0", dash: "5 4", pts: flat(out.stability.phi_rich_limit) },
+    ],
+  });
 }
 
 function initVariableGeometry() {
@@ -3449,7 +2850,7 @@ document.querySelectorAll(".tab-button").forEach((button) => {
       panel.classList.toggle("active", panel.dataset.tabPanel === tab);
     });
     if (tab === "graphs") updateGraphCanvases();
-    else if (tab === "compare") drawCompareChart([]);
+    else if (tab === "compare") drawCompareChart(lastCompare);
     else if (tab === "offdesign") initOffDesign();
     else if (tab === "mission") initMission();
     else if (tab === "compressormap") initCompressorMap();
@@ -3495,6 +2896,7 @@ function activateConsoleTab(tabName) {
   document.querySelectorAll(".tab-panel").forEach((p) => {
     p.classList.toggle("active", p.dataset.tabPanel === tabName);
   });
+  window.dispatchEvent(new CustomEvent("das:tab", { detail: tabName }));
 }
 
 document.getElementById("heroLaunchButton")?.addEventListener("click", () => {
@@ -3527,11 +2929,6 @@ window.addEventListener("resize", () => {
   if (resizeTimer) window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     drawEngineCrossSection();
-    if (lastResult) {
-      if (selectedEngine === "turbojet") drawStationChart(lastResult);
-      else drawStationChart(lastResult, advancedStationCanvas);
-    }
-    updateGraphCanvases();
   }, 220);
 });
 
@@ -3540,7 +2937,6 @@ window.addEventListener("resize", () => {
  * ------------------------------------------------------------ */
 
 async function boot() {
-  animateHeroCounters();
   initUnitToggle();
   try {
     const response = await fetch("/api");
@@ -3712,88 +3108,17 @@ function updateOffDesignFromSlider() {
 }
 
 function drawOffDesignChart(markerT) {
-  const canvas = $("#offDesignCanvas");
-  if (!canvas || !offDesign.ready) return;
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 48;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  const xs = offDesign.throttles;
-  const xMin = offDesign.min;
-  const xMax = offDesign.max;
-  const tMin = Math.min(...offDesign.thrust);
-  const tMax = Math.max(...offDesign.thrust);
-  const sMin = Math.min(...offDesign.tsfc);
-  const sMax = Math.max(...offDesign.tsfc);
-  const xToPx = (x) => pad + ((x - xMin) / Math.max(xMax - xMin, 1e-9)) * plotW;
-  const tToPx = (v) => pad + plotH - ((v - tMin) / Math.max(tMax - tMin, 1e-9)) * plotH;
-  const sToPx = (v) => pad + plotH - ((v - sMin) / Math.max(sMax - sMin, 1e-9)) * plotH;
-
-  // Throttle marker.
-  if (markerT != null) {
-    const mx = xToPx(markerT);
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(mx, pad);
-    ctx.lineTo(mx, pad + plotH);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  // Thrust curve.
-  ctx.strokeStyle = palette.thrust;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  xs.forEach((x, i) => {
-    const px = xToPx(x);
-    const py = tToPx(offDesign.thrust[i]);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  if (!offDesign.ready) return;
+  const v = markerT != null ? interpOffDesign(markerT) : null;
+  window.DASPlot.draw($("#offDesignCanvas"), {
+    title: "Thrust and TSFC with throttle", x: { label: "Turbine inlet temperature", unit: "K" }, y: [{ label: "Thrust", unit: "kN" }, { label: "TSFC", unit: "kg/(kN h)" }],
+    series: [
+      { name: "Thrust", color: palette.thrust, pts: offDesign.throttles.map((x, i) => [x, offDesign.thrust[i]]) },
+      { name: "TSFC", axis: 1, dash: "6 4", color: palette.tsfc, pts: offDesign.throttles.map((x, i) => [x, offDesign.tsfc[i]]) },
+    ],
+    marks: markerT != null ? [{ x: markerT, label: "Throttle" }] : [],
+    points: v ? [{ x: markerT, y: v.thrust, color: palette.thrust, fill: true }, { x: markerT, y: v.tsfc, axis: 1, color: palette.tsfc, fill: true }] : [],
   });
-  ctx.stroke();
-
-  // TSFC curve.
-  ctx.strokeStyle = palette.tsfc;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  xs.forEach((x, i) => {
-    const px = xToPx(x);
-    const py = sToPx(offDesign.tsfc[i]);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  });
-  ctx.stroke();
-
-  // Marker dots at the interpolated point.
-  if (markerT != null) {
-    const v = interpOffDesign(markerT);
-    ctx.fillStyle = palette.thrust;
-    ctx.beginPath();
-    ctx.arc(xToPx(markerT), tToPx(v.thrust), 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = palette.tsfc;
-    ctx.beginPath();
-    ctx.arc(xToPx(markerT), sToPx(v.tsfc), 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // x-axis ticks.
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 11px 'Inter', system-ui";
-  ctx.textAlign = "center";
-  const ticks = 5;
-  for (let k = 0; k <= ticks; k += 1) {
-    const x = xMin + ((xMax - xMin) * k) / ticks;
-    ctx.fillText(numberFormat(x, 0), xToPx(x), pad + plotH + 18);
-  }
-  ctx.textAlign = "left";
-  drawSeriesLabel(ctx, "Thrust [kN]", pad + 4, pad - 14, palette.thrust);
-  drawSeriesLabel(ctx, "TSFC [kg/kN/hr]", pad + 120, pad - 14, palette.tsfc);
-  ctx.fillStyle = palette.textDim;
-  ctx.fillText("Throttle, turbine inlet T [K]", pad + plotW / 2 - 84, pad + plotH + 36);
 }
 
 let offDesignWired = false;
@@ -3931,79 +3256,22 @@ async function flyMission() {
 }
 
 function drawMissionChart(result) {
-  const canvas = $("#missionCanvas");
-  if (!canvas) return;
-  const { context: ctx, width, height } = canvasScale(canvas);
-  ctx.clearRect(0, 0, width, height);
-  const pad = 48;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  drawChartFrame(ctx, pad, pad, plotW, plotH);
-
-  const segs = result.segments;
-  const tMax = Math.max(result.total_time_s, 1);
-  // Fuel series: piecewise-linear cumulative fuel vs cumulative time.
-  const fuelMax = Math.max(result.total_fuel_kg || 0, 1);
-  // Altitude series: held constant over each leg (step).
-  const altMax = Math.max(...segs.map((s) => s.altitude_m), 1);
-
-  const xToPx = (t) => pad + (t / tMax) * plotW;
-  const fToPx = (f) => pad + plotH - (f / fuelMax) * plotH;
-  const aToPx = (a) => pad + plotH - (a / altMax) * plotH;
-
-  // Altitude step line.
-  ctx.strokeStyle = palette.pressure;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  let tCursor = 0;
-  segs.forEach((s, i) => {
-    const x0 = xToPx(tCursor);
-    const x1 = xToPx(tCursor + s.duration_s);
-    const y = aToPx(s.altitude_m);
-    if (i === 0) ctx.moveTo(x0, y); else ctx.lineTo(x0, y);
-    ctx.lineTo(x1, y);
-    tCursor += s.duration_s;
-  });
-  ctx.stroke();
-
-  // Cumulative fuel line.
-  ctx.strokeStyle = palette.thrust;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(xToPx(0), fToPx(0));
-  let cum = 0;
-  tCursor = 0;
-  segs.forEach((s) => {
-    tCursor += s.duration_s;
-    if (s.success && s.cumulative_fuel_kg != null) cum = s.cumulative_fuel_kg;
-    ctx.lineTo(xToPx(tCursor), fToPx(cum));
-  });
-  ctx.stroke();
-
-  // Leg boundaries (faint verticals).
-  ctx.strokeStyle = palette.grid;
-  ctx.lineWidth = 1;
-  tCursor = 0;
-  segs.forEach((s) => {
-    tCursor += s.duration_s;
-    const x = xToPx(tCursor);
-    ctx.beginPath();
-    ctx.moveTo(x, pad);
-    ctx.lineTo(x, pad + plotH);
-    ctx.stroke();
-  });
-
-  drawSeriesLabel(ctx, "Cumulative fuel [kg]", pad + 4, pad - 14, palette.thrust);
-  drawSeriesLabel(ctx, "Altitude [m]", pad + 168, pad - 14, palette.pressure);
-  ctx.fillStyle = palette.textDim;
-  ctx.font = "500 11px 'Inter', system-ui";
-  ctx.fillText("Time [min]", pad + plotW / 2 - 28, pad + plotH + 30);
-  ctx.textAlign = "center";
-  for (let k = 0; k <= 4; k += 1) {
-    const t = (tMax * k) / 4;
-    ctx.fillText(numberFormat(t / 60, 0), xToPx(t), pad + plotH + 16);
+  const alt = [];
+  const fuel = [[0, 0]];
+  const marks = [];
+  let t = 0;
+  for (const s of result.segments) {
+    alt.push([t / 60, s.altitude_m]);
+    t += s.duration_s;
+    alt.push([t / 60, s.altitude_m]);
+    marks.push({ x: t / 60 });
+    fuel.push([t / 60, s.success && s.cumulative_fuel_kg != null ? s.cumulative_fuel_kg : null]);
   }
-  ctx.textAlign = "left";
+  window.DASPlot.draw($("#missionCanvas"), {
+    title: "Fuel burned over the mission", x: { label: "Time", unit: "min" }, marks: marks.slice(0, -1),
+    y: [{ label: "Fuel burned", unit: "kg", zero: true }, { label: "Altitude", unit: "m", zero: true }],
+    series: [{ name: "Fuel burned", color: palette.thrust, dots: true, pts: fuel }, { name: "Altitude", axis: 1, color: palette.pressure, dash: "6 4", pts: alt }],
+  });
 }
 
 function initMission() {
@@ -4189,7 +3457,7 @@ function setCompressorMapReadout(point) {
   // For the turbofan the primary readout is the core compressor (HPC); the fan
   // surge margin gets its own row.
   const prim = !point ? null : (isFan ? point.compressor : point);
-  if (!point || !prim) { ids.forEach((id) => { const n = $(id); if (n) n.textContent = ", "; }); return; }
+  if (!point || !prim) { ids.forEach((id) => { const n = $(id); if (n) n.textContent = "n/a"; }); return; }
   $("#cmPr").textContent = numberFormat(prim.pressure_ratio, 2);
   $("#cmMdot").textContent = uval("flow", prim.corrected_mass_flow, 1);
   $("#cmEff").textContent = `${numberFormat(prim.efficiency * 100, 1)} %`;
@@ -4244,7 +3512,7 @@ function updateCompressorMapFromSlider() {
   compressorMap.markerIndex = Math.round(pct * (line.length - 1));
   const point = currentMarkerPoint();
   const out = $("#cmThrottleValue");
-  if (out) out.textContent = point ? `${numberFormat(point.throttle_K, 0)} K` : ", ";
+  if (out) out.textContent = point ? `${numberFormat(point.throttle_K, 0)} K` : "n/a";
   setCompressorMapReadout(point);
   drawCompressorMap();
 }
@@ -4262,12 +3530,12 @@ async function refreshCompressorMap() {
     compressorMap.markerIndex = compressorMap.designIndex;
     const point = currentMarkerPoint();
     const out = $("#cmThrottleValue");
-    if (out) out.textContent = point ? `${numberFormat(point.throttle_K, 0)} K` : ", ";
+    if (out) out.textContent = point ? `${numberFormat(point.throttle_K, 0)} K` : "n/a";
     setCompressorMapReadout(point);
   } else {
     setCompressorMapReadout(null);
     const out = $("#cmThrottleValue");
-    if (out) out.textContent = ", ";
+    if (out) out.textContent = "n/a";
   }
   drawCompressorMap();
 }

@@ -39,6 +39,11 @@ def cases() -> dict:
             fn = (getattr(api, f"simulate_{g['family']}") if lab == "jetlab"
                   else api.piston_simulate if lab == "pistonlab" else api.thrust_simulate)
             out[f"{lab}/{g['id']}"] = (fn, g["body"])
+    for kind in ("solid", "hybrid", "electric"):
+        fn = getattr(api, f"thrust_{kind}")
+        model = next(iter(inspect.get_annotations(fn, eval_str=True).values()))
+        for g in getattr(api, f"thrust_{kind}_presets")():
+            out[f"thrustlab/{kind}/{g['id']}"] = (fn, {k: v for k, v in g.items() if k in model.model_fields})
     return out
 
 

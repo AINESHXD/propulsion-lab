@@ -75,6 +75,25 @@
   }
   const custom = () => { presetId = null; markPresets(); };
 
+  // what the workspace shell reads and writes; solid.js, hybrid.js and electric.js add their own families
+  const LIQ = ["propellants", "of", "cycle", "pc", "eps", "thrust", "alt", "etac", "etap", "tit"];
+  (window.ThrustState ??= {}).ranges = { pc: PC, eps: EPS };
+  window.ThrustState.liquid = {
+    get: () => ({ f: Object.fromEntries(LIQ.map((id) => [id, $(id).value])), at, touched: { ...touched }, preset: presetId }),
+    set: (s) => {
+      setPropellant(s.f.propellants, s.f.of);
+      LIQ.forEach((id) => { if (s.f[id] != null) $(id).value = s.f[id]; });
+      setAt(s.at === "vacuum" ? "vacuum" : "sea_level");
+      touched = { etac: !!s.touched?.etac, tit: !!s.touched?.tit };
+      presetId = presets.some((e) => e.id === s.preset) ? s.preset : null;
+      markPresets();
+      solve();
+    },
+    result: () => last && last.r, input: () => last && last.b,
+    name: () => presets.find((e) => e.id === presetId)?.name ?? "Custom liquid engine",
+    preset: () => presetId,
+  };
+
   let timer = 0;
   function solve() { labels(); clearTimeout(timer); timer = setTimeout(run, 120); }
 
@@ -87,6 +106,7 @@
       last = { r, b };
       $("apiStatus").textContent = "Online"; $("apiStatus").className = "status-pill ok";
       render(r, b);
+      window.dispatchEvent(new CustomEvent("das:solved"));
       const key = [b.propellants, b.cycle, Math.round(b.chamber_pressure_Pa), b.area_ratio.toFixed(2), b.thrust_N, at, b.eta_cstar, b.turbine_inlet_K, b.pump_efficiency].join("|");
       if (key !== sweepKey) { sweepKey = key; sweep(b, key); }
     } catch (err) {
@@ -197,31 +217,7 @@
       <tr><td class="s-name">Engine mixture ratio</td><td></td><td></td><td>${fmt(c.engine_mixture_ratio, 2)}</td></tr></tbody>`;
   }
 
-  // line chart in an svg sized to its box; series: [{pts:[[x,y]], color, label, dots}]
-  function chart(box, series, { xlab, ylab, xfmt = (v) => fmt(v), mark = null }) {
-    const W = box.clientWidth, H = box.clientHeight; if (!W) return;
-    const m = { l: 44, r: 14, t: 14, b: 30 };
-    const all = series.flatMap((s) => s.pts).filter((p) => isFinite(p[1]));
-    if (!all.length) { box.innerHTML = ""; return; }
-    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs);
-    let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = (y1 - y0) * 0.12 || 5; y0 -= pad; y1 += pad;
-    const X = (v) => m.l + ((v - x0) / (x1 - x0 || 1)) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - y0) / (y1 - y0)) * (H - m.t - m.b);
-    const ticks = (a, b, n) => { const s = Math.pow(10, Math.floor(Math.log10((b - a) / n))), st = [1, 2, 5, 10].map((k) => k * s).find((k) => (b - a) / k <= n) || s; const out = []; for (let v = Math.ceil(a / st) * st; v <= b; v += st) out.push(+v.toFixed(6)); return out; };
-    let g = "";
-    ticks(y0, y1, W < 520 ? 4 : 5).forEach((v) => { g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--c-grid)"/><text x="${m.l - 8}" y="${Y(v) + 3}" text-anchor="end">${fmt(v)}</text>`; });
-    ticks(x0, x1, W < 520 ? 4 : 6).forEach((v) => { g += `<text x="${X(v)}" y="${H - m.b + 17}" text-anchor="middle">${xfmt(v)}</text>`; });
-    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--line-strong)"/><text x="${W - m.r}" y="${H - 1}" text-anchor="end">${xlab}</text>`;
-    if (mark != null) g += `<line x1="${X(mark)}" x2="${X(mark)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line-emphasis)" stroke-dasharray="2 4"/>`;
-    series.forEach((s) => {
-      const p = s.pts.filter((q) => isFinite(q[1]));
-      if (p.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round" points="${p.map((q) => `${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(" ")}"/>`;
-      const e = p[p.length - 1]; if (e && s.label) g += `<text x="${Math.min(X(e[0]), W - m.r)}" y="${Y(e[1]) - 9}" text-anchor="end" fill="${s.color}" style="paint-order:stroke;stroke:var(--surface);stroke-width:4px">${s.label}</text>`;
-      (s.dots || []).forEach((d) => { g += `<circle cx="${X(d[0])}" cy="${Y(d[1])}" r="3.5" fill="var(--surface)" stroke="${s.color}" stroke-width="1.6"/>`; });
-    });
-    g += `<text x="${m.l}" y="${m.t - 2}" text-anchor="start">${ylab}</text>`;
-    box.innerHTML = `<svg>${g}</svg>`;
-  }
+
 
   function drawChart() {
     if (!last) return;
@@ -229,19 +225,20 @@
     if (chartMode === "alt") {
       const c = last.r.altitude_curve;
       $("chartTitle").textContent = "Isp from sea level to vacuum";
-      chart(box, [{ pts: c.map((p) => [p.altitude_m / 1000, p.isp_s]), color: "var(--accent)", label: "" }],
-        { xlab: "ALTITUDE, KM", ylab: "ISP, S", mark: Math.min(100, +$("alt").value) });
+      window.DASPlot.draw(box, { title: "Isp from sea level to vacuum", x: { label: "Altitude", unit: "km" }, y: [{ label: "Isp", unit: "s" }],
+        series: [{ name: "Isp, this nozzle", color: "var(--accent)", pts: c.map((p) => [p.altitude_m / 1000, p.isp_s]) }], marks: [{ x: Math.min(100, +$("alt").value), label: "Your altitude" }] });
       const gain = last.r.isp_vacuum_s - last.r.isp_sea_level_s;
       $("chartNote").textContent = last.r.isp_sea_level_s > 0 ? `This nozzle gains ${fmt(gain, 1)} s of Isp between sea level and vacuum. The dashed line is the altitude you chose.`
         : "This nozzle makes no net thrust at sea level; it is a vacuum engine. The dashed line is the altitude you chose.";
     } else {
       $("chartTitle").textContent = "Isp against mixture ratio";
-      if (!lastSweep) { box.innerHTML = ""; return; }
+      if (!lastSweep) return;
       const ok = lastSweep.s.points.filter((q) => q.ok);
       const vac = ok.map((q) => [q.value, q.isp_vacuum_s]), sl = ok.map((q) => [q.value, q.isp_sea_level_s > 0 ? q.isp_sea_level_s : NaN]);
       const best = vac.reduce((a, q) => (q[1] > a[1] ? q : a), [0, -1]);
-      chart(box, [{ pts: vac, color: "var(--accent)", label: "VACUUM", dots: [best] }, { pts: sl, color: "var(--c-torque)", label: "SEA LEVEL" }],
-        { xlab: "O/F", ylab: "ISP, S", xfmt: (v) => fmt(v, 1), mark: last.b.mixture_ratio });
+      window.DASPlot.draw(box, { title: "Isp against mixture ratio", x: { label: "Mixture ratio, O/F" }, y: [{ label: "Isp", unit: "s" }],
+        series: [{ name: "Vacuum", color: "var(--accent)", pts: vac }, { name: "Sea level", color: "var(--c-torque)", dash: "6 4", pts: sl }],
+        points: [{ x: best[0], y: best[1], label: "Best" }], marks: [{ x: last.b.mixture_ratio, label: "Your mixture" }] });
       $("chartNote").textContent = `Vacuum Isp peaks near O/F ${fmt(best[0], 2)}, fuel-rich of the hottest mixture, because lighter exhaust beats a hotter flame. Engines often run richer still to spare the hardware or denser still to shrink the tanks.`;
     }
   }

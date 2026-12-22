@@ -73,7 +73,7 @@
     const valid = l1.valid !== false;
     note.innerHTML = (valid
       ? `Level 1 closes its conservation checks (largest residual ${worst.toExponential(1)}). `
-      : `<span style="color:#f5a524"><b>Level 1 result invalid:</b> ${esc(l1.invalid_reason || "")}</span> `) +
+      : `<span style="color:var(--warn)"><b>Level 1 result invalid:</b> ${esc(l1.invalid_reason || "")}</span> `) +
       "Level 0 uses constant c<sub>p</sub>; Level 1 uses temperature-dependent properties. Same components and " +
       "efficiencies at both levels, so the gap is what " +
       "constant c<sub>p</sub> costs at this point. Neither level is a measured engine.";

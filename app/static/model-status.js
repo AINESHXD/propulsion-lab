@@ -19,6 +19,6 @@
     const head = `<b>Level ${ms.fidelity_level}</b> · ${esc(ms.model)}`;
     el.innerHTML = ms.valid
       ? `${head}. ${esc(ms.validation)}`
-      : `<span style="color:#f5a524"><b>Outside what the model covers:</b> ${esc(ms.invalid_reason)}</span><br>${head}. ${esc(ms.validation)}`;
+      : `<span style="color:var(--warn)"><b>Outside what the model covers:</b> ${esc(ms.invalid_reason)}</span><br>${head}. ${esc(ms.validation)}`;
   };
 })();

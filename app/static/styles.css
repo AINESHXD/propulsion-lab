@@ -4,56 +4,23 @@
    v3.0  graphite · hairlines · typography · whitespace
    ============================================================= */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("/lab/ds/tokens.css?v=1");
 
 :root {
-  /* surfaces */
-  --bg:          #08090b;
-  --surface:     #0d0e11;
-  --surface-2:   #131418;
-  --surface-3:   #191b20;
-  --surface-4:   #20232a;
-
-  /* hairlines */
-  --line:          rgba(255, 255, 255, 0.06);
-  --line-strong:   rgba(255, 255, 255, 0.10);
-  --line-emphasis: rgba(255, 255, 255, 0.18);
-
-  /* ink */
-  --text:        #f4f4f5;
-  --text-2:      rgba(244, 244, 245, 0.62);
-  --text-3:      rgba(244, 244, 245, 0.42);
-  --text-4:      rgba(244, 244, 245, 0.26);
-
   /* accent (used sparingly) */
-  --accent:        #7ba7eb;
-  --accent-strong: #9bbef0;
-  --accent-soft:   rgba(123, 167, 235, 0.10);
-  --accent-line:   rgba(123, 167, 235, 0.32);
+  --accent:        #8cb8e8;
+  --accent-strong: #aecdf0;
+  --accent-soft:   rgba(140, 184, 232, 0.10);
+  --accent-line:   rgba(140, 184, 232, 0.32);
 
   /* chart palette — muted, premium */
   --chart-temp:     #d97757;
-  --chart-pressure: #7ba7eb;
+  --chart-pressure: #8cb8e8;
   --chart-thrust:   #f4f4f5;
   --chart-tsfc:     #d4d4d8;
   --chart-eta:      #94a3b8;
   --chart-prop:     #a1a1aa;
   --chart-overall:  #71717a;
-
-  /* status: only for engineering conditions. The warning yellow and the red sit well away from every lab's accent
-     (ice blue, copper, violet), and each message also carries a sign (see .warnings, .limit), never colour alone. */
-  --ok:    #84cc8a;
-  --warn:  #f2c744;
-  --err:   #ff6b62;
-
-  /* typography */
-  --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, "Cascadia Mono", "Menlo", monospace;
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
-
-  /* motion */
-  --ease-soft: cubic-bezier(0.32, 0.72, 0.0, 1.0);
-  --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
   font-family: var(--font-sans);
@@ -607,7 +574,7 @@ button.unit-toggle:hover { color: var(--text); border-color: var(--line-2); }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
-  border: 1px solid rgba(123, 167, 235, 0.4);
+  border: 1px solid rgba(140, 184, 232, 0.4);
   border-radius: 999px;
   padding: 3px 9px;
   white-space: nowrap;
@@ -1168,7 +1135,7 @@ canvas { display: block; width: 100%; height: auto; }
 
 /* Real-gas comparison deltas: warmer (real gas hotter) vs cooler. */
 .delta-up { color: #f0883e; }
-.delta-down { color: #7ba7eb; }
+.delta-down { color: #8cb8e8; }
 
 table {
   width: 100%;
@@ -1883,7 +1850,7 @@ th {
   transition: border-color 160ms, color 160ms;
 }
 .info-pop:hover, .info-pop.open {
-  border-color: rgba(123, 167, 235, 0.65);
+  border-color: rgba(140, 184, 232, 0.65);
   color: rgba(244, 244, 245, 0.92);
 }
 .info-pop::after {
@@ -1927,7 +1894,7 @@ th {
   gap: 18px;
   padding: 14px 18px;
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-left: 2px solid rgba(123, 167, 235, 0.45);
+  border-left: 2px solid rgba(140, 184, 232, 0.45);
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.014);
 }
@@ -1946,14 +1913,14 @@ th {
 }
 .concept-strip .concept-cta {
   font-size: 12px;
-  color: rgba(123, 167, 235, 0.9);
+  color: rgba(140, 184, 232, 0.9);
   text-decoration: none;
-  border-bottom: 1px dashed rgba(123, 167, 235, 0.4);
+  border-bottom: 1px dashed rgba(140, 184, 232, 0.4);
   padding-bottom: 1px;
   cursor: pointer;
   white-space: nowrap;
 }
-.concept-strip .concept-cta:hover { color: #f4f4f5; border-bottom-color: #7ba7eb; }
+.concept-strip .concept-cta:hover { color: #f4f4f5; border-bottom-color: #8cb8e8; }
 
 /* Cycle insights — appears under the metric grid after each simulation.
    Rows are plain-English interpretations of the latest numbers. */
@@ -2044,9 +2011,9 @@ th {
   animation: flashAttention 1.2s cubic-bezier(0.32, 0.72, 0, 1) 1;
 }
 @keyframes flashAttention {
-  0%   { box-shadow: 0 0 0 0 rgba(123, 167, 235, 0); }
-  35%  { box-shadow: 0 0 0 4px rgba(123, 167, 235, 0.30); }
-  100% { box-shadow: 0 0 0 0 rgba(123, 167, 235, 0); }
+  0%   { box-shadow: 0 0 0 0 rgba(140, 184, 232, 0); }
+  35%  { box-shadow: 0 0 0 4px rgba(140, 184, 232, 0.30); }
+  100% { box-shadow: 0 0 0 0 rgba(140, 184, 232, 0); }
 }
 
 /* =========================================================
@@ -2069,7 +2036,7 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(120% 80% at 50% -20%, rgba(123, 167, 235, 0.06), transparent 60%),
+    radial-gradient(120% 80% at 50% -20%, rgba(140, 184, 232, 0.06), transparent 60%),
     radial-gradient(90% 60% at 90% 0%, rgba(217, 119, 87, 0.03), transparent 55%);
 }
 
@@ -2170,7 +2137,7 @@ a:focus-visible,
 
 /* --- Accent-tinted text selection. */
 ::selection {
-  background: rgba(123, 167, 235, 0.26);
+  background: rgba(140, 184, 232, 0.26);
   color: #ffffff;
 }
 
@@ -2221,7 +2188,7 @@ a:focus-visible,
   letter-spacing: 0.02em;
   color: var(--text);
   background:
-    radial-gradient(120% 120% at 30% 20%, rgba(123, 167, 235, 0.22), transparent 60%),
+    radial-gradient(120% 120% at 30% 20%, rgba(140, 184, 232, 0.22), transparent 60%),
     var(--surface-3);
   border: 1px solid var(--line-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);

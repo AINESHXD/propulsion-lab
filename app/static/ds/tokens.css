@@ -1,0 +1,46 @@
+/* DAS LABS design tokens, shared by the three laboratories. A lab's own stylesheet sets its accent and chart colours and
+   nothing else. Contrast on --surface-2: text 16.4, text-2 8.3, text-3 5.7, accents 6.5 to 8.8. */
+@font-face { font-family: "Inter"; src: url("/lab/assets/fonts/inter-100-900.woff2?v=1") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/lab/assets/fonts/jetbrains-mono-400.woff2?v=1") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/lab/assets/fonts/jetbrains-mono-600.woff2?v=1") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  --bg: #07090c;
+  --surface: #0d1015;
+  --surface-2: #12161d;
+  --surface-3: #181d25;
+  --surface-4: #212732;
+
+  --line: rgba(196, 212, 236, 0.085);
+  --line-strong: rgba(196, 212, 236, 0.15);
+  --line-emphasis: rgba(196, 212, 236, 0.28);
+
+  --text: #f1f4f8;
+  --text-2: #a7b0be;
+  --text-3: #8591a3;
+  --text-4: #6d788a;
+
+  /* Diagnostic states. Never used for decoration, always paired with a sign or a word. The brief's starting warning
+     (#E5B765, hue 38) sat 9 degrees from its copper accent (hue 29), so the warning is yellower and the copper redder. */
+  --ok: #69bc98;
+  --warn: #f2c744;
+  --err: #f07d78;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  --font-display: var(--font-sans);
+
+  /* 4 px spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;
+
+  --t-feedback: 80ms;
+  --t-hover: 140ms;
+  --t-panel: 220ms;
+  --t-workspace: 300ms;
+  --t-camera: 900ms;
+  --ease-soft: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-feedback: 1ms; --t-hover: 1ms; --t-panel: 1ms; --t-workspace: 1ms; --t-camera: 1ms; }
+}

@@ -34,6 +34,18 @@
     $("eKind").value = g.kind; setRanges(g.kind); $("eProp").value = g.propellant; $("eV").value = g.voltage_V; $("eI").value = g.current_A;
     mark(); solve();
   }
+  const IDS = ["eKind", "eProp", "eV", "eI", "eDry", "eMp"];
+  (window.ThrustState ??= {}).electric = {
+    get: () => ({ f: Object.fromEntries(IDS.map((id) => [id, $(id).value])), preset: presetId }),
+    set: (s) => {
+      if (RANGE[s.f.eKind]) setRanges(s.f.eKind);
+      IDS.forEach((id) => { if (s.f[id] != null) $(id).value = s.f[id]; });
+      presetId = presets.some((p) => p.id === s.preset) ? s.preset : null;
+      mark(); solve();
+    },
+    result: () => last && last.r, input: () => last && last.b,
+    name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom thruster", preset: () => presetId,
+  };
   const mark = () => [...$("ePresets").children].forEach((b) => b.classList.toggle("is-active", b.dataset.id === presetId));
   function solve() { labels(); clearTimeout(timer); timer = setTimeout(run, 120); }
   async function run() {
@@ -43,6 +55,7 @@
       const b = body(), r = await api("/thrust/electric", b, ctl.signal);
       last = { r, b };
       render();
+      window.dispatchEvent(new CustomEvent("das:solved"));
     } catch (e) { if (e.name !== "AbortError") $("eNote").textContent = e.message; }
   }
 
@@ -79,21 +92,11 @@
   }
 
   function chart() {
-    const box = $("eChart"), W = box.clientWidth, H = box.clientHeight;
-    if (!W) return;
-    const s = last.r.sweep, m = { l: 52, r: 52, t: 16, b: 30 };
-    const V0 = s[0].voltage_V, V1 = s[s.length - 1].voltage_V, Tm = Math.max(...s.map((q) => q.thrust_N)) * 1.12, Im = Math.max(...s.map((q) => q.isp_s)) * 1.12;
-    const X = (v) => m.l + ((v - V0) / (V1 - V0)) * (W - m.l - m.r), YT = (v) => H - m.b - (v / Tm) * (H - m.t - m.b), YI = (v) => H - m.b - (v / Im) * (H - m.t - m.b);
-    let g = "";
-    for (let k = 0; k <= 4; k++) { const a = (Tm / 1.12) * k / 4, b = (Im / 1.12) * k / 4;
-      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${YT(a)}" y2="${YT(a)}" stroke="var(--c-grid)"/><text x="${m.l - 8}" y="${YT(a) + 3}" text-anchor="end">${fmt(a * 1e3)}</text><text x="${W - m.r + 8}" y="${YI(b) + 3}">${fmt(b)}</text>`; }
-    for (let k = 0; k <= 5; k++) { const v = V0 + (V1 - V0) * k / 5; g += `<text x="${X(v)}" y="${H - m.b + 17}" text-anchor="middle">${fmt(v)}</text>`; }
-    g += `<text x="${m.l}" y="${m.t - 4}">THRUST, MN</text><text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" fill="var(--c-torque)">ISP, S</text><text x="${W - m.r}" y="${H - 1}" text-anchor="end">VOLTAGE, V</text>`;
-    const line = (k, Y, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${s.map((q) => `${X(q.voltage_V).toFixed(1)},${Y(q[k]).toFixed(1)}`).join(" ")}"/>`;
-    g += line("isp_s", YI, "var(--c-torque)", 1.3) + line("thrust_N", YT, "var(--accent)", 1.8);
-    const v = last.b.voltage_V;
-    if (v >= V0 && v <= V1) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line-emphasis)" stroke-dasharray="2 4"/><circle cx="${X(v)}" cy="${YT(last.r.thrust_N)}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>`;
-    box.innerHTML = `<svg>${g}</svg>`;
+    const s = last.r.sweep, v = last.b.voltage_V;
+    window.DASPlot.draw($("eChart"), { title: "Thrust and Isp against voltage", x: { label: "Voltage", unit: "V" },
+      y: [{ label: "Thrust", unit: "mN", zero: true }, { label: "Isp", unit: "s", zero: true }],
+      series: [{ name: "Thrust", color: "var(--accent)", pts: s.map((q) => [q.voltage_V, q.thrust_N * 1e3]) }, { name: "Isp", axis: 1, color: "var(--c-torque)", pts: s.map((q) => [q.voltage_V, q.isp_s]) }],
+      marks: [{ x: v, label: "Your voltage" }], points: [{ x: v, y: last.r.thrust_N * 1e3 }] });
   }
 
   async function boot() {

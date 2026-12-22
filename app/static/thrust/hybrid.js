@@ -35,6 +35,17 @@
     $("hDt").value = +(g.throat_diameter_m * 1000).toFixed(1); $("hEps").value = g.area_ratio; $("hAlt").value = g.altitude_m / 1000;
     foot(); mark(); solve();
   }
+  const IDS = ["hPair", "hMox", "hOx", "hPort", "hOD", "hL", "hPorts", "hDt", "hEps", "hAlt"];
+  (window.ThrustState ??= {}).hybrid = {
+    get: () => ({ f: Object.fromEntries(IDS.map((id) => [id, $(id).value])), preset: presetId }),
+    set: (s) => {
+      IDS.forEach((id) => { if (s.f[id] != null) $(id).value = s.f[id]; });
+      presetId = presets.some((p) => p.id === s.preset) ? s.preset : null;
+      foot(); mark(); solve();
+    },
+    result: () => last && last.r, input: () => last && last.b,
+    name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom hybrid motor", preset: () => presetId,
+  };
   const foot = () => { $("hFoot").textContent = cat.fuels.find((f) => f.id === $("hPair").value)?.source ?? ""; };
   const mark = () => [...$("hPresets").children].forEach((b) => b.classList.toggle("is-active", b.dataset.id === presetId));
   function solve() {
@@ -50,6 +61,7 @@
       $("hWarn").innerHTML = (r.valid === false ? `<div class="limit warning"><b>Outside model range</b><span>${esc(r.invalid_reason)} Treat the figures below as indicative only.</span></div>` : "") +
         r.warnings.map((w) => `<div class="limit"><b>Note</b><span>${esc(w)}</span></div>`).join("");
       render();
+      window.dispatchEvent(new CustomEvent("das:solved"));
     } catch (e) {
       if (e.name === "AbortError") return;
       $("hWarn").innerHTML = `<div class="limit warning"><b>Error</b><span>${esc(e.message)}</span></div>`;
@@ -86,25 +98,13 @@
   }
 
   function chart() {
-    const box = $("hChart"), W = box.clientWidth, H = box.clientHeight;
-    if (!W) return;
-    const r = last.r, c = r.curve, m = { l: 52, r: 52, t: 16, b: 30 }, T = r.burn_time_s * 1.04 || 1;
-    const A = mode === "f" ? ["thrust_N", r.peak_thrust_N, "var(--accent)"] : ["mixture_ratio", Math.max(...c.map((q) => q.mixture_ratio)), "var(--accent)"];
-    const B = mode === "f" ? ["chamber_pressure_Pa", r.peak_pressure_Pa, "var(--c-torque)"] : ["ox_flux_kg_m2_s", Math.max(...c.map((q) => q.ox_flux_kg_m2_s)), "var(--c-torque)"];
-    const Am = A[1] * 1.15 || 1, Bm = B[1] * 1.15 || 1;
-    const X = (v) => m.l + (v / T) * (W - m.l - m.r), YA = (v) => H - m.b - (v / Am) * (H - m.t - m.b), YB = (v) => H - m.b - (v / Bm) * (H - m.t - m.b);
-    const [, fu] = force(r.peak_thrust_N), fk = fu === "MN" ? 1e6 : fu === "kN" ? 1e3 : 1;
-    const la = (v) => (mode === "f" ? fmt(v / fk, fk > 1 ? 1 : 0) : fmt(v, 1)), lb = (v) => (mode === "f" ? fmt(v / 1e6, 1) : fmt(v));
-    let g = "";
-    for (let k = 0; k <= 4; k++) { const a = (Am / 1.15) * k / 4, b2 = (Bm / 1.15) * k / 4;
-      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${YA(a)}" y2="${YA(a)}" stroke="var(--c-grid)"/><text x="${m.l - 8}" y="${YA(a) + 3}" text-anchor="end">${la(a)}</text><text x="${W - m.r + 8}" y="${YB(b2) + 3}">${lb(b2)}</text>`; }
-    for (let k = 0; k <= 5; k++) { const v = (T / 1.04) * k / 5; g += `<text x="${X(v)}" y="${H - m.b + 17}" text-anchor="middle">${fmt(v, v < 10 ? 1 : 0)}</text>`; }
-    g += `<text x="${m.l}" y="${m.t - 4}">${mode === "f" ? `THRUST, ${fu.toUpperCase()}` : "O/F"}</text><text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" fill="var(--c-torque)">${mode === "f" ? "PRESSURE, MPA" : "OXIDISER FLUX, KG/M² S"}</text><text x="${W - m.r}" y="${H - 1}" text-anchor="end">TIME, S</text>`;
-    const line = (key, Y, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${c.map((q) => `${X(q.time_s).toFixed(1)},${Y(q[key]).toFixed(1)}`).join(" ")}"/>`;
-    g += line(B[0], YB, B[2], 1.3) + line(A[0], YA, A[2], 1.8);
-    g += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line-emphasis)" stroke-dasharray="2 4"/>`;
-    box.innerHTML = `<svg>${g}</svg>`;
-    $("hChartTitle").textContent = mode === "f" ? "Thrust and chamber pressure" : "Mixture ratio and oxidiser flux";
+    const r = last.r, c = r.curve, [, fu] = force(r.peak_thrust_N), fk = fu === "MN" ? 1e6 : fu === "kN" ? 1e3 : 1;
+    const f = mode === "f", title = f ? "Thrust and chamber pressure" : "Mixture ratio and oxidiser flux";
+    const A = f ? ["Thrust", fu, (q) => q.thrust_N / fk] : ["Mixture ratio, O/F", "", (q) => q.mixture_ratio];
+    const B = f ? ["Chamber pressure", "MPa", (q) => q.chamber_pressure_Pa / 1e6] : ["Oxidiser flux", "kg/(m\u00b2 s)", (q) => q.ox_flux_kg_m2_s];
+    window.DASPlot.draw($("hChart"), { title, x: { label: "Time", unit: "s" }, y: [A, B].map(([label, unit]) => ({ label, unit, zero: true })),
+      series: [A, B].map(([name, , get], axis) => ({ name, axis, color: axis ? "var(--c-torque)" : "var(--accent)", pts: c.map((q) => [q.time_s, get(q)]) })) });
+    $("hChartTitle").textContent = title;
   }
 
   function draw() { if (!last) return; chart(); }

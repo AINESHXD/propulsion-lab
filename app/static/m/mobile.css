@@ -19,8 +19,8 @@
   --text-2:      rgba(244, 244, 245, 0.64);
   --text-3:      rgba(244, 244, 245, 0.40);
 
-  --accent:        #7ba7eb;
-  --accent-soft:   rgba(123, 167, 235, 0.12);
+  --accent:        #8cb8e8;
+  --accent-soft:   rgba(140, 184, 232, 0.12);
   --thrust:        #f0883e;
   --thrust-soft:   rgba(240, 136, 62, 0.12);
   --temp:          #d97757;
@@ -425,7 +425,7 @@ button, input, select { font-family: inherit; }
   padding: 14px;
 }
 .m-metric.accent-thrust { border-color: rgba(240,136,62,0.30); background: linear-gradient(180deg, var(--thrust-soft), var(--surface)); }
-.m-metric.accent-tsfc   { border-color: rgba(123,167,235,0.30); background: linear-gradient(180deg, var(--accent-soft), var(--surface)); }
+.m-metric.accent-tsfc   { border-color: rgba(140, 184, 232,0.30); background: linear-gradient(180deg, var(--accent-soft), var(--surface)); }
 .m-metric-label {
   font-family: var(--font-mono);
   font-size: 11px;

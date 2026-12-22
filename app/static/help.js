@@ -97,7 +97,7 @@
         margin-left:10px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);
         color:#9197a1;font:600 12px/1 ui-monospace,monospace;cursor:pointer;vertical-align:middle;
         transition:border-color .15s,color .15s,background .15s;}
-      .help-i:hover{border-color:#7ba7eb;color:#cfe0ff;background:rgba(123,167,235,.14);}
+      .help-i:hover{border-color:#8cb8e8;color:#cfe0ff;background:rgba(140, 184, 232,.14);}
       #helpBackdrop{position:fixed;inset:0;z-index:9500;background:rgba(7,8,11,.6);backdrop-filter:blur(3px);
         display:none;opacity:0;transition:opacity .2s ease;}
       #helpBackdrop.in{opacity:1;}
@@ -112,14 +112,14 @@
       #helpModal .x{position:absolute;top:16px;right:18px;width:28px;height:28px;border-radius:8px;
         border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#c2c7cf;cursor:pointer;
         font-size:13px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;}
-      #helpModal .x:hover{color:#fff;border-color:#7ba7eb;}
+      #helpModal .x:hover{color:#fff;border-color:#8cb8e8;}
       #helpModal h3{margin:0 0 4px;font-size:1.22rem;font-weight:650;letter-spacing:-.01em;padding-right:34px;}
       #helpModal .sec{margin-top:18px;}
-      #helpModal .lbl{font:600 .62rem/1 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#7ba7eb;margin:0 0 7px;}
+      #helpModal .lbl{font:600 .62rem/1 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#8cb8e8;margin:0 0 7px;}
       #helpModal p{margin:0;color:#c8ccd3;font-size:.9rem;}
       #helpModal ol{margin:0;padding-left:20px;color:#c8ccd3;font-size:.9rem;}
       #helpModal ol li{margin:0 0 6px;}
-      #helpModal .where{border-left:2px solid rgba(123,167,235,.5);padding-left:13px;color:#aeb4bd;font-size:.88rem;}
+      #helpModal .where{border-left:2px solid rgba(140, 184, 232,.5);padding-left:13px;color:#aeb4bd;font-size:.88rem;}
       @media(prefers-reduced-motion:reduce){#helpBackdrop,#helpModal{transition:none;}}
     `;
     const s = document.createElement("style");

@@ -46,7 +46,10 @@
          by uncommenting and setting data-domain to your production domain. Left
          inert here so no third-party script loads before you opt in. -->
     <!-- <script defer data-domain="YOUR-DOMAIN.com" src="https://plausible.io/js/script.js"></script> -->
-    <link rel="stylesheet" href="/lab/styles.css?v=20261222-vp" />
+    <link rel="stylesheet" href="/lab/styles.css?v=20270102" />
+    <!-- The workspace shell builds the page's layout; hold the first paint until it has, for four seconds at most. -->
+    <script>document.documentElement.classList.add("wk-boot");setTimeout(function(){document.documentElement.classList.remove("wk-boot")},4000);</script>
+    <link rel="stylesheet" href="/lab/ds/workspace.css?v=1" />
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
       <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/lab/favicon-32.png" />
@@ -165,6 +168,7 @@
     </style>
   </head>
   <body>
+    <div class="wk-splash" aria-hidden="true">Opening the workspace</div>
 
     <!-- ============================================
          MOBILE GATE  (shown < 760px; app hidden behind it)
@@ -1736,11 +1740,12 @@
       </div>
     </footer>
 
-    <script src="/lab/model-status.js?v=20261218"></script>
-    <script src="/lab/level1-compare.js?v=20261222b"></script>
-    <script src="/lab/app.js?v=20261222-l1"></script>
-    <script src="/lab/tour.js?v=20261103-jet3d"></script>
-    <script src="/lab/help.js?v=20260603-trans"></script>
+    <script src="/lab/model-status.js?v=20270102"></script>
+    <script src="/lab/level1-compare.js?v=20270102"></script>
+    <script src="/lab/ds/plot.js?v=1"></script>
+    <script src="/lab/app.js?v=20270102"></script>
+    <script src="/lab/tour.js?v=20270102"></script>
+    <script src="/lab/help.js?v=20270102"></script>
     <script src="/lab/casestudies.js?v=20260603-dedash"></script>
 
     <!-- Mobile nav (hamburger) toggle. Self-contained + defensive so the menu
@@ -1787,6 +1792,9 @@
         });
       })();
     </script>
-    <script src="/lab/workstation.js?v=20261222c" defer></script>
+    <script src="/lab/workstation.js?v=20270102" defer></script>
+    <script src="/lab/ds/workspace.js?v=1" defer></script>
+    <script src="/lab/ds/fields.js?v=1" defer></script>
+    <script src="/lab/ds/lab-propulsion.js?v=1" defer></script>
   </body>
 </html>

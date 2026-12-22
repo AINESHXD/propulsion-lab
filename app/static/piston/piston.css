@@ -8,55 +8,22 @@
    swapped for PistonLab's combustion orange.
    ============================================================= */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("/lab/ds/tokens.css?v=1");
 
 :root {
-  /* surfaces */
-  --bg:          #08090b;
-  --surface:     #0d0e11;
-  --surface-2:   #131418;
-  --surface-3:   #191b20;
-  --surface-4:   #20232a;
-
-  /* hairlines */
-  --line:          rgba(255, 255, 255, 0.06);
-  --line-strong:   rgba(255, 255, 255, 0.10);
-  --line-emphasis: rgba(255, 255, 255, 0.18);
-
-  /* ink */
-  --text:        #f4f4f5;
-  --text-2:      rgba(244, 244, 245, 0.62);
-  --text-3:      rgba(244, 244, 245, 0.42);
-  --text-4:      rgba(244, 244, 245, 0.26);
-
   /* accent (used sparingly) — PropulsionLab's blue, one hue over */
-  --accent:        #d9824a;
-  --accent-strong: #eaa27a;
-  --accent-soft:   rgba(217, 130, 74, 0.10);
-  --accent-line:   rgba(217, 130, 74, 0.32);
+  --accent:        #d48a5a;
+  --accent-strong: #e6ab83;
+  --accent-soft:   rgba(212, 138, 90, 0.10);
+  --accent-line:   rgba(212, 138, 90, 0.32);
 
   /* chart palette — muted, premium */
-  --c-pv:     #d9824a;   /* P–V loop / pressure — the accent line */
+  --c-pv:     #d48a5a;   /* P–V loop / pressure — the accent line */
   --c-temp:   #e9c46a;   /* temperature */
-  --c-power:  #d9824a;   /* power */
+  --c-power:  #d48a5a;   /* power */
   --c-torque: #94a3b8;   /* torque — cool slate, for contrast */
   --c-grid:   rgba(255, 255, 255, 0.07);
   --c-axis:   rgba(244, 244, 245, 0.42);
-
-  /* status: only for engineering conditions. The warning yellow and the red sit well away from every lab's accent
-     (ice blue, copper, violet), and each message also carries a sign (see .warnings, .limit), never colour alone. */
-  --ok:    #84cc8a;
-  --warn:  #f2c744;
-  --err:   #ff6b62;
-
-  /* typography */
-  --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, "Cascadia Mono", "Menlo", monospace;
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
-
-  /* motion */
-  --ease-soft: cubic-bezier(0.32, 0.72, 0.0, 1.0);
-  --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
   font-family: var(--font-sans);
@@ -1094,7 +1061,7 @@ canvas { display: block; width: 100%; }
   background: var(--surface-2);
 }
 .ebar-seg { height: 100%; min-width: 1px; transition: flex-grow 360ms var(--ease-soft); }
-.ebar-seg.work    { background: #d9824a; }
+.ebar-seg.work    { background: #d48a5a; }
 .ebar-seg.wall    { background: #d97757; }
 .ebar-seg.exhaust { background: #4b5468; }
 .ebar-legend {

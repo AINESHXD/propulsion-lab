@@ -51,7 +51,7 @@
       #tourBackdrop.in{opacity:1;}
       #tourBackdrop.clear{background:transparent;}      /* element steps: ring does the dimming */
       #tourHi{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;opacity:0;
-        box-shadow:0 0 0 9999px rgba(7,8,11,.72),0 0 0 1.5px rgba(123,167,235,.95),0 0 30px rgba(123,167,235,.5);
+        box-shadow:0 0 0 9999px rgba(7,8,11,.72),0 0 0 1.5px rgba(140, 184, 232,.95),0 0 30px rgba(140, 184, 232,.5);
         transition:opacity .2s ease;}
       #tourHi.show{opacity:1;}
       #tourTip{position:fixed;z-index:9002;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
@@ -62,18 +62,18 @@
         opacity:0;transition:opacity .2s ease,transform .2s ease;
         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;}
       #tourTip.show{opacity:1;transform:translateX(-50%) translateY(0);}
-      #tourTip .eyebrow{font:600 .6rem/1 ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;color:#7ba7eb;margin:0 0 9px;}
+      #tourTip .eyebrow{font:600 .6rem/1 ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;color:#8cb8e8;margin:0 0 9px;}
       #tourTip h3{margin:0 0 7px;font-size:1.04rem;font-weight:650;letter-spacing:-.01em;}
       #tourTip p{margin:0 0 16px;color:#c2c7cf;font-size:.88rem;}
       #tourTip .foot{display:flex;align-items:center;gap:12px;}
       #tourTip .prog{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;}
-      #tourTip .prog i{display:block;height:100%;background:#7ba7eb;border-radius:3px;transition:width .3s cubic-bezier(.4,0,.2,1);}
+      #tourTip .prog i{display:block;height:100%;background:#8cb8e8;border-radius:3px;transition:width .3s cubic-bezier(.4,0,.2,1);}
       #tourTip .acts{display:flex;gap:7px;align-items:center;}
       #tourTip button{font:inherit;font-size:.8rem;border-radius:10px;padding:7px 13px;cursor:pointer;
         border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#f3f4f6;
         transition:border-color .15s,color .15s,background .15s;}
-      #tourTip button:hover{border-color:#7ba7eb;color:#fff;background:rgba(123,167,235,.12);}
-      #tourTip button.primary{background:#7ba7eb;border-color:#7ba7eb;color:#0a0b0e;font-weight:600;}
+      #tourTip button:hover{border-color:#8cb8e8;color:#fff;background:rgba(140, 184, 232,.12);}
+      #tourTip button.primary{background:#8cb8e8;border-color:#8cb8e8;color:#0a0b0e;font-weight:600;}
       #tourTip button.primary:hover{background:#9cbcf0;}
       #tourTip button.skip{background:none;border:none;color:#878d97;padding:7px 6px;}
       #tourTip button.skip:hover{color:#f3f4f6;}
