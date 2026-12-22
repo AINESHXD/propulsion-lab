@@ -2207,6 +2207,7 @@ async function runAdvancedSimulation() {
   setActiveStation(Object.values(result.station_table)[0]?.station ?? 0);
   animateStationChart(result, advancedStationCanvas);
   updateGraphCanvases();
+  window.renderLevelCompare && window.renderLevelCompare(document.getElementById("advancedL1Panel"), selectedEngine, inputs);
   $("#advancedCaseLabel").textContent = `${engineLabels[selectedEngine]} run`;
   return result;
 }
@@ -2269,6 +2270,7 @@ async function runSimulation() {
   updateCycleInsights(result, inputs);
   updateEmissions(result);
   updateRealGasPanel(result);
+  window.renderLevelCompare && window.renderLevelCompare(document.getElementById("l1Panel"), "turbojet", inputs);
   $("#caseLabel").textContent = "Latest run";
   return result;
 }
