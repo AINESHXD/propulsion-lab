@@ -868,7 +868,7 @@ function drawEngine() {
   const headGapFactor = 2 / Math.max(1.4, cr - 1);   // clearance / crank radius
   const caseFactor = 1.42;                           // crankcase radius / crank radius
   const above = 1 + visRod + 0.45 + headGapFactor;   // journal to head, in crank radii
-  const crankR = Math.min(56, (h - TOP - BOT) / (above + caseFactor));
+  const crankR = Math.min(130, (h - TOP - BOT) / (above + caseFactor));
   const strokePx = 2 * crankR;
   const rodLen = crankR * visRod;
   const pistonH = crankR * 0.9;

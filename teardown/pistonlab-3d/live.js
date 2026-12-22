@@ -60,6 +60,7 @@ const sizeCanvas = (c) => {
 
 export function runLive() {
   const app = document.getElementById('app');
+  app.setAttribute('role', 'main');
   const canvas = el('canvas');
   canvas.id = 'gl';
   canvas.setAttribute('aria-label', 'Interactive 3D engine. Drag to orbit, scroll to zoom, click a part to inspect it.');
@@ -80,7 +81,7 @@ export function runLive() {
       <img class="brand-product" src="/lab/assets/pistonlab_wordmark.png" alt="PistonLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>PistonLab</span>'">
       <span class="pill">3D</span>
     </a>
-    <div class="pl-title"><b id="t-name">Engine</b><span id="t-sub"></span></div>
+    <div class="pl-title"><b id="t-name" role="heading" aria-level="1">Engine</b><span id="t-sub"></span></div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Camera view" id="g-view"></div>
       <div class="seg" role="group" aria-label="Cutaway" id="g-cut"></div>

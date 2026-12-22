@@ -62,6 +62,7 @@ const sizeCanvas = (c) => {
 
 export function runLive() {
   const app = document.getElementById('app');
+  app.setAttribute('role', 'main');
   const canvas = el('canvas');
   canvas.id = 'gl';
   canvas.setAttribute('aria-label', 'Interactive 3D engine cutaway. Drag to orbit, scroll to zoom, click a part to inspect it.');
@@ -81,7 +82,7 @@ export function runLive() {
       <img class="brand-product" src="/lab/assets/propulsionlab_wordmark.png" alt="PropulsionLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>PropulsionLab</span>'">
       <span class="pill">3D</span>
     </a>
-    <div class="pl-title"><b id="t-name">Engine</b><span id="t-sub"></span></div>
+    <div class="pl-title"><b id="t-name" role="heading" aria-level="1">Engine</b><span id="t-sub"></span></div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Camera view" id="g-view"></div>
       <div class="seg" role="group" aria-label="Cutaway" id="g-cut"></div>
@@ -266,7 +267,11 @@ export function runLive() {
     cut = c;
     if (J) rebuild();
   };
-  segs($('g-cut'), CUTS, () => cut, setCutMode);
+  // a new cut rebuilds the geometry, which takes a moment: the button shows as pressed first
+  segs($('g-cut'), CUTS, () => cut, (c) => {
+    cut = c;
+    requestAnimationFrame(() => setTimeout(() => cut === c && setCutMode(c)));
+  });
 
   // ------------------------------------------------------------ side panel
   const showTab = (which) => {

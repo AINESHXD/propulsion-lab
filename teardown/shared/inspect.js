@@ -62,6 +62,7 @@ body.has-sec .rightcol { max-height: calc(100% - 330px); }
 /* on a narrow window the cube stands in for the camera buttons */
 @media (max-width: 1080px) { body:not(.ws) #g-view, body:not(.ws) .pl-title { display: none; } }
 @media (max-width: 700px) { body:not(.ws) .pl-title { display: flex; } }
+@media (min-width: 701px) and (max-width: 920px) { body:not(.ws) .brand :is(.brand-mark, .brand-dot, .pill) { display: none; } body:not(.ws) .bar { gap: 8px; padding: 0 10px; } body:not(.ws) .bar .tools { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 6px; } }
 body.present .pl-side, body.present .bottom, body.present .tools, body.present .hint, body.present .tourchip, body.present .mobtabs { display: none !important; }
 .ex-how { width: 100%; height: 26px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; padding: 0 6px; }
 #pane-lay .hintline { font-size: 11px; line-height: 1.45; color: var(--text-3); margin: 0 2px 12px; }

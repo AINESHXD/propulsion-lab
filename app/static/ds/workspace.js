@@ -872,7 +872,7 @@
     if (cfg.changed) for (const k of ['input', 'change']) root.addEventListener(k, () => setTimeout(paint));
 
     // ---------------------------------------------------------------- finding things: links, tours and the palette
-    function reveal(node) {
+    function reveal(node, now = false) {
       if (!node) return;
       const v = Object.values(views).find((x) => x.box.contains(node));
       const t = Object.values(an).find((x) => x.box.contains(node));
@@ -886,7 +886,23 @@
       }
       if (narrow() && v && sheetOpen) sheet(sheetOpen);
       for (let d = node.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true;
-      node.scrollIntoView({block: 'center', behavior: calm.matches ? 'auto' : 'smooth'});
+      node.scrollIntoView({block: 'center', behavior: now || calm.matches ? 'auto' : 'smooth'});
+    }
+    /** bring a part of the console on screen at once and say what stands there now; null when this setup does not show it */
+    function spot(sel) {
+      let n = root.querySelector(sel);
+      if (n?.tagName === 'CANVAS' && n.nextElementSibling?.matches('.dp')) n = n.nextElementSibling;
+      if (!n) return null;
+      reveal(n, true);
+      const r = n.getBoundingClientRect();
+      return r.width && r.height ? n : null;
+    }
+    /** the part of it that can be seen inside its panel */
+    function seen(n) {
+      const r = n.getBoundingClientRect();
+      const q = n.closest('.wk-view, .wk-scroll, .wk-pane')?.getBoundingClientRect() ?? r;
+      const [left, top] = [Math.max(r.left, q.left), Math.max(r.top, q.top)];
+      return {left, top, width: Math.max(0, Math.min(r.right, q.right) - left), height: Math.max(0, Math.min(r.bottom, q.bottom) - top)};
     }
     document.addEventListener('click', (e) => {
       const a = e.target.closest?.('a[href^="#"]');
@@ -960,7 +976,7 @@
       if (n) reveal(n);
     }
     let first = null;
-    addEventListener('das:solved', () => {
+    const onSolve = () => {
       S.solved = new Date();
       if (first === null) {
         first = snap();
@@ -973,23 +989,28 @@
           });
         }], ['Discard', () => localStorage.removeItem(`${K}autosave`)]], 15000);
       }
+      root.classList.add('solved');
       later();
       paint();
       paintBaseline();
       Promise.resolve(cfg.onSolved?.(live())).then(restore3d);
-    });
+    };
+    addEventListener('das:solved', onSolve);
+    // the first solve can come back before this shell is ready to hear about it
+    setTimeout(() => !S.solved && cfg.results?.().length && onSolve());
     if (pill) new MutationObserver(paint).observe(pill, {childList: true, characterData: true, subtree: true});
     if (units) units.addEventListener('click', () => setTimeout(() => {
       paint();
       paintBaseline();
     }, 30));
-    const api = {show, showTab, reveal, usePreset, save, step, openProject, check, live, toast, dialog, openMenu, layout: L, views, analysis: an, root,
+    const api = {show, showTab, reveal, spot, seen, usePreset, save, step, openProject, check, live, toast, dialog, openMenu, layout: L, views, analysis: an, root,
       /** name the thing the user picked, from any view; the status bar and the 3D model follow */
       select(name) {
         S.selected = name || 'Nothing selected';
         paint();
       }, refresh: paint, snapshot: () => cfg.state.get(), state: () => ({hist: hist.length, at, proj, dirty: dirty(), baseline})};
     window.WK = api;
+    setTimeout(() => root.classList.add('solved'), 4000); // whatever the first solve did, the panels show
     cfg.onMount?.(api);
     dispatchEvent(new CustomEvent('das:workspace'));
     return api;

@@ -257,3 +257,14 @@ html:not(.wk-boot) .wk-splash { display: none; }
 .wk .panel-heading .help-i { width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; font: 500 11px/1 var(--font-sans); border-color: var(--line-strong); color: var(--text-2); }
 .wk .od-panel .od-throttle label { display: block; }
 .wk input[type="range"] { accent-color: var(--accent); }
+
+/* the results fill in with the first solve: they appear once, in place, and do not push each other down */
+.wk:not(.solved) .wk-right .wk-mirror, .wk:not(.solved) .wk-right .panel, .wk:not(.solved) .wk-right .card { visibility: hidden; }
+
+/* the engine drawing takes the room its view has, instead of a fixed strip at the top of it */
+.wk-view > .viewer-panel { min-height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+.wk-view > .viewer-panel #engineViewerCanvas { flex: 1 1 200px; height: 0; min-height: 170px; max-height: min(62vh, 34vw); }
+.wk-view.fill .card:has(#engineCanvas) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wk-view.fill .card:has(#engineCanvas) .plot-wrap { flex: 1; min-height: 220px; position: relative; }
+.wk-view.fill .card:has(#engineCanvas) canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wk.narrow .wk-view > .viewer-panel #engineViewerCanvas { max-height: 60vw; }

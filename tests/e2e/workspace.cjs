@@ -307,6 +307,43 @@ const results = [];
         return P.spec.x.cats.length > 3 && P.spec.x.cats.every((c) => text.includes(c)) && P.svg(1000, 560, 'light').includes('Input raised') || 'labels missing';
       });
     });
+    await t('a first solve that comes back early is still noticed', async () => {
+      const q = await c.newPage();
+      await q.route(/ds\/(workspace|fields|lab-\w+)\.js/, async (r) => {
+        await new Promise((go) => setTimeout(go, 1500));
+        await r.continue();
+      });
+      await q.goto(`http://localhost:8000${L.url}`);
+      await q.waitForFunction(() => window.WK, null, {timeout: 9000});
+      await q.waitForTimeout(700);
+      const said = await q.evaluate(() => document.querySelector('.wk-status').innerText);
+      await q.close();
+      return /Last solved/.test(said) || said;
+    });
+    if (lab !== 'thrust') await t('every step of the guided tour points at something on screen', async () => {
+      const T = lab === 'propulsion' ? ['PLTour', 'tour'] : ['PistonTour', 'plabTour'];
+      await p.evaluate((n) => window[n].start(), T[0]);
+      const bad = [];
+      let pointed = 0;
+      for (let i = 0; i < 20; i++) {
+        await p.waitForTimeout(340);
+        const r = await p.evaluate((n) => {
+          const [hi, tip] = [document.getElementById(`${n}Hi`), document.getElementById(`${n}Tip`)];
+          if (!tip) return null;
+          const q = hi.getBoundingClientRect();
+          const c = tip.getBoundingClientRect();
+          const hid = Math.max(0, Math.min(q.right, c.right) - Math.max(q.left, c.left)) * Math.max(0, Math.min(q.bottom, c.bottom) - Math.max(q.top, c.top)) / (q.width * q.height);
+          return {title: tip.querySelector('h3').textContent, on: hi.classList.contains('show'), hid, w: q.width, h: q.height, in: q.top > -8 && q.left > -8 && q.right < innerWidth + 8 && q.bottom < innerHeight + 8, last: /Done/.test(tip.querySelector('[data-next]').textContent)};
+        }, T[1]);
+        if (!r) break;
+        if (r.on) pointed++;
+        if (r.on && (r.w < 20 || r.h < 20 || !r.in || r.hid > 0.1)) bad.push(r);
+        if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/tour-${lab}-${i}.png`});
+        await p.keyboard.press('ArrowRight');
+        if (r.last) break;
+      }
+      return (!bad.length && pointed >= 9) || {pointed, bad};
+    });
     await t('the command palette opens', async () => {
       await p.keyboard.press('Control+k');
       await p.waitForTimeout(250);

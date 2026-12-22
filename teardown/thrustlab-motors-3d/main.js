@@ -26,6 +26,7 @@ const mm = (m) => (m >= 1 ? `${fmt(m)} m` : `${fmt(m * 1000)} mm`);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 
 const app = document.getElementById('app');
+app.setAttribute('role', 'main');
 const canvas = el('canvas');
 canvas.id = 'gl';
 canvas.setAttribute('role', 'img');
@@ -45,7 +46,7 @@ ui.innerHTML = `
       <img class="brand-product" src="/lab/assets/thrustlab_wordmark.png?v=20261202h" alt="ThrustLab" onerror="this.outerHTML='<span class=&quot;brand-txt2&quot;>ThrustLab</span>'">
       <span class="pill">3D</span>
     </a>
-    <div class="pl-title"><b id="t-name">Motor</b><span id="t-sub"></span></div>
+    <div class="pl-title"><b id="t-name" role="heading" aria-level="1">Motor</b><span id="t-sub"></span></div>
     <div class="tools">
       <div class="seg" role="group" aria-label="Camera view" id="g-view"></div>
       <div class="seg" role="group" aria-label="Cutaway" id="g-cut"></div>

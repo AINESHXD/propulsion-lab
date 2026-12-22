@@ -57,6 +57,7 @@
   // gating (and the odd collapsed panel) can hide whole cards; ringing one of
   // those would put a highlight around nothing.
   function visible(sel) {
+    if (window.WK) return !!window.WK.spot(sel);
     const el = document.querySelector(sel);
     if (!el) return false;
     const r = el.getBoundingClientRect();
@@ -70,15 +71,15 @@
         opacity:0;transition:opacity .25s ease;pointer-events:auto;}
       #plabTourBackdrop.in{opacity:1;}
       #plabTourBackdrop.clear{background:transparent;}
-      #plabTourHi{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;opacity:0;
+      #plabTourHi{position:fixed;z-index:9001;border-radius:5px;pointer-events:none;opacity:0;
         box-shadow:0 0 0 9999px rgba(8,7,6,.74),0 0 0 1.5px rgba(212, 138, 90,.95),0 0 30px rgba(212, 138, 90,.45);
         transition:opacity .2s ease;}
       #plabTourHi.show{opacity:1;}
       #plabTourTip{position:fixed;z-index:9002;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
         width:400px;max-width:calc(100vw - 28px);
         background:linear-gradient(180deg,rgba(26,23,20,.98),rgba(16,14,12,.99));
-        border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:18px 20px 15px;
-        box-shadow:0 24px 60px rgba(0,0,0,.6);backdrop-filter:blur(16px);color:#f4f2ef;
+        border:1px solid rgba(255,255,255,.13);border-radius:6px;padding:18px 20px 15px;
+        box-shadow:0 24px 60px rgba(0,0,0,.6);color:#f4f2ef;
         opacity:0;transition:opacity .2s ease,transform .2s ease;
         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;}
       #plabTourTip.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -91,7 +92,7 @@
       #plabTourTip .prog i{display:block;height:100%;background:#d48a5a;border-radius:3px;
         transition:width .3s cubic-bezier(.4,0,.2,1);}
       #plabTourTip .acts{display:flex;gap:7px;align-items:center;}
-      #plabTourTip button{font:inherit;font-size:.8rem;border-radius:10px;padding:7px 13px;cursor:pointer;
+      #plabTourTip button{font:inherit;font-size:.8rem;border-radius:4px;padding:7px 13px;cursor:pointer;
         border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#f4f2ef;
         transition:border-color .15s,color .15s,background .15s;}
       #plabTourTip button:hover{border-color:#d48a5a;color:#fff;background:rgba(212, 138, 90,.14);}
@@ -190,10 +191,19 @@
     unstuck = [];
   }
 
+  // In the workspace a target may sit in another view, a closed panel or behind a chart: the shell brings it out.
+  let shown = null;
+  const find = (sel) => (shown = window.WK ? window.WK.spot(sel) : document.querySelector(sel));
+
   function ring(target) {
-    const r = target.getBoundingClientRect(), pad = 6;
+    const r = window.WK ? window.WK.seen(target) : target.getBoundingClientRect(), pad = 6;
     els.hi.style.top = `${r.top - pad}px`; els.hi.style.left = `${r.left - pad}px`;
     els.hi.style.width = `${r.width + pad * 2}px`; els.hi.style.height = `${r.height + pad * 2}px`;
+    // the card stands at the bottom, or just above what it is talking about when that is at the bottom too
+    const t = els.tip.getBoundingClientRect();
+    const under = r.top + r.height + pad > innerHeight - t.height - 34 && r.left < t.right && r.left + r.width > t.left;
+    const room = r.top - pad - 14 - t.height > 8;
+    els.tip.style.bottom = under && room ? `${innerHeight - r.top + pad + 14}px` : "";
   }
 
   function place(step) {
@@ -206,16 +216,19 @@
     tip.querySelector("[data-back]").style.visibility = i === 0 ? "hidden" : "visible";
     tip.querySelector("[data-next]").textContent = i === steps.length - 1 ? "Done" : "Next";
 
-    const target = step.center ? null : document.querySelector(step.sel);
+    const target = step.center ? null : find(step.sel);
     const r0 = target && target.getBoundingClientRect();
     if (!target || !r0 || (r0.width === 0 && r0.height === 0)) {
+      tip.style.bottom = "";
       restick();
       hi.classList.remove("show");
       backdrop.classList.remove("clear");
       return;
     }
-    unstick(target);
-    bringIntoView(target);
+    if (!window.WK) {
+      unstick(target);
+      bringIntoView(target);
+    }
     ring(target);
     backdrop.classList.add("clear");   // the ring's box-shadow does the dimming
     hi.classList.add("show");
@@ -239,8 +252,7 @@
     if (!active) return;
     const step = steps[i];
     if (step.center) return;
-    const target = document.querySelector(step.sel);
-    if (target) ring(target);
+    if (shown?.isConnected) ring(shown);
   }
 
   function start() {

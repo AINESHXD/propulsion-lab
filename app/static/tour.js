@@ -29,9 +29,9 @@
       body: "The same numbers, explained, what the compressor's doing, whether the nozzle's choked, and why." },
     { sel: "#emissionsPanel", title: "Emissions",
       body: "A real NOx and CO estimate from combustion chemistry, plus the ICAO landing-takeoff total. Push the pressure ratio up and watch NOx climb." },
-    { sel: ".console-tabs", title: "Go further",
+    { sel: ".wk-tabs", title: "Go further",
       body: "Sweep a parameter, compare engines, run them off-design, fly a mission, read a compressor map, or optimize the design. Each tab has an “ⓘ” that explains it." },
-    { sel: 'a[href="/jet/3d/"]', title: "See it in 3D",
+    { sel: '.wk-tabs [aria-controls="wk-v-3d"]', title: "See it in 3D",
       body: "Real engines built part by part from the cycle: cut them open, explode them, and watch the flow and the flame." },
     { sel: 'a[href="/lab/inverse.html"]', title: "Work backwards",
       body: "Feed in what you can measure on a real engine (thrust, fuel flow, flight condition) and solve for the internal efficiencies you cannot." },
@@ -50,15 +50,15 @@
         opacity:0;transition:opacity .25s ease;pointer-events:auto;}
       #tourBackdrop.in{opacity:1;}
       #tourBackdrop.clear{background:transparent;}      /* element steps: ring does the dimming */
-      #tourHi{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;opacity:0;
+      #tourHi{position:fixed;z-index:9001;border-radius:5px;pointer-events:none;opacity:0;
         box-shadow:0 0 0 9999px rgba(7,8,11,.72),0 0 0 1.5px rgba(140, 184, 232,.95),0 0 30px rgba(140, 184, 232,.5);
         transition:opacity .2s ease;}
       #tourHi.show{opacity:1;}
       #tourTip{position:fixed;z-index:9002;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
         width:400px;max-width:calc(100vw - 28px);
         background:linear-gradient(180deg,rgba(22,24,30,.98),rgba(14,16,20,.99));
-        border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:18px 20px 15px;
-        box-shadow:0 24px 60px rgba(0,0,0,.6);backdrop-filter:blur(16px);color:#f3f4f6;
+        border:1px solid rgba(255,255,255,.13);border-radius:6px;padding:18px 20px 15px;
+        box-shadow:0 24px 60px rgba(0,0,0,.6);color:#f3f4f6;
         opacity:0;transition:opacity .2s ease,transform .2s ease;
         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;}
       #tourTip.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -69,7 +69,7 @@
       #tourTip .prog{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;}
       #tourTip .prog i{display:block;height:100%;background:#8cb8e8;border-radius:3px;transition:width .3s cubic-bezier(.4,0,.2,1);}
       #tourTip .acts{display:flex;gap:7px;align-items:center;}
-      #tourTip button{font:inherit;font-size:.8rem;border-radius:10px;padding:7px 13px;cursor:pointer;
+      #tourTip button{font:inherit;font-size:.8rem;border-radius:4px;padding:7px 13px;cursor:pointer;
         border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#f3f4f6;
         transition:border-color .15s,color .15s,background .15s;}
       #tourTip button:hover{border-color:#8cb8e8;color:#fff;background:rgba(140, 184, 232,.12);}
@@ -156,10 +156,19 @@
     unstuck = [];
   }
 
+  // In the workspace a target may sit in another view, a closed panel or behind a chart: the shell brings it out.
+  let shown = null;
+  const find = (sel) => (shown = window.WK ? window.WK.spot(sel) : document.querySelector(sel));
+
   function ring(target) {
-    const r = target.getBoundingClientRect(), pad = 6;
+    const r = window.WK ? window.WK.seen(target) : target.getBoundingClientRect(), pad = 6;
     els.hi.style.top = `${r.top - pad}px`; els.hi.style.left = `${r.left - pad}px`;
     els.hi.style.width = `${r.width + pad * 2}px`; els.hi.style.height = `${r.height + pad * 2}px`;
+    // the card stands at the bottom, or just above what it is talking about when that is at the bottom too
+    const t = els.tip.getBoundingClientRect();
+    const under = r.top + r.height + pad > innerHeight - t.height - 34 && r.left < t.right && r.left + r.width > t.left;
+    const room = r.top - pad - 14 - t.height > 8;
+    els.tip.style.bottom = under && room ? `${innerHeight - r.top + pad + 14}px` : "";
   }
 
   function place(step) {
@@ -171,17 +180,20 @@
     tip.querySelector("[data-back]").style.visibility = i === 0 ? "hidden" : "visible";
     tip.querySelector("[data-next]").textContent = i === STEPS.length - 1 ? "Done" : "Next";
 
-    const target = step.center ? null : document.querySelector(step.sel);
+    const target = step.center ? null : find(step.sel);
     const r0 = target && target.getBoundingClientRect();
     // No target, or a hidden/zero-size one, show a centred card, never a corner ring.
     if (!target || !r0 || (r0.width === 0 && r0.height === 0)) {
+      tip.style.bottom = "";
       restick();
       hi.classList.remove("show");
       backdrop.classList.remove("clear");
       return;
     }
-    unstick(target);
-    bringIntoView(target);
+    if (!window.WK) {
+      unstick(target);
+      bringIntoView(target);
+    }
     ring(target);
     backdrop.classList.add("clear");                 // ring's box-shadow handles dimming
     hi.classList.add("show");
@@ -204,8 +216,7 @@
     if (!active) return;
     const step = STEPS[i];
     if (step.center) return;
-    const target = document.querySelector(step.sel);
-    if (target) ring(target);
+    if (shown?.isConnected) ring(shown);
   }
 
   function start() {
