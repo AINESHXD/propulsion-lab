@@ -278,6 +278,9 @@ async def cache_control(request, call_next):
         "css", "js", "png", "jpg", "jpeg", "svg", "webp", "woff", "woff2", "ico"
     ):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/lab/home/") and path.endswith(".js"):
+        # the home page's bundle carries a content hash in each file name (teardown/build_home.py)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 

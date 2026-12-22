@@ -58,12 +58,13 @@ def test_portal_presents_pistonlab_as_launched() -> None:
     # replaces the pre-launch check that asserted the opposite.
     portal = (_ROOT / "app" / "static" / "portal.html").read_text(encoding="utf-8")
     assert 'href="/piston/"' in portal
-    lowered = portal.lower()
-    assert "coming soon" not in lowered
-    assert "in development" not in lowered
-    # Both cards now carry the live treatment, so neither is the disabled variant.
-    assert 'aria-disabled="true"' not in lowered
-    assert 'class="card live piston"' in lowered
+    # Its own section only: ThrustLab, further down the page, is marked as in development.
+    piston = portal.split('data-scene="piston"')[1].split("</section>")[0].lower()
+    assert 'href="/piston/"' in piston
+    assert "coming soon" not in piston
+    assert "in development" not in piston
+    assert "preview" not in piston
+    assert 'aria-disabled="true"' not in portal.lower()
 
 
 def test_both_labs_are_reachable_from_the_portal() -> None:

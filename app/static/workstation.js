@@ -12,7 +12,7 @@
     ['Solid, hybrid and electric in 3D', '/thrust/3d/motors/'], ['Validation', '/validation/'], ['DAS LABS home', '/'],
   ];
   var css = '\
-.ws-back{position:fixed;inset:0;z-index:9000;background:rgba(4,5,7,.62);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}\
+.ws-back{position:fixed;inset:0;z-index:9600;background:rgba(4,5,7,.62);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}\
 .ws-back[hidden]{display:none}\
 .ws-box{width:min(600px,100%);max-height:68vh;display:flex;flex-direction:column;background:#101216;color:#f4f4f5;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden;font:14px/1.45 Inter,-apple-system,"Segoe UI",system-ui,sans-serif}\
 .ws-box input{width:100%;box-sizing:border-box;border:0;outline:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent;color:inherit;font:inherit;font-size:15px;padding:14px 16px}\
@@ -27,9 +27,9 @@
 .ws-head{padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:600;display:flex;justify-content:space-between;align-items:center}\
 .ws-head button{border:0;background:none;color:inherit;font:inherit;font-weight:400;cursor:pointer;padding:4px 8px;border-radius:5px}\
 .ws-back :focus-visible{outline:2px solid var(--accent,#7ba7eb);outline-offset:-2px}.ws-back input:focus-visible{outline:0}\
-.ws-note{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:9001;background:#101216;color:#f4f4f5;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:9px 14px;font:13px Inter,system-ui,sans-serif}\
+.ws-note{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:9601;background:#101216;color:#f4f4f5;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:9px 14px;font:13px Inter,system-ui,sans-serif}\
 body.present .mission-bar,body.present .mission-footer,body.present .controls,body.present .hero-band,body.present #creator{display:none!important}\
-body.present .console-grid,body.present .layout{grid-template-columns:1fr!important}';
+body.present .workspace,body.present .console-grid,body.present .layout{grid-template-columns:1fr!important}';
   var style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
@@ -91,15 +91,52 @@ body.present .console-grid,body.present .layout{grid-template-columns:1fr!import
     g.fillRect(0, 0, o.width, o.height);
     g.drawImage(c, 0, 0);
     o.toBlob(function (b) {
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = chartName(c).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
-      a.click();
-      setTimeout(function () {
-        URL.revokeObjectURL(a.href);
-      }, 4000);
-      note('Saved ' + a.download + ' (' + o.width + ' x ' + o.height + ')');
+      save(b, chartName(c) + '.png', o.width + ' x ' + o.height);
     });
+  };
+  // a vector copy of a chart: the page's styles are written onto the shapes so the file stands on its own
+  var INK = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'letter-spacing', 'text-anchor', 'dominant-baseline', 'display', 'visibility'];
+  var saveSVG = function (v) {
+    var r = v.getBoundingClientRect();
+    var c = v.cloneNode(true);
+    var from = v.querySelectorAll('*');
+    c.querySelectorAll('*').forEach(function (e, i) {
+      var cs = getComputedStyle(from[i]);
+      e.setAttribute('style', INK.map(function (k) {
+        return k + ':' + cs.getPropertyValue(k);
+      }).join(';'));
+    });
+    c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    c.setAttribute('width', r.width);
+    c.setAttribute('height', r.height);
+    var vb = v.viewBox.baseVal;
+    var b = vb && vb.width ? [vb.x, vb.y, vb.width, vb.height] : [0, 0, r.width, r.height];
+    c.setAttribute('viewBox', b.join(' '));
+    var bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('x', b[0]);
+    bg.setAttribute('y', b[1]);
+    bg.setAttribute('width', b[2]);
+    bg.setAttribute('height', b[3]);
+    bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+    c.insertBefore(bg, c.firstChild);
+    save(new Blob([new XMLSerializer().serializeToString(c)], {type: 'image/svg+xml'}), chartName(v) + '.svg', 'vector');
+  };
+  var save = function (blob, name, what) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name.replace(/\.\w+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + name.slice(name.lastIndexOf('.'));
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+    }, 4000);
+    note('Saved ' + a.download + ' (' + what + ')');
+  };
+  // a button made of a name and a note reads as two words, not one
+  var label = function (b) {
+    var parts = [];
+    var w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (clean(w.currentNode.data)) parts.push(clean(w.currentNode.data));
+    return parts.length > 1 ? parts[0] + ': ' + parts.slice(1).join(' ') : parts[0] || '';
   };
   var present = function () {
     var on = document.body.classList.toggle('present');
@@ -117,7 +154,7 @@ body.present .console-grid,body.present .layout{grid-template-columns:1fr!import
   var pageCommands = function () {
     var out = [];
     document.querySelectorAll('.console-tabs button,.console-tabs a,.mode-opt,.etype,[data-ws-command]').forEach(function (b) {
-      if (shown(b)) out.push({group: 'Go to', name: clean(b.dataset.wsCommand || b.textContent), run: function () {
+      if (shown(b)) out.push({group: 'Go to', name: b.dataset.wsCommand || label(b), run: function () {
         b.click();
         b.scrollIntoView({block: 'nearest'});
       }});
@@ -133,6 +170,11 @@ body.present .console-grid,body.present .layout{grid-template-columns:1fr!import
       var gl = c.id === 'cfd' || c.id === 'engineViewerCanvas';
       if (shown(c) && !gl && c.width > 40) out.push({group: 'Export chart (PNG)', name: chartName(c), run: function () {
         savePNG(c);
+      }});
+    });
+    document.querySelectorAll('main svg').forEach(function (v) {
+      if (shown(v) && v.getBoundingClientRect().width > 200 && v.querySelector('text')) out.push({group: 'Export chart (SVG)', name: chartName(v), run: function () {
+        saveSVG(v);
       }});
     });
     return out;

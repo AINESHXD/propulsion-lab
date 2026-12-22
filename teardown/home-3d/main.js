@@ -1,0 +1,246 @@
+// The DAS LABS home page in 3D. The models are the ones in the three viewers, built by the same buildEngine() from saved
+// solver output (solved.json, written by build_home.py and checked against the solvers by tests/test_home.py).
+//
+// Nothing here runs by itself: the scroll position sets the camera, the opening of the assembly, the section plane and
+// the shaft angle, and a frame is drawn only while that position is changing. Shafts keep their solved speed ratio.
+// Each section already shows a still of its first pose, so the page is complete before, or without, this script.
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {ENVIRONMENTS} from '../shared/environments.js';
+import solved from './solved.json';
+
+const V3 = THREE.Vector3;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (u) => u * u * (3 - 2 * u);
+const LOAD = {jet: () => import('./jet.js'), piston: () => import('./piston.js'), rocket: () => import('./rocket.js')};
+
+/** the pose at progress p: keys are eased between their neighbours */
+const poseAt = (keys, p) => {
+  let i = 0;
+  while (i < keys.length - 2 && p > keys[i + 1].p) i++;
+  const a = keys[i];
+  const b = keys[i + 1];
+  const u = ease(clamp((p - a.p) / (b.p - a.p)));
+  const out = {};
+  for (const k of Object.keys(a)) out[k] = a[k] + (b[k] - a[k]) * u;
+  return out;
+};
+
+export function start({canvas, sections}) {
+  const renderer = new THREE.WebGLRenderer({canvas, alpha: true, antialias: false, powerPreference: 'high-performance'});
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.3;
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.localClippingEnabled = true;
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.02, 120);
+  camera.layers.enable(2);
+  camera.layers.enable(3);
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}));
+  const pass = new RenderPass(new THREE.Scene(), camera);
+  composer.addPass(pass);
+  composer.addPass(new OutputPass());
+  const studio = ENVIRONMENTS.studio;
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = pm.fromScene(studio.build(), 0.02).texture;
+  pm.dispose();
+  // the sweep plane is always set (parked far away when it cuts nothing): adding a clipping plane changes every shader,
+  // and compiling them again in the middle of a scroll stops the page for seconds
+  const PARKED = 1e4;
+  const sweep = new THREE.Plane(new V3(0, 0, -1), PARKED);
+  renderer.clippingPlanes = [sweep];
+
+  const stage = (model) => {
+    const {eng, hardware} = model;
+    const scene = new THREE.Scene();
+    scene.environment = env;
+    scene.environmentIntensity = 0.95;
+    for (const o of eng.glowers) o.layers.set(o.userData.spark ? 3 : 1);
+    eng.root.traverse((o) => {
+      if (o.isMesh && o.material?.userData?.shell) o.layers.set(2);
+    });
+    scene.add(eng.root);
+    model.pose(0, 0);
+    const box = new THREE.Box3();
+    for (const id of hardware) if (eng.layers[id]) box.expandByObject(eng.layers[id]);
+    const center = box.getCenter(new V3());
+    const R = box.getSize(new V3()).length() / 2;
+    const sun = new THREE.DirectionalLight(studio.sun.color, studio.sun.intensity);
+    sun.position.copy(center).add(new V3(-1.2, 3.2, 1.6).multiplyScalar(Math.max(1, R)));
+    sun.target.position.copy(center);
+    sun.castShadow = true;
+    Object.assign(sun.shadow.camera, {left: -R * 1.4, right: R * 1.4, top: R * 1.4, bottom: -R * 1.4, near: 0.5, far: 12 * Math.max(1, R)});
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.radius = 8;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.002;
+    const rim = new THREE.DirectionalLight(studio.rim.color, studio.rim.intensity);
+    rim.position.set(2.5, 1.2, -2.5);
+    scene.add(sun, sun.target, rim, new THREE.HemisphereLight('#dfe6ee', '#15171b', studio.hemi));
+    // the plume and the opened assembly reach past the hardware box, so the sweep covers a wider span
+    return {...model, scene, center, R, z0: center.z - 3.2 * R, z1: center.z + 3.2 * R, zb: [box.min.z, box.max.z]};
+  };
+
+  const stages = {};
+  const size = {w: 1, h: 1};
+  let pr = 1;
+  const applySize = () => {
+    renderer.setPixelRatio(pr);
+    renderer.setSize(size.w, size.h, false);
+    composer.setPixelRatio(pr);
+    composer.setSize(size.w, size.h);
+    camera.aspect = size.w / size.h;
+    camera.updateProjectionMatrix();
+  };
+  const resize = () => {
+    size.w = innerWidth;
+    size.h = canvas.clientHeight || innerHeight;
+    pr = Math.min(devicePixelRatio || 1, 2, prMax);
+    applySize();
+    wake();
+  };
+
+  // where the page is: the section across the middle of the screen, its progress, and how far it has come in or gone
+  const where = (y) => {
+    for (const s of sections) {
+      const top = s.offsetTop;
+      const h = s.offsetHeight;
+      const a = (y - top) / size.h;
+      const span = h / size.h;
+      if (a >= -0.5 && a < span - 0.5) {
+        return {
+          id: s.dataset.scene,
+          p: clamp(a / Math.max(0.01, span - 1)),
+          into: s === sections[0] ? 1 : clamp((a + 0.5) / 0.6),
+          out: clamp((a - (span - 1) + 0.05) / 0.5),
+        };
+      }
+    }
+    return null;
+  };
+
+  const draw = (w) => {
+    const S = w && stages[w.id];
+    if (!S) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      return;
+    }
+    const narrow = size.w < 820;
+    const c = poseAt(narrow ? S.narrow : S.wide, w.p);
+    S.pose(w.p, c.e);
+    const vf = (camera.fov * Math.PI) / 360;
+    const hf = Math.atan(Math.tan(vf) * camera.aspect);
+    const d = (S.R / Math.sin(Math.min(vf, hf))) * 1.02 * c.k;
+    const x = S.center.x;
+    const y = S.center.y;
+    const z = S.center.z + c.dz * S.R;
+    camera.position.set(x + d * Math.cos(c.el) * Math.sin(c.az), y + d * Math.sin(c.el), z + d * Math.cos(c.el) * Math.cos(c.az));
+    camera.lookAt(x, y, z);
+    camera.setViewOffset(size.w, size.h, -c.sx * size.w, -c.sy * size.h, size.w, size.h);
+    // a section plane travels along the engine's axis to bring it in and take it out
+    const cut = w.into < 1 || w.out > 0;
+    sweep.normal.set(0, 0, -1);
+    sweep.constant = PARKED;
+    if (cut) {
+      const [lo, hi] = S.zb;
+      const pad = 0.05 * (hi - lo) + (S.reach ?? 0) * c.e * S.R;
+      if (w.into < 1) {
+        sweep.normal.set(0, 0, 1);
+        sweep.constant = -(hi + pad - (hi - lo + 2 * pad) * ease(w.into));
+      } else {
+        sweep.constant = hi + pad - (hi - lo + 2 * pad) * ease(w.out);
+      }
+    }
+    if (w.into <= 0 || w.out >= 1) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      return;
+    }
+    renderer.shadowMap.needsUpdate = true;
+    pass.scene = S.scene;
+    composer.render();
+  };
+
+  // the position eases toward the scrollbar's; when it has arrived the loop ends and nothing is drawn until the next move
+  let y = scrollY;
+  let raf = 0;
+  let last = 0;
+  let slow = 0;
+  let prMax = 2;
+  const tick = (now) => {
+    const dt = last ? now - last : 16;
+    last = now;
+    const to = scrollY;
+    y += (to - y) * (1 - Math.exp(-dt / 90));
+    if (Math.abs(to - y) < 0.4) y = to;
+    draw(where(y));
+    // a device that cannot keep up gets fewer pixels, never a different picture
+    if (dt < 250) slow = slow * 0.9 + dt * 0.1;
+    if (slow > 30 && pr > 0.75) {
+      prMax = pr = Math.max(0.75, pr * 0.8);
+      slow = 16;
+      applySize();
+    } else if (slow > 70) return stills(); // still under 15 frames a second at the lowest resolution
+    raf = 0;
+    if (y !== to) raf = requestAnimationFrame(tick);
+    else last = 0;
+  };
+  function wake() {
+    if (!raf && !off) raf = requestAnimationFrame(tick);
+  }
+
+  const load = async (id) => {
+    if (stages[id] || !LOAD[id] || off) return;
+    const S = stage((await LOAD[id]()).model(solved[id]));
+    // compile against the target the frames are drawn to, then draw once out of sight: programs, shadow programs,
+    // buffers and textures are all on the GPU before the section can be scrolled to
+    renderer.setRenderTarget(composer.renderTarget2);
+    await renderer.compileAsync(S.scene, camera).catch(() => {});
+    renderer.setRenderTarget(null);
+    pass.scene = S.scene;
+    S.pose(0, 0.5);
+    camera.position.set(S.center.x + 3 * S.R, S.center.y + S.R, S.center.z + 3 * S.R);
+    camera.lookAt(S.center);
+    renderer.shadowMap.needsUpdate = true;
+    composer.renderToScreen = false;
+    composer.render();
+    composer.renderToScreen = true;
+    if (off) return;
+    stages[id] = S;
+    sections.find((s) => s.dataset.scene === id)?.classList.add('ready');
+    wake();
+  };
+  // back to the stills, for good: the page is complete without the canvas
+  let off = false;
+  function stills() {
+    off = true;
+    for (const s of sections) s.classList.remove('ready');
+    canvas.hidden = true;
+  }
+  canvas.addEventListener('webglcontextlost', stills);
+  addEventListener('resize', resize);
+  addEventListener('scroll', wake, {passive: true});
+  resize();
+  const ready = (async () => {
+    // the section on screen first, then the rest in the background
+    const first = where(scrollY)?.id;
+    const ids = Object.keys(LOAD).sort((a, b) => (b === first) - (a === first));
+    for (const id of ids) {
+      await load(id);
+      await new Promise((r) => (self.requestIdleCallback ? requestIdleCallback(r, {timeout: 1500}) : setTimeout(r, 200)));
+    }
+  })();
+  return {
+    ready,
+    /** one frame of a section at progress p, as a transparent WebP: the stills are made with this */
+    still(id, p) {
+      draw({id, p, into: 1, out: 0});
+      return canvas.toDataURL('image/webp', 0.86);
+    },
+  };
+}

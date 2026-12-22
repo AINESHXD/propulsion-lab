@@ -96,6 +96,10 @@ Done: all three divisions audited at the same depth (ENGINEERING_AUDIT sections 
   SCIENTIFIC_LIMITATIONS.md, THIRD_PARTY_LICENSES.md) covering all three divisions, written only from sources that have
   been read.
 
+## Phase 5: visual programme
+
+Homepage, 3D inspection tools, workstation layer and design tokens: [VISUAL_PROGRAMME.md](VISUAL_PROGRAMME.md).
+
 ## Not doing
 
 - Claiming compliance with or certification to any standard.
