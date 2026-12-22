@@ -47,6 +47,7 @@ def test_the_built_page_is_self_contained_and_small() -> None:
     html = _PAGE.read_text(encoding="utf-8")
     # Link crawlers give up on big pages; three.js is inlined, so this is the budget.
     assert len(html.encode("utf-8")) < 1_000_000
+    assert 'id="cover"' in html and 'Try again' in html  # never an empty screen
     assert "<script src=" not in html
     assert "/piston/simulate" in html
 

@@ -43,6 +43,7 @@ def main() -> None:
     head += '\n<meta name="robots" content="noindex">'
     head += '\n<link rel="icon" href="/lab/favicon.ico">'
     html = html.replace("<body>", "<body>\n" + NOSCRIPT, 1)
+    html = page_assets.cover(html, "/lab/home/rocket-wide.webp?v=3", "A liquid rocket engine", "ThrustLab", "/thrust/")
     html = html.replace("<title>thrustlab-3d</title>", head, 1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     html = page_assets.finish(html)

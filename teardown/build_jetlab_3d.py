@@ -41,6 +41,7 @@ def main() -> None:
                          jsonld=seo.web_app('JetLab 3D', '/jet/3d/'))
     head += '\n<link rel="icon" href="/lab/favicon.ico">'
     html = html.replace("<body>", "<body>\n" + NOSCRIPT, 1)
+    html = page_assets.cover(html, "/lab/home/jet-wide.webp?v=3", "A CFM56 turbofan with its casing opened", "PropulsionLab", "/lab/")
     html = html.replace("<title>jetlab-3d</title>", head, 1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     html = page_assets.finish(html)

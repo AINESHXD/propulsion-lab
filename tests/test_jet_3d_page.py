@@ -60,6 +60,7 @@ def test_the_page_is_never_cached_stale(path: str) -> None:
 def test_the_built_page_is_self_contained_and_small() -> None:
     html = _PAGE.read_text(encoding="utf-8")
     assert len(html.encode("utf-8")) < 1_000_000
+    assert 'id="cover"' in html and 'Try again' in html  # never an empty screen
     assert "<script src=" not in html
     assert "/simulate/" in html
 

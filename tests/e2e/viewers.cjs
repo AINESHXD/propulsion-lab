@@ -251,6 +251,25 @@ const results = [];
       await J(() => document.querySelector('#m-lay').click());
       return J(() => LIVE.inspect.marks.marks.some((m) => m.text === 'Check this seal'));
     });
+    await t('the page shows a cover while it loads, and says why when it cannot draw', async () => {
+      const q = await c.newPage();
+      await q.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (k, ...a) {
+          return /webgl/.test(k) ? null : get.call(this, k, ...a);
+        };
+      });
+      await q.goto(`http://localhost:8000${path}`);
+      const no = await q.locator('#cover[role=alert]').innerText({timeout: 4000});
+      const pic = await q.waitForFunction(() => document.querySelector('#cover img').naturalWidth > 300, null, {timeout: 4000}).then(() => true, () => false);
+      const ways = await q.locator('#cover nav button, #cover nav a').count();
+      await q.close();
+      const w = await c.newPage();
+      await w.goto(`http://localhost:8000${path}`);
+      await w.waitForSelector('#cover', {state: 'detached', timeout: 20000});
+      await w.close();
+      return (/WebGL 2/.test(no) && pic && ways === 3) || [no, pic, ways];
+    });
     await c.close();
   };
   const list = Object.entries(PAGES).filter(([k]) => !only.length || only.includes(k));
