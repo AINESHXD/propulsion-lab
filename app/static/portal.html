@@ -38,7 +38,7 @@
       #stage{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:0;pointer-events:none}
       main{position:relative;z-index:1}
       .scene{position:relative;height:100vh;height:100svh}
-      .gl .scene:not(.entry){height:300vh}
+      .gl .scene:not(.entry):not(.story){height:230vh}
       .hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center;padding:0 clamp(20px,6vw,96px)}
       .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
       .ready .still{visibility:hidden}
@@ -64,6 +64,42 @@
       .copy .src{font-size:13px;line-height:1.5;margin-top:34px;padding-top:14px;border-top:1px solid var(--line)}
       .stage-note{display:inline-block;font-size:13px;color:var(--a);margin-bottom:14px}
 
+      #veil{position:fixed;inset:0;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(7,8,11,.88),rgba(7,8,11,.6) 6%,rgba(7,8,11,0) 15%),linear-gradient(90deg,rgba(7,8,11,.96) 18%,rgba(7,8,11,.72) 38%,rgba(7,8,11,0) 58%),linear-gradient(0deg,var(--bg) 4%,rgba(7,8,11,0) 34%)}
+      .gl #veil{display:block} .gl .entry .hold::before{display:none}
+      .open{display:inline-block;margin-top:24px;padding:6px 0;font-size:15px;font-weight:520;border-bottom:1px solid var(--jet);transition:color .15s}
+      .open:hover{color:var(--jet)}
+
+      .story,.story .hold{height:auto} .story .hold{position:static;display:block;padding:0;overflow:visible}
+      .ch{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;flex-wrap:wrap;align-content:center;gap:0 40px;padding:0 clamp(20px,6vw,96px)}
+      .ch picture{position:absolute;inset:0;z-index:-2}
+      .copy h2{font-size:clamp(1.7rem,3vw,2.9rem);font-weight:560;letter-spacing:-.035em;line-height:1.05}
+      .marks{list-style:none;flex-basis:100%;max-width:25rem;margin-top:26px;display:flex;flex-wrap:wrap;gap:12px 30px}
+      .marks li{display:grid;font-size:13px;line-height:1.35;color:var(--dim)} .marks b{color:var(--text);font-weight:540}
+      .marks span,.proof td{font-variant-numeric:tabular-nums}
+      .ch::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(7,8,11,.9) 6%,rgba(7,8,11,0) 20%),linear-gradient(90deg,rgba(7,8,11,.94) 24%,rgba(7,8,11,.7) 38%,rgba(7,8,11,0) 56%)}
+      .chap{display:none}
+      .apart{display:none}
+      .gl .story{height:480vh}
+      .gl .story .hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+      .gl .ch{position:absolute;inset:0;min-height:0;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
+      .gl .ch.on{opacity:1;visibility:visible}
+      .gl .story:not(.ready) .ch[data-ch="1"]{opacity:1;visibility:visible}
+      .gl .marks{position:absolute;inset:0;max-width:none;margin:0;display:block;pointer-events:none}
+      .gl .marks li{position:absolute;left:0;top:0;width:max-content;padding:2px 0 2px 9px;opacity:0;transition:opacity .2s}
+      .gl .marks li.on{opacity:1}
+      .gl .marks li::before{content:"";position:absolute;left:var(--dx,0);top:0;width:1px;height:var(--h,0);background:linear-gradient(rgba(238,240,243,.75),rgba(238,240,243,.3))}
+      .gl .marks li::after{content:"";position:absolute;left:calc(var(--dx,0px) - 2px);top:calc(var(--h,0px) - 2px);width:5px;height:5px;border-radius:50%;background:var(--text)}
+      .gl .chap{position:absolute;left:clamp(20px,6vw,96px);bottom:4.5vh;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px}
+      .chap button,.chap a{appearance:none;background:none;border:0;border-bottom:1px solid transparent;color:var(--dim);font:inherit;padding:8px 0;min-height:32px;cursor:pointer;transition:color .15s}
+      .chap button:hover,.chap a:hover{color:var(--text)} .chap [aria-current]{color:var(--text);border-color:var(--jet)}
+      .gl .apart{display:flex;align-items:center;gap:14px;margin-top:26px;font-size:14px;color:var(--dim)}
+      .apart input{flex:1;min-width:0;height:24px;accent-color:var(--jet);cursor:ew-resize}
+
+      .proof{width:100%;border-collapse:collapse;margin-top:36px;font-size:16px}
+      .proof caption{text-align:left;color:var(--dim);max-width:46rem;padding-bottom:18px}
+      .proof th,.proof td{text-align:left;vertical-align:top;padding:14px 24px 14px 0;border-top:1px solid var(--line);font-weight:400} .proof thead th{color:var(--dim);font-size:14px;border:0;padding-bottom:8px}
+      .proof tbody th{font-weight:540} .proof a{border-bottom:1px solid rgba(255,255,255,.3)} .proof a:hover{color:var(--jet)}
+
       .index{position:relative;background:var(--bg);padding:14vh clamp(20px,6vw,96px) 12vh}
       .index h2{font-size:clamp(1.6rem,2.6vw,2.3rem);font-weight:540;letter-spacing:-.025em}
       .index ul{list-style:none;margin-top:36px;border-top:1px solid var(--line)}
@@ -75,13 +111,23 @@
       footer{position:relative;z-index:1;background:var(--bg);border-top:1px solid var(--line);padding:26px clamp(20px,6vw,96px);display:flex;gap:10px 26px;flex-wrap:wrap;color:var(--dim);font-size:14px}
       footer span:first-child{margin-right:auto}
       footer a:hover{color:var(--text)}
-      @media(prefers-reduced-motion:reduce){.labs a::before{transition:none}}
+      @media(max-height:480px) and (min-width:560px){
+        .lead{bottom:calc(25vh + 14px)} .lead p{max-width:17rem} .lead .open{margin-top:12px} h1{font-size:2.3rem}
+        .copy{max-width:min(19rem,38vw)} .copy h2{font-size:1.5rem} .copy p{font-size:15px;line-height:1.45;margin-top:10px} .copy .src{margin-top:12px;padding-top:8px;font-size:12px} .go,.gl .apart{margin-top:14px}
+        .gl .marks{position:static;display:flex;margin-top:12px;gap:6px 18px;max-width:min(19rem,38vw)} .gl .marks li{position:static;opacity:1;padding:0;font-size:12px} .gl .marks li::before,.gl .marks li::after{display:none}
+      }
+      @media(prefers-reduced-motion:reduce){.labs a::before,.gl .ch,.gl .marks li{transition:none}}
       @media(max-width:819px){
         header{gap:12px} header img{height:13px} header nav{font-size:14px;gap:16px} header .wide{display:none}
         .hold{align-items:flex-end;padding-bottom:9vh}
         .entry .hold::before{background:linear-gradient(0deg,var(--bg) 40%,rgba(7,8,11,0) 66%)}
         .lead{bottom:calc(4vh + 218px);right:20px} .lead p{margin-top:14px}
         .labs{grid-template-columns:1fr;gap:0;bottom:3vh} .labs a{padding:12px 0;grid-template-columns:1fr auto;align-items:baseline} .labs span{font-size:14px}
+        .lead .open{margin-top:12px;font-size:14px}
+        .ch{align-items:flex-end;align-content:flex-end;padding-bottom:9vh} .gl .ch{padding-bottom:calc(3vh + 58px)} .gl .marks li{font-size:12px}
+        .gl .chap{right:20px;gap:0;justify-content:space-between;flex-wrap:nowrap;font-size:12.5px;bottom:3vh}
+        .ch::before{background:linear-gradient(0deg,var(--bg) 34%,rgba(7,8,11,0) 58%)}
+        .proof thead{display:none} .proof tr{display:grid;grid-template-columns:1fr;padding:14px 0;border-top:1px solid var(--line)} .proof th,.proof td{border:0;padding:1px 0}
         .copy p{margin-top:14px;font-size:16px} .copy .src{margin-top:20px} .go{margin-top:18px}
         .index li a{grid-template-columns:1fr}
       }
@@ -103,16 +149,18 @@
       </nav>
     </header>
     <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="veil" aria-hidden="true"></div>
 
     <main>
       <section class="scene entry" data-scene="entry" aria-labelledby="title">
         <div class="hold">
-          <picture data-for="jet"><source media="(max-width:819px)" srcset="/lab/home/jet-entry-tall.webp?v=2" /><img class="still" src="/lab/home/jet-entry-wide.webp?v=2" width="1600" height="900" alt="" fetchpriority="high" /></picture>
-          <picture data-for="piston" hidden><source media="(max-width:819px)" srcset="/lab/home/piston-entry-tall.webp?v=2" /><img class="still" src="/lab/home/piston-entry-wide.webp?v=2" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <picture data-for="rocket" hidden><source media="(max-width:819px)" srcset="/lab/home/rocket-entry-tall.webp?v=2" /><img class="still" src="/lab/home/rocket-entry-wide.webp?v=2" width="1600" height="900" alt="" loading="lazy" /></picture>
+          <picture data-for="jet"><source media="(max-width:819px)" srcset="/lab/home/jet-entry-tall.webp?v=3" /><img class="still" src="/lab/home/jet-entry-wide.webp?v=3" width="1600" height="900" alt="" fetchpriority="high" /></picture>
+          <picture data-for="piston" hidden><source media="(max-width:819px)" srcset="/lab/home/piston-entry-tall.webp?v=3" /><img class="still" src="/lab/home/piston-entry-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
+          <picture data-for="rocket" hidden><source media="(max-width:819px)" srcset="/lab/home/rocket-entry-tall.webp?v=3" /><img class="still" src="/lab/home/rocket-entry-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
           <div class="lead">
             <h1 id="title">Run the engine.<br />Then open it up.</h1>
             <p>Free jet engine and piston engine simulators, with every part in 3D.</p>
+            <a class="open" href="#inside">Open this one up</a>
           </div>
           <nav class="labs" aria-label="Choose a laboratory">
             <a href="/lab/" data-show="jet" class="on" style="--a:var(--jet)"><b>PropulsionLab</b><span>Turbofans to scramjets</span></a>
@@ -121,9 +169,49 @@
           </nav>
         </div>
       </section>
-      <section class="scene" data-scene="jet" style="--a:var(--jet)">
+      <section class="scene story" data-scene="story" id="inside" aria-label="The engine, opened up">
         <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/jet-tall.webp?v=2" /><img class="still" src="/lab/home/jet-wide.webp?v=2" width="1600" height="900" alt="" loading="lazy" /></picture>
+          <article class="ch" data-ch="1">
+            <picture><source media="(max-width:819px)" srcset="/lab/home/story-1-tall.webp?v=3" /><img class="still" src="/lab/home/story-1-wide.webp?v=3" width="1600" height="900" alt="A turbofan with its cowls closed, seen from the front and side" loading="lazy" /></picture>
+            <div class="copy">
+              <h2>CFM56-7B</h2>
+              <p>The engine of the Boeing 737 NG, at Mach 0.78 and 10,000 m. The solved cycle sets its flow areas; published figures set its blade counts and shaft speeds.</p>
+              <p class="src">Representative geometry, not the manufacturer&rsquo;s drawings.</p>
+            </div>
+          </article>
+          <article class="ch" data-ch="2">
+            <picture><source media="(max-width:819px)" srcset="/lab/home/story-2-tall.webp?v=3" /><img class="still" src="/lab/home/story-2-wide.webp?v=3" width="1600" height="900" alt="The same engine with a quarter of its casings cut away" loading="lazy" /></picture>
+            <div class="copy">
+              <h2>Inside the casing</h2>
+              <p>A quarter of the casings is cut away. Each label is the total temperature and pressure the solver found there.</p>
+              <!--gas--><ul class="marks"><li data-at="fan"><b>Fan exit</b><span>291 K, 0.62 bar</span></li><li data-at="compressor"><b>Compressor exit</b><span>759 K, 13.6 bar</span></li><li data-at="combustor"><b>Turbine inlet</b><span>1,530 K, 12.9 bar</span></li><li data-at="turbine"><b>LP turbine exit</b><span>911 K, 1.22 bar</span></li></ul><!--/gas-->
+            </div>
+          </article>
+          <article class="ch" data-ch="3">
+            <picture><source media="(max-width:819px)" srcset="/lab/home/story-3-tall.webp?v=3" /><img class="still" src="/lab/home/story-3-wide.webp?v=3" width="1600" height="900" alt="Close view of the combustor and the turbine behind it" loading="lazy" /></picture>
+            <div class="copy">
+              <h2>The hot section</h2>
+              <!--hot--><p>Air reaches the combustor at 759 K and 13.6 bar. Fuel takes it to 1,530 K, and the high-pressure turbine behind it drives the compressor through the shaft they share.</p><!--/hot-->
+            </div>
+          </article>
+          <article class="ch" data-ch="4">
+            <picture><source media="(max-width:819px)" srcset="/lab/home/story-4-tall.webp?v=3" /><img class="still" src="/lab/home/story-4-wide.webp?v=3" width="1600" height="900" alt="The engine pulled apart along its shaft, module by module" loading="lazy" /></picture>
+            <div class="copy">
+              <h2>Apart, along the shaft</h2>
+              <p>Every module slides off the way it is assembled.</p>
+              <label class="apart">Together<input type="range" id="apart" min="0" max="100" value="100" aria-label="How far apart the engine is" />Apart</label>
+              <div class="go" style="--a:var(--jet)"><a href="/jet/3d/">Take it apart yourself</a></div>
+            </div>
+          </article>
+          <nav class="chap" aria-label="Views of the engine">
+            <button type="button" data-to="0">Front</button><button type="button" data-to="1">Whole</button><button type="button" data-to="2">Inside</button><button type="button" data-to="3">Hot section</button><button type="button" data-to="4">Apart</button><a href="#labs">Laboratories</a>
+          </nav>
+        </div>
+      </section>
+
+      <section class="scene" id="labs" data-scene="jet" style="--a:var(--jet)">
+        <div class="hold">
+          <picture><source media="(max-width:819px)" srcset="/lab/home/jet-tall.webp?v=3" /><img class="still" src="/lab/home/jet-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
           <div class="copy">
             <h2><img class="wm" src="/lab/assets/propulsionlab_wordmark.png?v=1" width="1249" height="126" alt="PropulsionLab" /></h2>
             <p>Jet engines from turbojet to scramjet. Set the operating point and read the gas state at every station.</p>
@@ -135,7 +223,7 @@
 
       <section class="scene" data-scene="piston" style="--a:var(--piston)">
         <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/piston-tall.webp?v=2" /><img class="still" src="/lab/home/piston-wide.webp?v=2" width="1600" height="900" alt="" loading="lazy" /></picture>
+          <picture><source media="(max-width:819px)" srcset="/lab/home/piston-tall.webp?v=3" /><img class="still" src="/lab/home/piston-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
           <div class="copy">
             <h2><img class="wm" src="/lab/assets/pistonlab_wordmark.png?v=1" width="857" height="93" alt="PistonLab" /></h2>
             <p>Petrol and diesel engines, solved one crank angle at a time, with heat loss, friction and gas exchange in the balance.</p>
@@ -147,7 +235,7 @@
 
       <section class="scene" data-scene="rocket" style="--a:var(--thrust)">
         <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/rocket-tall.webp?v=2" /><img class="still" src="/lab/home/rocket-wide.webp?v=2" width="1600" height="900" alt="" loading="lazy" /></picture>
+          <picture><source media="(max-width:819px)" srcset="/lab/home/rocket-tall.webp?v=3" /><img class="still" src="/lab/home/rocket-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
           <div class="copy">
             <span class="stage-note">In development</span>
             <h2><img class="wm" src="/lab/assets/thrustlab_wordmark.png?v=1" width="891" height="93" alt="ThrustLab" /></h2>
@@ -160,10 +248,12 @@
 
       <section class="index" id="more" aria-labelledby="moreTitle">
         <h2 id="moreTitle">How the numbers hold up</h2>
+        <!--proof--><table class="proof"><caption>What has been compared with published figures so far, and how far off it was. Nothing is tuned to an individual engine to improve these.</caption><thead><tr><th scope="col">Laboratory</th><th scope="col">Compared with</th><th scope="col">Result</th></tr></thead><tbody><tr><th scope="row">PropulsionLab</th><td>Take-off fuel consumption of 26 certified turbofans</td><td>Mean error 19% with constant gas properties, 9% with variable ones. <a href="/validation/">Every case</a></td></tr><tr><th scope="row">PistonLab</th><td>No measured engine yet</td><td>Checked for energy balance and convergence only</td></tr><tr><th scope="row">ThrustLab, in development</th><td>Published vacuum specific impulse of 7 liquid engines</td><td>Errors from −0.6% to +2.6%. <a href="/thrust/#validation">Every engine</a></td></tr></tbody></table><!--/proof-->
         <ul>
           <li><a href="/validation/"><b>Validation</b><span>Solver results beside published figures, with the errors.</span></a></li>
           <li><a href="/lab/methodology.html"><b>Methodology</b><span>The equations, their assumptions and where they stop being valid.</span></a></li>
           <li><a href="/lab/case-studies/"><b>Engine case studies</b><span>Turbofans modelled from public data, one page each.</span></a></li>
+          <li><a href="/docs"><b>Technical documentation</b><span>Every solver as an API, with its inputs, units and limits.</span></a></li>
         </ul>
       </section>
     </main>
@@ -190,6 +280,45 @@
       }
       new IntersectionObserver(([e]) => document.querySelector("header").classList.toggle("over", e.isIntersecting), {rootMargin: "0px 0px -70% 0px"})
         .observe(document.querySelector(".entry"));
+      // the first engine's shot: its chapters, the buttons that go to them and the slider that takes it apart
+      const story = document.querySelector(".story");
+      const slider = document.getElementById("apart");
+      const entry = document.querySelector(".entry .hold");
+      const veil = document.getElementById("veil");
+      const buttons = [...story.querySelectorAll(".chap button")];
+      let was = null;
+      const told = ({s, e, y, choice, off}) => {
+        if (off) {
+          entry.style.opacity = "";
+          return document.documentElement.classList.remove("gl");
+        }
+        if (choice) return show(labs.find((a) => a.dataset.show === choice));
+        veil.style.opacity = Math.max(0, 1 - y / 0.55);
+        entry.style.opacity = Math.max(0, 1 - y / 0.4);
+        // the picture follows the slider a moment later: until it has caught up, the slider is where it was put
+        if (held != null && Math.abs(e * 100 - held) < 1) held = null;
+        if (held == null) slider.value = Math.round(e * 100);
+        const at = s == null ? null : Math.round(s);
+        if (at === was) return;
+        was = at;
+        for (const c of story.querySelectorAll(".ch")) c.classList.toggle("on", Number(c.dataset.ch) === at);
+        for (const b of buttons) Number(b.dataset.to) === at ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
+      };
+      let held = null;
+      for (const k of ["wheel", "touchmove"]) addEventListener(k, (e) => e.target !== slider && (held = null), {passive: true});
+      slider.addEventListener("input", () => {
+        held = Number(slider.value);
+        scrollTo({top: window.HOME.apart(slider.value / 100), behavior: "instant"});
+      });
+      for (const b of buttons) b.addEventListener("click", () => {
+        held = null;
+        scrollTo({top: window.HOME.to(Number(b.dataset.to)), behavior: "smooth"});
+      });
+      document.querySelector(".open").addEventListener("click", (e) => {
+        if (!window.HOME || !document.documentElement.classList.contains("gl")) return;
+        e.preventDefault();
+        scrollTo({top: window.HOME.to(2), behavior: "smooth"});
+      });
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const thrifty = navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory < 4);
       const canvas = document.getElementById("stage");
@@ -207,9 +336,9 @@
       if (!calm && !thrifty && able()) {
         const go = async () => {
           try {
-            const {start} = await import("/lab/home/home-WKS6HKPP.js");
+            const {start} = await import("/lab/home/home-NRUGAH2X.js");
             document.documentElement.classList.add("gl");
-            window.HOME = start({canvas, sections: [...document.querySelectorAll(".scene")]});
+            window.HOME = start({canvas, sections: [...document.querySelectorAll(".scene")], marks: [...document.querySelectorAll(".marks li")], told});
           } catch (e) {
             document.documentElement.classList.remove("gl");
             console.warn("The 3D view did not start; showing stills.", e);

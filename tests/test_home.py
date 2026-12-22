@@ -65,6 +65,34 @@ def test_each_engine_has_a_light_still_for_devices_without_3d(scene: str) -> Non
         assert 5_000 < (STATIC_PATH / "home" / f"{scene}-{kind}.webp").stat().st_size < 120_000
 
 
+def _module():
+    spec = importlib.util.spec_from_file_location("build_home", ROOT / "teardown" / "build_home.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_every_number_on_the_page_is_the_solvers_own() -> None:
+    mod = _module()
+    for key, text in mod.words(mod.solve()).items():
+        assert f"<!--{key}-->{text}<!--/{key}-->" in HTML, key
+
+
+def test_the_story_is_whole_without_3d() -> None:
+    story = HTML.split('data-scene="story"')[1].split("</section>")[0]
+    for i in range(1, 5):
+        assert f'data-ch="{i}"' in story
+        for kind in ("wide", "tall"):
+            assert f"/lab/home/story-{i}-{kind}.webp" in story
+            assert 5_000 < (STATIC_PATH / "home" / f"story-{i}-{kind}.webp").stat().st_size < 120_000
+    assert 'href="#labs"' in story and 'id="labs"' in HTML
+
+
+def test_the_page_says_what_has_not_been_checked() -> None:
+    proof = HTML.split("<!--proof-->")[1].split("<!--/proof-->")[0]
+    assert "No measured engine yet" in proof and "in development" in proof
+
+
 def test_the_entry_offers_all_three_labs() -> None:
     entry = HTML.split('data-scene="entry"')[1].split("</section>")[0]
     for href, scene in (("/lab/", "jet"), ("/piston/", "piston"), ("/thrust/", "rocket")):

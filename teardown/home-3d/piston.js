@@ -13,6 +13,7 @@ export const model = ({input, output, hardware}) => {
     eng,
     hardware: ['block', 'rotating', 'head', 'intake', 'exhaust', 'lube', 'timing', 'accessory'],
     reach: 1.2,
+    tint: '#eda775',
     pose(p, e) {
       eng.CLIP.constant = zf + (z1 - zf) * Math.min(1, p / 0.45);
       eng.update(th0 + 720 * p);

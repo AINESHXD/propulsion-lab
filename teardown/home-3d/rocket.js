@@ -10,6 +10,7 @@ export const model = ({engine, input, output}) => {
     eng,
     hardware: ['casing', 'injector', 'rotor', 'gimbal'],
     reach: 1.6,
+    tint: '#b9a4f5',
     pose(p, e) {
       eng.update(p * 0.02);
       eng.setExplode(e);
@@ -22,7 +23,7 @@ export const model = ({engine, input, output}) => {
     ],
     narrow: [
       {p: 0, az: 2.05, el: 0.2, k: 1.05, sx: 0, sy: -0.16, dz: 0, e: 0},
-      {p: 0.45, az: 1.75, el: 0.14, k: 0.8, sx: 0, sy: -0.16, dz: 0.2, e: 0},
+      {p: 0.45, az: 1.75, el: 0.14, k: 0.98, sx: 0, sy: -0.2, dz: 0.2, e: 0},
       {p: 1, az: 1.6, el: 0.2, k: 1.6, sx: 0, sy: -0.16, dz: 0, e: 0.85},
     ],
   };

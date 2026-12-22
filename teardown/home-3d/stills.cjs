@@ -16,12 +16,18 @@ const out = path.join(__dirname, '..', '..', 'app', 'static', 'home');
     await p.evaluate(() => window.HOME.ready);
     for (const id of ['jet', 'piston', 'rocket']) {
       for (const entry of [false, true]) {
-        const url = await p.evaluate(([k, e]) => window.HOME.still(k, 0, e), [id, entry]);
+        const url = await p.evaluate(([k, e]) => window.HOME.still(k, k === 'jet' ? 1 : 0, e), [id, entry]);
         const buf = Buffer.from(url.split(',')[1], 'base64');
         const name = `${id}-${entry ? 'entry-' : ''}${kind}.webp`;
         fs.writeFileSync(path.join(out, name), buf);
         console.log(`${name}  ${(buf.length / 1024).toFixed(0)} KB`);
       }
+    }
+    for (const s of [1, 2, 3, 4]) {
+      const url = await p.evaluate((q) => window.HOME.still('story', q, false, undefined, q === 3 ? 0.62 : 0.86), s);
+      const buf = Buffer.from(url.split(',')[1], 'base64');
+      fs.writeFileSync(path.join(out, `story-${s}-${kind}.webp`), buf);
+      console.log(`story-${s}-${kind}.webp  ${(buf.length / 1024).toFixed(0)} KB`);
     }
     await p.close();
   }

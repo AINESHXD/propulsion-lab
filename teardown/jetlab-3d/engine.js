@@ -63,7 +63,8 @@ export function buildEngine(J) {
   // the same model. Static parts are built over the kept arc only; rotating parts stay whole, as in a museum cutaway.
   // Angles run about the axis from +x toward +y; the cutaway drops the quadrant facing the camera (x > 0, y > 0).
   const CUT = J.cut ?? 'cutaway';
-  const KEEP = CUT === 'solid' ? null : CUT === 'half' || fam === 'scramjet' ? [Math.PI / 2, Math.PI] : [Math.PI / 2, 1.5 * Math.PI];
+  // 'lid' is the other way round: only the quadrant the cutaway drops, for a page that opens the engine in front of you
+  const KEEP = CUT === 'solid' ? null : CUT === 'lid' ? [0, Math.PI / 2] : CUT === 'half' || fam === 'scramjet' ? [Math.PI / 2, Math.PI] : [Math.PI / 2, 1.5 * Math.PI];
   const keep = (a) => !KEEP || mod(a - KEEP[0], TAU) <= KEEP[1] + 1e-9;
   // lathe's own angle starts a quarter turn behind ours once it is turned onto the engine axis
   // model detail (1 full, 0.5 for the lowest quality tier): lathe segments, blade sections, flow tracers
