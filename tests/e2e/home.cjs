@@ -121,7 +121,7 @@ const results = [];
         return /^.+, [+\u2212]?\d+\.\d%$/.test(v) || v;
       });
       await t('a film can be fetched in parts, which Safari insists on, and is kept once fetched', async () => {
-        const r = await p.request.get('http://localhost:8000/lab/home/piston.mp4?v=4', {headers: {Range: 'bytes=0-99'}});
+        const r = await p.request.get('http://localhost:8000/lab/home/piston.mp4?v=5', {headers: {Range: 'bytes=0-99'}});
         return (r.status() === 206 && (await r.body()).length === 100 && /immutable/.test(r.headers()['cache-control'])) || [r.status(), r.headers()];
       });
       await t('every link on the page answers', async () => {
@@ -136,6 +136,13 @@ const results = [];
     run('phone', {viewport: {width: 390, height: 844}, ...(kind === 'firefox' ? {} : {isMobile: true}), hasTouch: true}, async (p, t) => {
       await common(p, t);
       if (films) await t('it gets the upright film, not the wide one', () => p.evaluate(() => document.querySelector('[data-clip="hero"] video').src.includes('hero-tall')));
+    }),
+    run('changing shape', {viewport: {width: 420, height: 800}}, async (p, t) => {
+      for (const [w, h, want] of films ? [[420, 800, 'tall'], [1300, 720, 'wide'], [1024, 1366, 'tall'], [1300, 720, 'wide']] : []) await t(`at ${w} by ${h} the ${want} film plays, and only that one`, async () => {
+        await p.setViewportSize({width: w, height: h});
+        await p.waitForFunction((k) => { const v = document.querySelectorAll('[data-clip="hero"].live video'); return v.length === 1 && v[0].src.includes(`hero-${k}`) && v[0].currentTime > 0.1; }, want, {timeout: 8000});
+        return p.evaluate((k) => document.querySelector('[data-clip="hero"] img').currentSrc.includes(`hero-${k}`), want);
+      });
     }),
     run('reduced motion', {viewport: {width: 1280, height: 720}, reducedMotion: 'reduce'}, async (p, t) => {
       await t('nothing plays until it is asked to', async () => {

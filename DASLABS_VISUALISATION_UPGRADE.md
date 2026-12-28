@@ -48,11 +48,11 @@ Rollback point: git tag `baseline-visual-phase1`.
 
 ## Tests
 
-- `python -m pytest`: 1,253 passed.
+- `python -m pytest`: 1,254 passed.
 - `tests/test_solver_freeze.py`: 37 of 37. Eleven jet, ten piston and seven liquid rocket gallery engines and nine solid, hybrid and electric presets, relative tolerance 1e-9. No Python file outside `tests/` and `teardown/` has changed since the baseline tag.
 - `node tests/e2e/workspace.cjs`: the three workspaces, 94 of 94 in Chromium and in Edge. Includes both guided tours.
 - `node tests/e2e/viewers.cjs`: the inspection tools, the loading cover and the no-WebGL message on five viewer pages, 122 of 122 in Chromium. In Edge the jet and piston pages were run, 49 of 49.
-- `node tests/e2e/home.cjs`: 32 of 32 in Chromium and in Edge.
+- `node tests/e2e/home.cjs`: 36 of 36 in Chromium and in Edge.
 - `node tests/e2e/access.cjs chromium names`: control names, unique ids, headings, landmarks, text contrast of 4.5:1 and target size on thirteen pages, desktop and phone width. Clean. It cannot judge text over pictures.
 - `node tests/e2e/access.cjs chromium sizes`: thirteen sizes from 3840x2160 to 360x640. No sideways overflow and no control out of reach.
 - Set `CHANNEL=msedge` to run any of these in Edge. Firefox and WebKit are not installed on this machine and have not been run.

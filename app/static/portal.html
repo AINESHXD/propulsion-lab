@@ -17,8 +17,8 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"DAS LABS","url":"https://daslabs.uk/","description":"Free jet engine and piston engine simulators in your browser. Run real cycle analysis for turbofans, ramjets and car engines, then see every part move in 3D cutaways."},{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"],"url":"https://daslabs.uk/"}]}</script>
-    <link rel="preload" as="image" href="/lab/home/hero-wide.webp?v=4" media="(min-width:820px)" fetchpriority="high" />
-    <link rel="preload" as="image" href="/lab/home/hero-tall.webp?v=4" media="(max-width:819px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/lab/home/hero-wide.webp?v=5" media="(min-aspect-ratio:1001/1000)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/lab/home/hero-tall.webp?v=5" media="(max-aspect-ratio:1/1)" fetchpriority="high" />
     <style>
       @font-face{font-family:"Inter";font-weight:100 900;font-display:swap;src:url(/lab/assets/fonts/inter-100-900.woff2?v=1) format("woff2")}
       :root{--bg:#07080b;--line:rgba(255,255,255,.12);--text:#eef0f3;--dim:#a0a6b0;--jet:#8cb8e8;--piston:#d48a5a;--thrust:#b39ae8;--pad:clamp(20px,4.4vw,72px);--out:cubic-bezier(.2,.7,.2,1)}
@@ -144,9 +144,16 @@
       footer a{transition:color .12s ease-out}
       footer a:hover{color:var(--text)}
 
+      .hero .clip>video,.hero .clip img{object-position:78% 50%}
+      @media(max-aspect-ratio:1/1){
+        .hero .clip>video,.hero .clip img{object-position:50% 0}
+        .hero .clip::after{background:linear-gradient(0deg,var(--bg) 38%,rgba(7,8,11,.5) 54%,rgba(7,8,11,0) 68%),linear-gradient(180deg,rgba(7,8,11,.9),rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 27%)}
+      }
+      @media(max-width:819px) and (min-aspect-ratio:1001/1000){
+        .hero .clip::after{background:linear-gradient(0deg,var(--bg) 24%,rgba(7,8,11,.78) 42%,rgba(7,8,11,0) 72%),linear-gradient(90deg,rgba(7,8,11,.85),rgba(7,8,11,0) 60%),linear-gradient(180deg,rgba(7,8,11,.9),rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 27%)}
+      }
       @media(max-width:819px){
         header{gap:12px} header img{height:13px} header nav{gap:16px} header .wide{display:none}
-        .hero .clip::after{background:linear-gradient(0deg,var(--bg) 38%,rgba(7,8,11,.5) 54%,rgba(7,8,11,0) 68%),linear-gradient(180deg,rgba(7,8,11,.9),rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 27%)}
         .hero{padding-bottom:14px} .hero p{margin:14px 0 22px}
         .motion{top:76px}
         .labs{grid-template-columns:1fr;gap:0} .labs a{padding:12px 0;grid-template-columns:1fr auto;align-items:baseline} .labs span{font-size:14px}
@@ -178,7 +185,7 @@
 
     <main>
       <section class="hero" data-scene="entry" aria-labelledby="title">
-        <div class="clip" data-clip="hero"><picture><source media="(max-width:819px)" srcset="/lab/home/hero-tall.webp?v=4" /><img src="/lab/home/hero-wide.webp?v=4" width="1600" height="900" alt="" fetchpriority="high" /></picture></div>
+        <div class="clip" data-clip="hero"><picture><source media="(max-aspect-ratio:1/1)" srcset="/lab/home/hero-tall.webp?v=5" /><img src="/lab/home/hero-wide.webp?v=5" width="1600" height="900" alt="" fetchpriority="high" /></picture></div>
         <button class="motion" type="button" aria-pressed="false" hidden><i aria-hidden="true"></i><span>Pause motion</span></button>
         <h1 id="title">Run the engine.<br />Then open it up.</h1>
         <p>Free jet engine and piston engine simulators, with every part in 3D.</p>
@@ -198,7 +205,7 @@
           </div>
         </div>
         <div class="path" id="path" style="--x:10%">
-          <div class="clip" data-clip="gas"><img src="/lab/home/gas.webp?v=4" width="1600" height="600" alt="Side view of a turbofan with a quarter of its casings cut away: fan, compressor, combustor and turbine on their shafts" loading="lazy" decoding="async" /></div>
+          <div class="clip" data-clip="gas"><img src="/lab/home/gas.webp?v=5" width="1600" height="600" alt="Side view of a turbofan with a quarter of its casings cut away: fan, compressor, combustor and turbine on their shafts" loading="lazy" decoding="async" /></div>
           <div class="plot" data-k="T"><h3>Total temperature</h3><output class="num"></output></div>
           <div class="plot" data-k="p"><h3>Total pressure</h3><output class="num"></output></div>
           <div class="cursor" aria-hidden="true"><b></b></div>
@@ -210,7 +217,7 @@
 
       <div class="pair" style="padding:0 var(--pad)">
         <section class="lab" data-scene="piston" style="--a:var(--piston);padding-inline:0" aria-labelledby="pistonTitle">
-          <div class="clip" data-clip="piston"><img src="/lab/home/piston.webp?v=4" width="960" height="600" alt="A V8 sectioned through its first two cylinders, pistons and crankshaft turning" loading="lazy" decoding="async" /></div>
+          <div class="clip" data-clip="piston"><img src="/lab/home/piston.webp?v=5" width="960" height="600" alt="A V8 sectioned through its first two cylinders, pistons and crankshaft turning" loading="lazy" decoding="async" /></div>
           <h2 id="pistonTitle">PistonLab</h2>
           <p>Petrol and diesel engines, solved one crank angle at a time, with heat loss and friction in the balance.</p>
           <div class="go"><a href="/piston/">Open PistonLab</a><a href="/piston/3d/">Piston engines in 3D</a></div>
@@ -222,7 +229,7 @@
           <p class="src">Ferrari F136 at 9,000 rpm, in step with the engine above. The geometry is representative; the piston and gas states follow the solved cycle.</p>
         </section>
         <section class="lab" data-scene="rocket" style="--a:var(--thrust);padding-inline:0" aria-labelledby="rocketTitle">
-          <div class="clip" data-clip="flow"><img src="/lab/home/flow.webp?v=4" width="960" height="576" alt="Computed exhaust of a rocket nozzle: the jet leaves the bell and settles into a train of crossing shocks" loading="lazy" decoding="async" /></div>
+          <div class="clip" data-clip="flow"><img src="/lab/home/flow.webp?v=5" width="960" height="576" alt="Computed exhaust of a rocket nozzle: the jet leaves the bell and settles into a train of crossing shocks" loading="lazy" decoding="async" /></div>
           <h2 id="rocketTitle">ThrustLab<span class="tag">In development</span></h2>
           <p>Rocket engines from equilibrium combustion to nozzle exit. Open to try; its models and checks are still being extended.</p>
           <div class="go"><a href="/thrust/">Preview ThrustLab</a><a href="/thrust/3d/">Rocket engines in 3D</a></div>
@@ -297,21 +304,31 @@
       const seen = new Map(); // element: what to do when it comes on screen or leaves
       const eye = new IntersectionObserver((all) => all.forEach((e) => seen.get(e.target)(e.isIntersecting)), {rootMargin: "80px 0px"});
       const watch = (el, f) => (seen.set(el, f), eye.observe(el));
+      // the upright film for upright windows. The choice is made again whenever the window changes shape
+      const upright = matchMedia("(max-aspect-ratio:1/1)");
       const clips = [...document.querySelectorAll(".clip")].map((box) => {
         const c = {box, video: null, near: false};
         c.run = () => {
           if (still || !c.near) return c.video?.pause();
           if (!c.video) {
-            const name = box.dataset.clip === "hero" ? (matchMedia("(max-width:819px)").matches ? "hero-tall" : "hero-wide") : box.dataset.clip;
-            const v = (c.video = Object.assign(document.createElement("video"), {muted: true, loop: true, playsInline: true, src: `/lab/home/${name}.mp4?v=4`}));
+            const name = box.dataset.clip === "hero" ? (upright.matches ? "hero-tall" : "hero-wide") : box.dataset.clip;
+            const v = (c.video = Object.assign(document.createElement("video"), {muted: true, loop: true, playsInline: true, src: `/lab/home/${name}.mp4?v=5`}));
             v.setAttribute("aria-hidden", "true");
-            v.addEventListener("playing", () => box.classList.add("live"), {once: true});
+            v.addEventListener("playing", () => v === c.video && box.classList.add("live"), {once: true});
             v.addEventListener("error", () => v.remove(), {once: true}); // the picture under it stays
             box.append(v);
           }
           c.video.play().catch(() => {});
         };
         return c;
+      });
+      upright.addEventListener("change", () => {
+        const c = clips.find((q) => q.box.dataset.clip === "hero");
+        c.box.classList.remove("live"); // back to the picture, which has already changed, until the other film plays
+        c.video?.pause();
+        c.video?.remove();
+        c.video = null;
+        c.run();
       });
       const begin = () => clips.forEach((c) => watch(c.box, (on) => ((c.near = on), c.run())));
       if (document.readyState === "complete") begin();

@@ -168,19 +168,19 @@ const S = {
 // the turbine inlet, as a share of the engine's own size from its middle
 const HOT_Z = (S.jet.J.modules.find((m) => m.kind === 'hpt').z0 - S.jet.center.z) / S.jet.R;
 const [FRONT, WHOLE, INSIDE, HOT] = [
-  {wide: {az: 0.24, el: 0.03, k: 0.39, sx: 0.235, sy: -0.04, dz: 0.45}, tall: {az: 0.24, el: 0.03, k: 0.5, sx: 0.05, sy: -0.2, dz: 0.45}},
+  {wide: {az: 0.24, el: 0.03, k: 0.46, sx: 0.235, sy: -0.04, dz: 0.45}, tall: {az: 0.24, el: 0.03, k: 0.5, sx: 0.05, sy: -0.2, dz: 0.45}},
   {wide: {az: 0.8, el: 0.17, k: 0.68, sx: 0.19, sy: -0.04, dz: 0}, tall: {az: 0.8, el: 0.18, k: 0.92, sx: 0, sy: -0.2, dz: 0}},
-  {wide: {az: 1.12, el: 0.27, k: 0.62, sx: 0.2, sy: -0.03, dz: 0}, tall: {az: 1.15, el: 0.27, k: 0.92, sx: -0.02, sy: -0.2, dz: 0}},
-  {wide: {az: 1.3, el: 0.3, k: 0.27, sx: 0.22, sy: -0.04, dz: HOT_Z}, tall: {az: 1.25, el: 0.3, k: 0.4, sx: 0.02, sy: -0.2, dz: HOT_Z}},
+  {wide: {az: 1.12, el: 0.27, k: 0.69, sx: 0.19, sy: -0.03, dz: 0}, tall: {az: 1.15, el: 0.27, k: 1.0, sx: 0.01, sy: -0.2, dz: 0}},
+  {wide: {az: 1.3, el: 0.3, k: 0.33, sx: 0.22, sy: -0.04, dz: HOT_Z}, tall: {az: 1.25, el: 0.3, k: 0.4, sx: 0.02, sy: -0.2, dz: HOT_Z}},
 ];
 const hero = (kind) => ({
   on: 'jet', dur: 16,
   at(t) {
     return {
-      cam: track([[0, FRONT[kind]], [0.6, FRONT[kind]], [3.6, WHOLE[kind]], [6, INSIDE[kind]], [6.4, INSIDE[kind]], [8.8, HOT[kind]], [10, HOT[kind]], [15.6, FRONT[kind]], [16, FRONT[kind]]], t),
+      cam: track([[0, FRONT[kind]], [0.6, FRONT[kind]], [3.6, WHOLE[kind]], [6, INSIDE[kind]], [6.4, INSIDE[kind]], [8.8, HOT[kind]], [10, HOT[kind]], [12.4, INSIDE[kind]], [15.6, FRONT[kind]], [16, FRONT[kind]]], t),
       e: 0,
-      o: track([[0, 0], [3.2, 0], [5.6, 1], [11, 1], [13.6, 0], [16, 0]], t),
-      low: track([[0, 1], [0.6, 1], [3.4, 0], [11, 0], [15, 1], [16, 1]], t),
+      o: track([[0, 0], [3.2, 0], [5.6, 1], [11.6, 1], [13.8, 0], [16, 0]], t),
+      low: track([[0, 1], [0.6, 1], [3.4, 0], [12, 0], [15.4, 1], [16, 1]], t),
       // the fan makes two whole turns in the clip, so its last frame leads into its first
       p: (t / 16) * 4 + 0.3, lab: 0, hide: ['stand'], flow: false,
       lamp: [-0.25 + 0.5 * Math.sin((2 * Math.PI * t) / 16), 0.45],
