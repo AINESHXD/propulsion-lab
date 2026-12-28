@@ -1,6 +1,6 @@
 # DAS LABS visualisation upgrade, Phase 1
 
-Working record of the visual identity, workspace and 3D programme. Updated with every batch. Deployed to daslabs.uk on 22 December 2026 as Fly release 48, with the methodology fix following as release 49. The homepage described here is newer than that and is not deployed yet.
+Working record of the visual identity, workspace and 3D programme. Updated with every batch. Deployed to daslabs.uk on 22 December 2026 as Fly release 48, with the methodology fix following as release 49. The rebuilt homepage went live on 28 December 2026 as release 50.
 
 Rollback point: git tag `baseline-visual-phase1`.
 
