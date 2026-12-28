@@ -41,7 +41,8 @@ Rollback point: git tag `baseline-visual-phase1`.
 
 - The homepage used to compile a 3D scene in the visitor's browser and hold it through 14 screens of scrolling. That was slow on ordinary machines, so it now plays films; live 3D stays in the viewers, one click away.
 - Films are made offline by `node teardown/home-3d/film.cjs` (Edge, hardware H.264) and the numbers by `python teardown/build_home.py`. The rocket film is computed flow; the engine films are representative geometry and the page says so.
-- The jet films leave out the accessory gearbox: the model places it slightly outside this nacelle's skin, so its units showed through from below. The jet viewer still has this fault.
+- Accessory gearboxes on the seven turbofans are sized from the gap they sit in (fan case to nacelle, or compressor to core cowl), so they are smaller than real ones; the part card says so. Before, they came through the skin. Engine computers sit on the fan case. The homepage films were made before this and leave the gearbox out.
+- Contact shading in the jet viewer now sees both faces of a casing. It used to skip the nacelle and draw the outlines of the parts behind it.
 - Six older stills in `app/static/home` are kept because the viewers and workspaces use them as loading covers. Their generator is in git history, before the rebuild.
 - A new cut in the jet and rocket viewers rebuilds geometry. The button shows as pressed first, so a click answers at once.
 - The orientation cube's faces are smaller than 24 px at some angles; the same views are full-size buttons in the View tab.
@@ -52,7 +53,7 @@ Rollback point: git tag `baseline-visual-phase1`.
 - `python -m pytest`: 1,254 passed.
 - `tests/test_solver_freeze.py`: 37 of 37. Eleven jet, ten piston and seven liquid rocket gallery engines and nine solid, hybrid and electric presets, relative tolerance 1e-9. No Python file outside `tests/` and `teardown/` has changed since the baseline tag.
 - `node tests/e2e/workspace.cjs`: the three workspaces, 94 of 94 in Chromium and in Edge. Includes both guided tours.
-- `node tests/e2e/viewers.cjs`: the inspection tools, the loading cover and the no-WebGL message on five viewer pages, 122 of 122 in Chromium. In Edge the jet and piston pages were run, 49 of 49.
+- `node tests/e2e/viewers.cjs`: the inspection tools, the loading cover and the no-WebGL message on five viewer pages, 122 of 122 in Chromium at the last full run. The jet page has since gained ten checks that accessories stay under the skin: 35 of 35 in Edge.
 - `node tests/e2e/home.cjs`: 36 of 36 in Chromium and in Edge.
 - `node tests/e2e/access.cjs chromium names`: control names, unique ids, headings, landmarks, text contrast of 4.5:1 and target size on thirteen pages, desktop and phone width. Clean. It cannot judge text over pictures.
 - `node tests/e2e/access.cjs chromium sizes`: thirteen sizes from 3840x2160 to 360x640. No sideways overflow and no control out of reach.

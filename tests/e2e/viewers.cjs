@@ -13,6 +13,60 @@ const PAGES = {
 const results = [];
 (async () => {
   const b = await pw[kind].launch(kind === 'chromium' ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  // every accessory of every turbofan lies under the skin it belongs to, and so do those of odd engines from the console
+  const accessories = async () => {
+    const p = await b.newPage({viewport: {width: 700, height: 450}});
+    p.on('pageerror', (e) => results.push(['jet accessories', 'no page errors', false, e.message]));
+    await p.goto('http://localhost:8000/jet/3d/#g=cfm56');
+    await p.waitForFunction(() => window.LIVE?.J, null, {timeout: 30000});
+    const check = () => p.evaluate(() => {
+      const R = LIVE.J.D / 2;
+      const root = LIVE.st.eng.root;
+      root.updateMatrixWorld(true);
+      const inv = root.matrixWorld.clone().invert();
+      const skin = {nacelle: [], 'core-cowl': []};
+      const bits = [];
+      root.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.userData.cap) return;
+        let q = o;
+        while (q && !q.userData.pick) q = q.parent;
+        const id = q?.userData.pick.id;
+        const own = ['agb', 'starter', 'fuel-pump', 'idg', 'hyd-pump', 'oil-pump', 'fadec'].includes(id);
+        if (!own && !skin[id]) return;
+        const m = inv.clone().multiply(o.matrixWorld);
+        const v = o.position.clone();
+        const at = o.geometry.attributes.position;
+        for (let i = 0; i < at.count; i++) {
+          v.fromBufferAttribute(at, i).applyMatrix4(m);
+          (own ? bits : skin[id]).push([v.z / R, Math.hypot(v.x, v.y) / R, id]);
+        }
+      });
+      // the skin's outer radius around z. Its points are up to 0.1 apart, over which it narrows by less than 0.02
+      const top = (list, z) => Math.max(...list.filter((s) => Math.abs(s[0] - z) < 0.12).map((s) => s[1]));
+      const out = {};
+      const cache = {};
+      for (const [z, r, id] of bits) {
+        const on = r > 0.9 ? 'nacelle' : 'core-cowl';
+        const lim = (cache[on + z.toFixed(2)] ??= top(skin[on], z));
+        if (!(r < lim)) out[id] = `${r.toFixed(3)} against ${lim.toFixed(3)}`;
+      }
+      return {n: new Set(bits.map((q) => q[2])).size, out: Object.keys(out).length ? out : null};
+    });
+    for (const id of ['cfm56', 'leap', 'gtf', 'v2500', 'pw4000', 'ge90', 'trentxwb']) {
+      await p.evaluate((g) => (location.hash = `g=${g}`), id);
+      await p.waitForTimeout(1500);
+      const r = await check().catch((e) => ({out: e.message}));
+      results.push(['jet accessories', id, r.n === 7 && !r.out, JSON.stringify(r)]);
+    }
+    const {body} = require('../../teardown/jetlab-3d/gallery.json')[0];
+    for (const [what, set] of [['low bypass', {bypass_ratio: 0.4}], ['high bypass', {bypass_ratio: 14}], ['low pressure ratio', {compressor_pressure_ratio: 6}]]) {
+      await p.evaluate(([q, n]) => LIVE.showConsoleEngine('turbofan', q, n), [{...body, ...set}, what]);
+      await p.waitForTimeout(1800);
+      const r = await check().catch((e) => ({out: e.message}));
+      results.push(['jet accessories', `from the console, ${what}`, !r.out, JSON.stringify(r)]);
+    }
+    await p.close();
+  };
   const run = async ([name, P]) => {
     const c = await b.newContext({viewport: {width: 1100, height: 720}, acceptDownloads: true, reducedMotion: 'reduce'});
     const p = await c.newPage();
@@ -277,7 +331,9 @@ const results = [];
   await Promise.all([0, 1, 2].map(async (w) => {
     for (let i = w; i < list.length; i += 3) await run(list[i]).catch((e) => results.push([list[i][0], 'loads', false, e.message.split('\n')[0]]));
   }));
+  if (!only.length || only.includes('jet')) await accessories().catch((e) => results.push(['jet accessories', 'loads', false, e.message.split('\n')[0]]));
   await b.close();
+  if (process.env.SHOW) results.filter((r) => r[0] === 'jet accessories').forEach((r) => console.log(...r));
   const bad = results.filter((r) => !r[2]);
   for (const r of bad) console.log('FAIL', ...r);
   console.log(`${kind}: ${results.length - bad.length} of ${results.length} passed`);

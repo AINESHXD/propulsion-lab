@@ -315,6 +315,7 @@ export function buildEngine(J) {
   const explodable = [];
   const radialRows = [];
   const groups = new Map();
+  let skins = null; // a turbofan's walls as [radius, z] profiles: what the accessories have to fit between
   const grp = (lay, key, v = new V3()) => {
     const id = `${lay}/${key}`;
     if (!groups.has(id)) {
@@ -1122,6 +1123,7 @@ export function buildEngine(J) {
       const cv = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal').getPoints(90).map((v) => [v.x, v.y]);
       const cin = cv.map(([r, z], i) => [r - Math.max(0.008 * D, 0.03 * r) * Math.min(1, i / 4), z]).reverse();
       add(grp('casing', 'fan', ex('fan')), mesh(lc([...cv, ...cin, cv[0]], 128), mat.nacelle), 'core-cowl');
+      skins = {skinAt, outer, duct: bypassWall, cowl: cin};
     }
   }
 
@@ -1883,22 +1885,68 @@ export function buildEngine(J) {
     const gA = grp('dress', 'agb', new V3(0, -0.5 * D, 0));
     const firstHP = J.modules.find((m) => m.spool === 'hp');
     const onFan = hw.agb === 'fan';
-    const rA = onFan ? R * 1.09 : (J.combustor.r1 * 1.3) + 0.04 * D;
-    const zA0 = onFan ? -J.fan.chord * 0.6 : firstHP.z0 + 0.05 * D;
-    const len = onFan ? 0.5 * D : Math.max(0.25 * D, firstHP.z0 - firstHP.z1);
+    const towerZ = onFan ? J.ogv.z - J.ogv.chord * 1.9 : firstHP.z0 + 0.02 * D;
+    // An engine without a nacelle has all the room it wants. A turbofan's gearbox sits inside the skins: between the
+    // fan case and the nacelle, or between the compressor and the core cowl, where that gap is widest. The parts are
+    // drawn as large as the gap allows, which is smaller than real ones: this nacelle has no bulge to make room for them.
+    let rA = J.combustor.r1 * 1.3 + 0.04 * D;
+    let zA0 = firstHP.z0 + 0.05 * D;
+    let len = Math.max(0.25 * D, firstHP.z0 - firstHP.z1);
+    let span = 1.0;
+    let fits = true;
+    let deep = 0.09 * D; // the gearbox case, radially
+    let rU = rA + 0.07 * D; // the units' axes
+    let unitR = (r) => r * D;
+    let unitL = (l) => l * D;
+    if (skins) {
+      const {skinAt, outer, duct, cowl} = skins;
+      const stages = J.modules.filter((m) => m.spool !== 'pt' && ['lpc', 'ipc', 'hpc', 'compressor'].includes(m.kind)).flatMap((m) => m.stages.map((s) => [s.rt, s.z]));
+      const caseEnd = J.ogv.z - J.ogv.chord - 0.01 * D;
+      const room = (z) => onFan
+        ? [z > caseEnd ? R * 1.105 : skinAt(duct, z) + 0.012 * D, skinAt(outer, z) - 0.012 * D]
+        : [(skinAt(stages, z) ?? stages[stages.length - 1][0]) + 0.042 * D, skinAt(cowl, z) - 0.006 * D];
+      // the narrowest it gets between two stations
+      const gap = (z0, z1) => {
+        const at = Array.from({length: 13}, (_, i) => room(z0 + ((z1 - z0) * i) / 12));
+        return [Math.max(...at.map((q) => q[0])), Math.min(...at.map((q) => q[1]))];
+      };
+      const unitLen = 0.11 * D;
+      len = onFan ? -J.fan.chord * 0.6 - (towerZ - 0.04 * D) : 0.11 * D;
+      zA0 = onFan ? -J.fan.chord * 0.6 : 0;
+      if (!onFan) {
+        let best = -1;
+        const back = J.combustor.z0 + 0.06 * D + unitLen + len; // clear of the fuel manifold
+        for (let i = 0; i <= 40; i++) {
+          const z = back + ((firstHP.z0 - back) * i) / 40;
+          const [a, b] = [gap(z, z - len), gap(z - len, z - len - unitLen)];
+          const least = Math.min(a[1] - a[0], b[1] - b[0]);
+          if (least > best) [best, zA0] = [least, z];
+        }
+        span = 1.4;
+      } else span = 0.75;
+      let [a0, a1] = gap(zA0, zA0 - len);
+      let [u0, u1] = gap(zA0 - len, zA0 - len - unitLen);
+      fits = a1 - a0 > 0.01 * D && u1 - u0 > 0.02 * D;
+      if (!fits) [a0, a1, u0, u1] = [R, R * 1.1, R, R * 1.1];
+      deep = a1 - a0;
+      rA = a0 + deep / 2 - 0.045 * D;
+      rU = (u0 + u1) / 2;
+      unitR = (r) => Math.min(0.35 * r * D, (u1 - u0) / 2 / 1.2);
+      unitL = (l) => 0.5 * l * D;
+    }
     const zc = zA0 - len / 2;
-    const span = onFan ? 0.75 : 1.0;
     // the gearbox case: segments bent round the case underneath
     const nseg = 7;
     for (let k = 0; k < nseg; k++) {
       const a = -Math.PI / 2 + ((k - (nseg - 1) / 2) / nseg) * span;
-      const bx = add(gA, mesh(roundedBox(rA * (span / nseg) * 1.12, 0.09 * D, len, 0.02 * D), mat.box), 'agb');
+      const bx = add(gA, mesh(roundedBox((rA + 0.045 * D) * (span / nseg) * 1.08, deep, len, Math.min(0.02 * D, deep * 0.3)), mat.box), 'agb');
       bx.position.set((rA + 0.045 * D) * Math.cos(a), (rA + 0.045 * D) * Math.sin(a), zc);
       bx.rotation.z = a - Math.PI / 2;
     }
     // units on its rear face: starter, fuel pump with its fuel-control unit, generator, hydraulic and oil pumps
     const units = [['starter', 0.07, 0.16, -0.32], ['fuel-pump', 0.06, 0.14, -0.12], ['idg', 0.1, 0.2, 0.1], ['hyd-pump', 0.055, 0.12, 0.28], ['oil-pump', 0.045, 0.1, 0.42]];
-    for (const [id, r, l, f] of units) {
+    for (const [id, r0, l0, f] of units) {
+      const [r, l] = [unitR(r0) / D, unitL(l0) / D];
       const a = -Math.PI / 2 + f * span;
       const ug = new THREE.Group();
       const body = mesh(new THREE.CylinderGeometry(r * D, r * D, l * D, 24).rotateX(Math.PI / 2), id === 'idg' ? mat.box : mat.aluminium);
@@ -1910,16 +1958,18 @@ export function buildEngine(J) {
         rib.position.z = -l * D * (0.25 + 0.25 * j);
         ug.add(rib);
       }
-      ug.position.set((rA + 0.07 * D) * Math.cos(a), (rA + 0.07 * D) * Math.sin(a), zA0 - len);
+      ug.position.set(rU * Math.cos(a), rU * Math.sin(a), zA0 - len);
       part(ug, id);
       gA.add(ug);
     }
     // tower shaft from the HP spool's front, radially down through a frame strut to the gearbox
-    const tz = firstHP.z0 + 0.02 * D;
-    const ts = add(gA, mesh(new THREE.CylinderGeometry(0.012 * D, 0.012 * D, rA - shaftR.hp * 1.4, 12).translate(0, -(rA + shaftR.hp * 1.4) / 2, 0), mat.shaft), 'tower-shaft');
-    ts.position.z = onFan ? J.ogv.z - J.ogv.chord * 1.9 : tz;
+    const rT = skins && !onFan ? skins.skinAt(skins.cowl, towerZ) - 0.016 * D : skins ? rA + 0.045 * D : rA;
+    const ts = add(gA, mesh(new THREE.CylinderGeometry(0.012 * D, 0.012 * D, rT - shaftR.hp * 1.4, 12).translate(0, -(rT + shaftR.hp * 1.4) / 2, 0), mat.shaft), 'tower-shaft');
+    ts.position.z = towerZ;
+    // a gearbox further back is reached by a second shaft along the compressor case
+    if (skins && !onFan) add(gA, mesh(tube([new V3(0, -rT, towerZ), new V3(0, -(rA + 0.045 * D), zA0 - 0.01 * D)], 0.007 * D, false, 8), mat.shaft), 'tower-shaft');
     movers.push((t) => (ts.rotation.y = J.spools.hp.w * t));
-    // the engine control unit on the fan case (turbofan) or the core: a finned box with its connectors and harness
+    // the engine control unit on the fan case (turbofan) or on the core: a finned box with its connectors and harness
     const eg = new THREE.Group();
     const ecu = mesh(roundedBox(0.16 * D, 0.06 * D, 0.22 * D, 0.012 * D), mat.box);
     eg.add(ecu);
@@ -1933,12 +1983,22 @@ export function buildEngine(J) {
       con.position.set(-0.09 * D, 0, -0.06 * D + j * 0.06 * D);
       eg.add(con);
     }
-    const ea = -Math.PI / 2 + (onFan ? -0.75 : -1.0);
-    const er = onFan ? R * 1.09 : rA;
-    eg.position.set((er + 0.04 * D) * Math.cos(ea), (er + 0.04 * D) * Math.sin(ea), zc + 0.05 * D);
+    const ea = -Math.PI / 2 + (onFan || skins ? -0.75 : -1.0);
+    let er = rA + 0.04 * D;
+    let ez = zc + 0.05 * D;
+    if (skins) {
+      // flattened to the gap over the fan case; the box is flat, so its corners stand a little further out
+      ez = -J.fan.chord * 0.6 - 0.12 * D;
+      const lo = R * 1.105;
+      const hi = Math.min(skins.skinAt(skins.outer, ez + 0.11 * D), skins.skinAt(skins.outer, ez - 0.11 * D)) - 0.018 * D;
+      eg.scale.y = (hi - lo) / (0.071 * D);
+      er = lo + 0.03 * D * eg.scale.y;
+    }
+    eg.position.set(er * Math.cos(ea), er * Math.sin(ea), ez);
     eg.rotation.z = ea - Math.PI / 2;
     part(eg, 'fadec');
     gA.add(eg);
+    if (!fits) gA.clear(); // an engine from the console can leave no room: better no gearbox than one through the skin
     // harness: two looms round the core with a lead to the engine control unit; temperature probes at the LP turbine
     const gD = grp('dress', 'core', new V3(0, 0.25 * D, 0));
     const hpcM = J.modules.find((m) => m.kind === 'hpc' || m.kind === 'compressor');

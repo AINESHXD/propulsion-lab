@@ -29,14 +29,6 @@ export const model = ({family, input, output, hardware}) => {
   }
   for (const o of lid.glowers) o.removeFromParent();
   eng.root.add(lid.root);
-  // the accessory gearbox is drawn a little outside this nacelle's skin and would show through it from below
-  for (const {layers} of [eng, lid]) {
-    let box = null;
-    layers.dress?.traverse((o) => o.userData.pick?.id === 'idg' && (box ??= o));
-    if (!box) throw new Error('no accessory gearbox found to leave out');
-    while (box.parent !== layers.dress) box = box.parent;
-    box.removeFromParent();
-  }
   const turn = (plane, u) => plane.normal.set(-Math.sin((u * Math.PI) / 2), Math.cos((u * Math.PI) / 2), 0);
   // the fan shaft turns half a revolution for each 1 of p; the core turns by its own solved speed
   const T = Math.PI / Math.abs(J.spools.lp.w);

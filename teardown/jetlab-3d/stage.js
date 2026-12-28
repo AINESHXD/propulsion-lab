@@ -34,6 +34,8 @@ export function createStage({canvas}) {
   const gtao = new GTAOPass(scene, camera, 4, 4);
   gtao.output = GTAOPass.OUTPUT.Default;
   gtao.blendIntensity = 1.0;
+  // both faces: some casings are wound inside out, and this pass would otherwise shade the parts behind them
+  gtao.normalMaterial.side = THREE.DoubleSide;
   gtao.updateGtaoMaterial({radius: 0.04, distanceExponent: 1.4, thickness: 0.6, scale: 1.0, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false});
   gtao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16});
   class Toggle extends Pass {
