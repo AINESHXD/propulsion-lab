@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from app.model_status import status as model_status, sweep_status
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
-from app import seo
+from app import benchmarks, seo
+from app.version import APP_VERSION
 from app.schemas_rocket import (
     ThrustElectricInput,
     ThrustElectricOutput,
@@ -211,7 +212,6 @@ from app.schemas import (
 
 MAX_ENVELOPE_POINTS = 400
 
-APP_VERSION = "0.2.0"
 PRESETS_PATH = Path(__file__).resolve().parent / "data" / "engine_presets.json"
 STATIC_PATH = Path(__file__).resolve().parent / "static"
 
@@ -318,6 +318,33 @@ def validation_page() -> FileResponse:
     """Serve the certified-engine validation report at a clean /validation/ URL."""
 
     return FileResponse(STATIC_PATH / "validation.html")
+
+
+@app.get("/validation/benchmarks", tags=["validation"])
+def validation_benchmarks() -> dict[str, Any]:
+    """Every comparison and check for the three labs, with its cases, statistics, assumptions and sources.
+
+    Solving them takes about 20 seconds, so these are saved results; a test re-solves each one and compares.
+    """
+
+    return {**benchmarks.saved(), "kinds": benchmarks.KINDS, "references": benchmarks.references()["references"]}
+
+
+@app.get("/validation/benchmarks/{benchmark_id}.csv", tags=["validation"])
+def validation_benchmark_csv(benchmark_id: str) -> Response:
+    """One comparison as CSV, unrounded, with its source and licence at the top."""
+
+    rec = benchmarks.find(benchmark_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"There is no benchmark called {benchmark_id!r}. The list is at /validation/benchmarks.")
+    return Response(benchmarks.as_csv(rec), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="daslabs-{benchmark_id}.csv"'})
+
+
+@app.get("/references", tags=["validation"])
+def reference_registry() -> dict[str, Any]:
+    """Every source the platform names, what it is used for, and how far it has been checked."""
+
+    return benchmarks.references()
 
 
 @app.get("/validation/report", response_model=ValidationReportOutput, tags=["validation"])

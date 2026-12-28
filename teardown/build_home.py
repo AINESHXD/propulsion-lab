@@ -19,7 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 from app import main as api  # noqa: E402
-from app.engine_core.validation import run_all, summarise  # noqa: E402
+from app import benchmarks  # noqa: E402
 
 PAGE = ROOT / "app" / "static" / "portal.html"
 SOLVED = HERE / "home-3d" / "solved.json"
@@ -65,23 +65,22 @@ def words(solved: dict) -> dict[str, str]:
     loop = [[round(p["theta_deg"], 1), round(p["volume_m3"] * 1e6, 1), round(p["pressure_Pa"] / 1e5, 2)] for p in trace[::2]]
     # the rocket: specific impulse on the way up
     climb = [[p["altitude_m"] / 1000, round(p["isp_s"], 1)] for p in solved["rocket"]["output"]["altitude_curve"] if p["altitude_m"] <= 40_000]
-    levels = [run_all(level) for level in (0, 1)]
-    jets = [[a.name, *(round((r.predicted_tsfc / r.reference_tsfc - 1) * 100, 1) for r in (a, b))] for a, b in zip(*levels)]
-    rockets = []
-    for e in api.thrust_presets():
-        pub = e.get("published_isp_vacuum_s")
-        if pub:
-            r = api.thrust_simulate(api.ThrustSimulateInput(**{k: v for k, v in e.items() if k in api.ThrustSimulateInput.model_fields}))
-            rockets.append([e["name"], round((r.isp_vacuum_s / pub - 1) * 100, 1)])
+    # the comparisons come from the validation page's own records, so the two pages cannot quote different figures
+    levels = [benchmarks.find(f"jet-tsfc-l{level}") for level in (0, 1)]
+    jets = [[a["name"], round(a["percent"], 1), round(b["percent"], 1)] for a, b in zip(*(r["cases"] for r in levels))]
+    rockets = [[c["name"], round(c["percent"], 1)] for c in benchmarks.find("rocket-isp-vacuum")["cases"]]
     data = {"stations": stations, "loop": loop, "climb": climb, "jets": jets, "rockets": rockets}
     rows = "".join(f"<tr><th scope=\"row\">{s['name']}</th><td>{s['T']:,.0f} K</td><td>{s['p']:.2f} bar</td></tr>" for s in stations)
-    mean = [summarise(r)["mean_absolute_error_percent"] for r in levels]
+    mean = [r["statistics"]["mape"] for r in levels]
+    fuel, torque = (benchmarks.find(f"piston-gx160-{q}")["statistics"] for q in ("bsfc", "torque"))
     errors = [e for _, e in rockets]
     return {
         "data": f'<script type="application/json" id="data">{json.dumps(data, separators=(",", ":"))}</script>',
         "stations": f"<div class=\"away\"><table><caption>Total temperature and pressure at each solved station</caption><tbody>{rows}</tbody></table></div>",
-        "jets": f"<b>{mean[0]:.0f}%</b> mean error with constant gas properties, <b>{mean[1]:.0f}%</b> with variable ones, over {len(jets)} certified turbofans.",
+        "jets": f"<b>{mean[0]:.0f}%</b> mean absolute percentage error with constant gas properties, <b>{mean[1]:.0f}%</b> with variable ones, over {len(jets)} certified turbofans.",
         "rockets": f"<b>{_percent(min(errors))} to {_percent(max(errors))}</b> on published vacuum specific impulse, over {len(rockets)} liquid engines.",
+        "pistons": f"One engine so far, a Honda GX160 on ethanol at {fuel['evaluated']} measured points: fuel consumption reads <b>{fuel['mspe']:.0f}%</b> "
+                   f"high on average and torque <b>{torque['mspe']:.0f}%</b> high. Nothing was adjusted to improve either.",
     }
 
 

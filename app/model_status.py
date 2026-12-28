@@ -35,7 +35,7 @@ class ModelStatus(BaseModel):
 
 VALIDATION = {
     "turbofan": ("Sea-level static TSFC compared with 26 turbofans (ICAO Aircraft Engine Emissions Databank) under one "
-                 "fixed assumption set: about 19% high on average at Level 0, about 8% with the Level 1 property "
+                 "fixed assumption set: about 13% high on average at Level 0, about 3% with the Level 1 property "
                  "model on the same assumptions."),
     "uncompared": "Not yet compared with measured data.",
     "liquid": ("Vacuum Isp compared with 7 published engines, all within 3%, with c* efficiency a typical value per "
@@ -45,7 +45,8 @@ VALIDATION = {
     "hybrid": "Representative motors only; not compared with measured data.",
     "electric": ("Compared with NSTAR, NEXT, SPT-100 and PPS-5000; the ion comparisons are partly a fit, PPS-5000 "
                  "thrust comes out about a tenth low."),
-    "piston": "Not yet compared with any measured engine.",
+    "piston": ("Compared with one measured engine, a Honda GX160 on ethanol at full throttle (Torres and others, 2024), with "
+               "nothing adjusted: fuel consumption reads about 13% high and torque about 43% high."),
 }
 
 

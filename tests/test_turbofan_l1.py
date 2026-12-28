@@ -55,5 +55,6 @@ def test_val1_level1_runs_all_engines_valid():
     s = summarise(run_all(1))
     assert s["count"] == 26
     # Recorded, not targeted: these pin the figure reported in VALIDATION_PLAN.md so a change is noticed.
-    assert s["mean_signed_error_percent"] == pytest.approx(8.03, abs=0.05)
-    assert s["rank_correlation"] == pytest.approx(0.819, abs=0.005)
+    # 8.03 and 0.819 until 28 December 2026, when the cases stopped being solved at Mach 0.05.
+    assert s["mean_signed_error_percent"] == pytest.approx(2.55, abs=0.05)
+    assert s["rank_correlation"] == pytest.approx(0.815, abs=0.005)

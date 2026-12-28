@@ -1,0 +1,448 @@
+{
+ "about": "Every source DAS LABS names, with how far it has been checked. 'read': the page or table was opened and the value taken from it. 'record': the bibliographic record was confirmed at Crossref or NASA NTRS, but the text was not read. 'named': the code names it and nobody has checked it.",
+ "references": [
+  {
+   "id": "icao-edb",
+   "authors": "ICAO, hosted by EASA",
+   "title": "ICAO Aircraft Engine Emissions Databank",
+   "publication": "Online databank",
+   "year": null,
+   "status": "read",
+   "url": "https://www.easa.europa.eu/en/domains/environment/icao-aircraft-engine-emissions-databank",
+   "accessed": null,
+   "labs": [
+    "propulsion"
+   ],
+   "classification": "Measured (certification tests)",
+   "used_for": "Rated thrust and take-off fuel flow of 26 turbofans, and their bypass and pressure ratios",
+   "used_in": [
+    "app/data/validation_cases.json",
+    "app/engine_core/validation.py"
+   ],
+   "note": "Read through the OpenAP engine table. Each case keeps its ICAO engine UID, so it can be checked against the databank itself."
+  },
+  {
+   "id": "sun2020",
+   "authors": "Junzi Sun, Jacco M. Hoekstra, Joost Ellerbroek",
+   "title": "OpenAP: An Open-Source Aircraft Performance Model for Air Transportation Studies and Simulations",
+   "publication": "Aerospace 7(8), 104",
+   "year": 2020,
+   "status": "record",
+   "doi": "10.3390/aerospace7080104",
+   "url": "https://doi.org/10.3390/aerospace7080104",
+   "accessed": "2026-12-28",
+   "labs": [
+    "propulsion"
+   ],
+   "classification": "Published reference",
+   "licence": "Software and data LGPL-3.0",
+   "used_for": "Machine-readable copy of the ICAO databank",
+   "used_in": [
+    "scripts/build_validation_set.py"
+   ]
+  },
+  {
+   "id": "torres2024",
+   "authors": "Darlan Jorge Gil Torres, André de Souza Mendes, Cyro Albuquerque",
+   "title": "Performance and emissions data of an internal combustion engine operating with different ethanol/water mixtures and compression ratios",
+   "publication": "Data in Brief 54, 110390",
+   "year": 2024,
+   "status": "read",
+   "doi": "10.1016/j.dib.2024.110390",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11033082/",
+   "accessed": "2026-12-28",
+   "labs": [
+    "piston"
+   ],
+   "section": "Tables 1 to 4, 6, 8, 12 and 16; sections 4.2 to 4.4",
+   "classification": "Measured",
+   "licence": "CC BY-NC 4.0",
+   "used_for": "Torque, fuel flow, ignition timing and exhaust temperature of a Honda GX160 at 5 speeds and 2 compression ratios",
+   "used_in": [
+    "app/data/piston_fei_gx160.json",
+    "app/benchmarks.py"
+   ]
+  },
+  {
+   "id": "tm4513",
+   "authors": "Bonnie J. McBride, Sanford Gordon, Martin A. Reno",
+   "title": "Coefficients for calculating thermodynamic and transport properties of individual species",
+   "publication": "NASA TM-4513",
+   "year": 1993,
+   "status": "record",
+   "url": "https://ntrs.nasa.gov/citations/19940013151",
+   "accessed": "2026-12-28",
+   "labs": [
+    "propulsion",
+    "thrust"
+   ],
+   "classification": "Published reference",
+   "licence": "US government work",
+   "used_for": "Temperature-dependent specific heat, enthalpy and entropy in the Level 1 jet cycles",
+   "used_in": [
+    "app/engine_core/thermo/properties.py",
+    "scripts/build_nasa7_species.py"
+   ],
+   "note": "The coefficients were taken from Cantera's nasa_gas.yaml data file, not typed from the report."
+  },
+  {
+   "id": "rp1311",
+   "authors": "Sanford Gordon, Bonnie J. McBride",
+   "title": "Computer program for calculation of complex chemical equilibrium compositions and applications. Part 1: Analysis",
+   "publication": "NASA RP-1311",
+   "year": 1994,
+   "status": "record",
+   "url": "https://ntrs.nasa.gov/citations/19950013764",
+   "accessed": "2026-12-28",
+   "labs": [
+    "thrust"
+   ],
+   "classification": "Published reference",
+   "licence": "US government work",
+   "used_for": "The equilibrium method the rocket tables follow, in Cantera's implementation",
+   "used_in": [
+    "scripts/build_rocket_tables.py"
+   ]
+  },
+  {
+   "id": "ussa1976",
+   "authors": "NOAA, NASA, USAF",
+   "title": "U.S. Standard Atmosphere, 1976",
+   "publication": "NASA TM-X-74335",
+   "year": 1976,
+   "status": "record",
+   "url": "https://ntrs.nasa.gov/citations/19770009539",
+   "accessed": "2026-12-28",
+   "labs": [
+    "propulsion",
+    "thrust"
+   ],
+   "classification": "Published reference",
+   "licence": "US government work",
+   "used_for": "Background for the standard atmosphere; the code uses the ISA relations, equal to it below 32 km",
+   "used_in": [
+    "app/engine_core/atmosphere.py"
+   ]
+  },
+  {
+   "id": "nist69",
+   "authors": "NIST",
+   "title": "NIST Chemistry WebBook, SRD 69: ethanol, methanol and water",
+   "publication": "Online database",
+   "year": null,
+   "status": "read",
+   "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=2",
+   "accessed": "2026-12-18",
+   "labs": [
+    "piston"
+   ],
+   "section": "Condensed phase and gas phase thermochemistry data",
+   "classification": "Published reference",
+   "used_for": "Heating values of ethanol and methanol",
+   "used_in": [
+    "app/engine_core/piston/fuel.py"
+   ]
+  },
+  {
+   "id": "rogers2005",
+   "authors": "C. E. Rogers",
+   "title": "The Solid Rocket Motor, Part 6: Erosive Burning Design Criteria for High Power and Experimental/Amateur Solid Rocket Motors",
+   "publication": "High Power Rocketry, January 2005",
+   "year": 2005,
+   "status": "read",
+   "url": "https://www.nakka-rocketry.net/burnrate.html",
+   "accessed": "2026-12-21",
+   "labs": [
+    "thrust"
+   ],
+   "section": "Table 3 and the criteria after it",
+   "classification": "Published reference",
+   "used_for": "Core mass flux limits in the erosive burning check",
+   "used_in": [
+    "app/engine_core/rocket/solid.py"
+   ]
+  },
+  {
+   "id": "l3h-rs25",
+   "authors": "L3Harris Technologies (Aerojet Rocketdyne)",
+   "title": "RS-25 Engine",
+   "publication": "Manufacturer's page",
+   "year": null,
+   "status": "read",
+   "url": "https://www.l3harris.com/all-capabilities/rs-25-engine",
+   "accessed": "2026-12-28",
+   "labs": [
+    "thrust"
+   ],
+   "section": "Specific impulse, 109 % power level",
+   "classification": "Manufacturer's figure",
+   "used_for": "RS-25 vacuum and sea-level specific impulse",
+   "used_in": [
+    "app/engine_core/rocket/gallery.py"
+   ],
+   "note": "Prints 452 s and 366 s, chamber pressure 2,994 psia, mixture ratio 6.0 and area ratio 69. The library's 452.3 s agrees when rounded; the extra digit is not on this page."
+  },
+  {
+   "id": "spt100-ntrs",
+   "authors": "NASA",
+   "title": "Power Electronics Development for the SPT-100 Thruster",
+   "publication": "NASA technical report, NTRS 19940020707",
+   "year": null,
+   "status": "record",
+   "url": "https://ntrs.nasa.gov/citations/19940020707",
+   "accessed": "2026-12-28",
+   "labs": [
+    "thrust"
+   ],
+   "section": "Abstract",
+   "classification": "Published reference",
+   "used_for": "SPT-100 at 1.35 kW and up to 1,600 s",
+   "used_in": [
+    "app/engine_core/rocket/gallery.py"
+   ],
+   "note": "Only the abstract was read. It does not give the 83 mN thrust."
+  },
+  {
+   "id": "woschni1967",
+   "authors": "G. Woschni",
+   "title": "A Universally Applicable Equation for the Instantaneous Heat Transfer Coefficient in the Internal Combustion Engine",
+   "publication": "SAE Technical Paper 670931",
+   "year": 1967,
+   "status": "record",
+   "doi": "10.4271/670931",
+   "url": "https://doi.org/10.4271/670931",
+   "accessed": "2026-12-28",
+   "labs": [
+    "piston"
+   ],
+   "classification": "Published reference",
+   "used_for": "Form of the wall heat transfer correlation",
+   "used_in": [
+    "app/engine_core/piston/heat_transfer.py"
+   ],
+   "note": "The paper was not read; the constants in the code have not been checked against it."
+  },
+  {
+   "id": "chenflynn1965",
+   "authors": "Simon K. Chen, Patrick F. Flynn",
+   "title": "Development of a Single Cylinder Compression Ignition Research Engine",
+   "publication": "SAE Technical Paper 650733",
+   "year": 1965,
+   "status": "record",
+   "doi": "10.4271/650733",
+   "url": "https://doi.org/10.4271/650733",
+   "accessed": "2026-12-28",
+   "labs": [
+    "piston"
+   ],
+   "classification": "Published reference",
+   "used_for": "Form of the friction correlation",
+   "used_in": [
+    "app/engine_core/piston/friction.py"
+   ],
+   "note": "The paper was not read. The code's constants are chosen for a passenger-car range, not taken from it."
+  },
+  {
+   "id": "deb2002",
+   "authors": "K. Deb, A. Pratap, S. Agarwal, T. Meyarivan",
+   "title": "A fast and elitist multiobjective genetic algorithm: NSGA-II",
+   "publication": "IEEE Transactions on Evolutionary Computation 6(2), 182-197",
+   "year": 2002,
+   "status": "record",
+   "doi": "10.1109/4235.996017",
+   "url": "https://doi.org/10.1109/4235.996017",
+   "accessed": "2026-12-28",
+   "labs": [
+    "propulsion"
+   ],
+   "classification": "Published reference",
+   "used_for": "The optimiser's algorithm",
+   "used_in": [
+    "app/engine_core/optimization.py"
+   ]
+  },
+  {
+   "id": "toro1994",
+   "authors": "E. F. Toro, M. Spruce, W. Speares",
+   "title": "Restoration of the contact surface in the HLL-Riemann solver",
+   "publication": "Shock Waves 4(1), 25-34",
+   "year": 1994,
+   "status": "record",
+   "doi": "10.1007/BF01414629",
+   "url": "https://doi.org/10.1007/BF01414629",
+   "accessed": "2026-12-28",
+   "labs": [
+    "thrust"
+   ],
+   "classification": "Published reference",
+   "used_for": "The HLLC flux in the nozzle flow solver",
+   "used_in": [
+    "app/static/thrust/cfd.js"
+   ]
+  },
+  {
+   "id": "oberkampf2002",
+   "authors": "William L. Oberkampf, Timothy G. Trucano",
+   "title": "Verification and validation in computational fluid dynamics",
+   "publication": "Progress in Aerospace Sciences 38(3), 209-272",
+   "year": 2002,
+   "status": "record",
+   "doi": "10.1016/S0376-0421(02)00005-2",
+   "url": "https://doi.org/10.1016/S0376-0421(02)00005-2",
+   "accessed": "2026-12-28",
+   "labs": [
+    "all"
+   ],
+   "classification": "Published reference",
+   "used_for": "Background on the difference between verification and validation",
+   "used_in": [
+    "app/static/validation.html"
+   ]
+  },
+  {
+   "id": "roache1994",
+   "authors": "P. J. Roache",
+   "title": "Perspective: A Method for Uniform Reporting of Grid Refinement Studies",
+   "publication": "Journal of Fluids Engineering 116(3), 405-413",
+   "year": 1994,
+   "status": "record",
+   "doi": "10.1115/1.2910291",
+   "url": "https://doi.org/10.1115/1.2910291",
+   "accessed": "2026-12-28",
+   "labs": [
+    "all"
+   ],
+   "classification": "Published reference",
+   "used_for": "Background on reporting step-size and grid refinement",
+   "used_in": [
+    "app/schemas_piston.py"
+   ]
+  },
+  {
+   "id": "efron1979",
+   "authors": "B. Efron",
+   "title": "Bootstrap Methods: Another Look at the Jackknife",
+   "publication": "The Annals of Statistics 7(1), 1-26",
+   "year": 1979,
+   "status": "record",
+   "doi": "10.1214/aos/1176344552",
+   "url": "https://doi.org/10.1214/aos/1176344552",
+   "accessed": "2026-12-28",
+   "labs": [
+    "all"
+   ],
+   "classification": "Published reference",
+   "used_for": "Resampled intervals on the error statistics",
+   "used_in": [
+    "app/engine_core/accuracy.py"
+   ]
+  },
+  {
+   "id": "hyndman1996",
+   "authors": "Rob J. Hyndman, Yanan Fan",
+   "title": "Sample Quantiles in Statistical Packages",
+   "publication": "The American Statistician 50(4), 361-365",
+   "year": 1996,
+   "status": "record",
+   "doi": "10.1080/00031305.1996.10473566",
+   "url": "https://doi.org/10.1080/00031305.1996.10473566",
+   "accessed": "2026-12-28",
+   "labs": [
+    "all"
+   ],
+   "classification": "Published reference",
+   "used_for": "Naming of the quantile definition (type 7)",
+   "used_in": [
+    "app/engine_core/accuracy.py"
+   ]
+  },
+  {
+   "id": "spearman1904",
+   "authors": "C. Spearman",
+   "title": "The Proof and Measurement of Association between Two Things",
+   "publication": "The American Journal of Psychology 15(1), 72",
+   "year": 1904,
+   "status": "record",
+   "doi": "10.2307/1412159",
+   "url": "https://doi.org/10.2307/1412159",
+   "accessed": "2026-12-28",
+   "labs": [
+    "all"
+   ],
+   "classification": "Published reference",
+   "used_for": "Rank correlation",
+   "used_in": [
+    "app/engine_core/accuracy.py"
+   ]
+  },
+  {
+   "id": "heywood",
+   "authors": "John B. Heywood",
+   "title": "Internal Combustion Engine Fundamentals",
+   "publication": "Textbook, 2nd edition",
+   "year": null,
+   "status": "named",
+   "labs": [
+    "piston"
+   ],
+   "classification": "Unverified",
+   "used_for": "Design limits named by the feasibility check",
+   "used_in": [
+    "app/piston_feasibility.py"
+   ],
+   "note": "Named in the code. No page has been checked, so the limits are typical values and not citations."
+  },
+  {
+   "id": "mattingly",
+   "authors": "J. D. Mattingly",
+   "title": "Elements of Gas Turbine Propulsion",
+   "publication": "Textbook",
+   "year": null,
+   "status": "named",
+   "labs": [
+    "propulsion"
+   ],
+   "classification": "Unverified",
+   "used_for": "Constant-ratio off-design matching and efficiency definitions",
+   "used_in": [
+    "app/engine_core/off_design.py",
+    "app/engine_core/streams.py"
+   ],
+   "note": "Named in the code. No page has been checked."
+  },
+  {
+   "id": "sutton",
+   "authors": "G. P. Sutton, O. Biblarz",
+   "title": "Rocket Propulsion Elements",
+   "publication": "Textbook",
+   "year": null,
+   "status": "named",
+   "labs": [
+    "thrust"
+   ],
+   "classification": "Unverified",
+   "used_for": "Typical c* efficiency by propellant pair",
+   "used_in": [
+    "app/engine_core/rocket/liquid.py"
+   ],
+   "note": "Named in the code. No page has been checked, and each 1 % on c* efficiency moves specific impulse by 1 %."
+  },
+  {
+   "id": "goebel",
+   "authors": "D. M. Goebel, I. Katz",
+   "title": "Fundamentals of Electric Propulsion",
+   "publication": "Textbook",
+   "year": null,
+   "status": "named",
+   "labs": [
+    "thrust"
+   ],
+   "classification": "Unverified",
+   "used_for": "Typical ion and Hall thruster efficiencies",
+   "used_in": [
+    "app/engine_core/rocket/electric.py"
+   ],
+   "note": "Named in the code. No page has been checked."
+  }
+ ]
+}

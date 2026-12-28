@@ -5,6 +5,8 @@ galleries and every solid, hybrid and electric preset, and compares each number 
 began. A deliberate physics change regenerates the file in its own commit:
 
     python tests/test_solver_freeze.py
+
+The sentence saying what each model has been compared with is not an answer, and is left out of the comparison.
 """
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ def frozen() -> dict:
 
 def _diff(a, b, where: str) -> list[str]:
     if isinstance(a, dict) and isinstance(b, dict):
-        return [f"{where}: {set(a) ^ set(b)}"] * (set(a) != set(b)) + [d for k in a.keys() & b.keys() for d in _diff(a[k], b[k], f"{where}.{k}")]
+        return [f"{where}: {set(a) ^ set(b)}"] * (set(a) != set(b)) + [d for k in (a.keys() & b.keys()) - {"validation"} for d in _diff(a[k], b[k], f"{where}.{k}")]
     if isinstance(a, list) and isinstance(b, list):
         return [f"{where}: length"] if len(a) != len(b) else [d for i, (x, y) in enumerate(zip(a, b)) for d in _diff(x, y, f"{where}[{i}]")]
     if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):

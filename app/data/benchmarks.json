@@ -1,0 +1,2220 @@
+{
+ "solver_version": "0.2.0",
+ "generated": "2026-12-28",
+ "metrics": {
+  "mspe": {
+   "short": "MSPE",
+   "name": "Mean signed percentage error",
+   "unit": "%",
+   "means": "The bias. Positive: the model reads high on average. Errors of opposite sign cancel, so it can be near zero while single errors are large."
+  },
+  "mape": {
+   "short": "MAPE",
+   "name": "Mean absolute percentage error",
+   "unit": "%",
+   "means": "The typical size of an error, ignoring its sign. It is never smaller than the size of the bias."
+  },
+  "mdape": {
+   "short": "MdAPE",
+   "name": "Median absolute percentage error",
+   "unit": "%",
+   "means": "Half of the cases have a smaller error than this, half a larger one. One bad case barely moves it."
+  },
+  "maxape": {
+   "short": "MaxAPE",
+   "name": "Maximum absolute percentage error",
+   "unit": "%",
+   "means": "The single worst case in the set. It depends on one point and grows as cases are added."
+  },
+  "iqr": {
+   "short": "IQR",
+   "name": "Interquartile range of the signed percentage error",
+   "unit": "points",
+   "means": "The width of the middle half of the errors: how spread out they are around the bias."
+  },
+  "mean_error": {
+   "short": "ME",
+   "name": "Mean error",
+   "unit": "",
+   "means": "The bias in the quantity's own units."
+  },
+  "mae": {
+   "short": "MAE",
+   "name": "Mean absolute error",
+   "unit": "",
+   "means": "The typical size of an error in the quantity's own units."
+  },
+  "rmse": {
+   "short": "RMSE",
+   "name": "Root mean square error",
+   "unit": "",
+   "means": "Like the mean absolute error, but large errors count for more."
+  },
+  "rank_correlation": {
+   "short": "Spearman rho",
+   "name": "Rank correlation",
+   "unit": "",
+   "means": "Whether the model puts the cases in the same order as the references. 1 is the same order, 0 is no relation. A constant offset does not change it."
+  }
+ },
+ "records": [
+  {
+   "id": "jet-tsfc-l0",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "experimental",
+   "kind_name": "Comparison with measurements",
+   "title": "Take-off fuel consumption of 26 turbofans, constant gas properties",
+   "cases": [
+    {
+     "id": "8RR043",
+     "name": "SPEY Mk511",
+     "reference": 63.12426035502959,
+     "predicted": 71.73138536537104,
+     "percent": 13.635209287098846
+    },
+    {
+     "id": "1PW007",
+     "name": "JT8D-9",
+     "reference": 58.04651162790698,
+     "predicted": 66.10179059248978,
+     "percent": 13.87728347263863
+    },
+    {
+     "id": "1PW002",
+     "name": "JT3D-7",
+     "reference": 53.41221012778041,
+     "predicted": 62.6869220210123,
+     "percent": 17.364403890128457
+    },
+    {
+     "id": "4PW071",
+     "name": "JT8D-219",
+     "reference": 50.50145047658517,
+     "predicted": 57.910562674358864,
+     "percent": 14.671087915007323
+    },
+    {
+     "id": "1PW038",
+     "name": "JT15D-5C",
+     "reference": 54.570824524312904,
+     "predicted": 56.225637251194954,
+     "percent": 3.032412908008714
+    },
+    {
+     "id": "1AS002",
+     "name": "TFE731-3",
+     "reference": 49.09090909090909,
+     "predicted": 52.04267364544972,
+     "percent": 6.012853722212382
+    },
+    {
+     "id": "3RR033",
+     "name": "TAY 651",
+     "reference": 45.722627737226276,
+     "predicted": 49.27222955217459,
+     "percent": 7.763337302808422
+    },
+    {
+     "id": "6BR010",
+     "name": "BR700-710C4-11",
+     "reference": 39.10426057874073,
+     "predicted": 43.66073926584964,
+     "percent": 11.65212848849026
+    },
+    {
+     "id": "1RR011",
+     "name": "RB211-524H",
+     "reference": 37.170953101361576,
+     "predicted": 44.03411370279863,
+     "percent": 18.46377353500159
+    },
+    {
+     "id": "1PW042",
+     "name": "PW4056",
+     "reference": 33.846647932557204,
+     "predicted": 41.54511099240412,
+     "percent": 22.745127006925074
+    },
+    {
+     "id": "10AL026",
+     "name": "AE3007A2",
+     "reference": 39.72531375799195,
+     "predicted": 41.30829645605503,
+     "percent": 3.9848211337150716
+    },
+    {
+     "id": "10IA013",
+     "name": "V2527-A5",
+     "reference": 34.23753399818676,
+     "predicted": 41.00322956347513,
+     "percent": 19.761048110669076
+    },
+    {
+     "id": "1PW030",
+     "name": "JT9D-7R4H1",
+     "reference": 36.303492573263746,
+     "predicted": 40.9784960817222,
+     "percent": 12.877558540748856
+    },
+    {
+     "id": "14RR071",
+     "name": "Trent 772",
+     "reference": 35.2806743677802,
+     "predicted": 41.401762708494466,
+     "percent": 17.349692006750026
+    },
+    {
+     "id": "1CM005",
+     "name": "CFM56-3B-2",
+     "reference": 38.673448626653105,
+     "predicted": 39.98831100960259,
+     "percent": 3.3999098338577016
+    },
+    {
+     "id": "2GE038",
+     "name": "CF6-80C2A3",
+     "reference": 34.54198764396309,
+     "predicted": 40.41211803370305,
+     "percent": 16.994188204354494
+    },
+    {
+     "id": "3CM032",
+     "name": "CFM56-7B24",
+     "reference": 36.8862052949373,
+     "predicted": 39.680445864974594,
+     "percent": 7.575299621348717
+    },
+    {
+     "id": "1IA001",
+     "name": "V2500-A1",
+     "reference": 36.03237410071942,
+     "predicted": 39.633902352804974,
+     "percent": 9.995256604570063
+    },
+    {
+     "id": "3CM020",
+     "name": "CFM56-5B1/2P",
+     "reference": 35.59550561797753,
+     "predicted": 38.53967782398953,
+     "percent": 8.271190856536233
+    },
+    {
+     "id": "5RR040",
+     "name": "Trent 895",
+     "reference": 35.12407698825808,
+     "predicted": 40.310760161019985,
+     "percent": 14.766745826504712
+    },
+    {
+     "id": "4PW072",
+     "name": "PW2037",
+     "reference": 33.99819657348963,
+     "predicted": 38.27156246214574,
+     "percent": 12.56938990695848
+    },
+    {
+     "id": "1GE034",
+     "name": "CF34-3A",
+     "reference": 35.72787125091441,
+     "predicted": 39.91229583837805,
+     "percent": 11.711933683584753
+    },
+    {
+     "id": "9GE126",
+     "name": "GE90-85B",
+     "reference": 28.376929080335337,
+     "predicted": 33.454414032771595,
+     "percent": 17.89300363708086
+    },
+    {
+     "id": "17GE179",
+     "name": "GEnx-1B76/P2",
+     "reference": 28.76288659793814,
+     "predicted": 34.736489720443444,
+     "percent": 20.7684409635489
+    },
+    {
+     "id": "20CM090",
+     "name": "LEAP-1A35A/33/33B2/32/30",
+     "reference": 26.71698113207547,
+     "predicted": 30.342313889016616,
+     "percent": 13.56939520606502
+    },
+    {
+     "id": "18PW125",
+     "name": "PW1133GA-JM",
+     "reference": 25.005431830526884,
+     "predicted": 29.201621699293618,
+     "percent": 16.781113388507784
+    }
+   ],
+   "quantity": "Thrust-specific fuel consumption",
+   "unit": "kg/(kN h)",
+   "model": "Turbofan cycle, Level 0",
+   "references": [
+    "icao-edb",
+    "sun2020"
+   ],
+   "reference_kind": "Measured: fuel flow and rated thrust from each engine's certification test",
+   "conditions": "Sea level, static, take-off rating",
+   "assumptions": [
+    "One set of component efficiencies for every engine",
+    "Turbine inlet temperature 1000 K + 16 K per unit of pressure ratio",
+    "Fan pressure ratio from the published bypass ratio",
+    "Fuel heating value 43.0 MJ/kg"
+   ],
+   "shows": "How closely the whole cycle, with typical component values, follows measured fuel consumption and its trend.",
+   "does_not_show": "Thrust (it needs the air mass flow, which is not published), any temperature or pressure inside an engine, or cruise performance.",
+   "statistics": {
+    "mspe": 12.980254040504633,
+    "mape": 12.980254040504633,
+    "mdape": 13.602302246581932,
+    "maxape": 22.745127006925074,
+    "iqr": 8.558608762606452,
+    "mean_error": 4.954126837445125,
+    "mae": 4.954126837445125,
+    "rmse": 5.403680386484266,
+    "rank_correlation": 0.8461538461538461,
+    "quantiles": {
+     "p05": 3.546137658822044,
+     "p25": 8.70220729354469,
+     "p50": 13.602302246581932,
+     "p75": 17.260816056151143,
+     "p95": 20.516592750328947
+    },
+    "over": 26,
+    "under": 0,
+    "attempted": 26,
+    "evaluated": 26,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {
+     "mspe": [
+      10.876366697325446,
+      14.998956079763104
+     ],
+     "mape": [
+      10.876366697325446,
+      14.998956079763104
+     ],
+     "mdape": [
+      10.853595144077408,
+      16.781113388507784
+     ],
+     "rank_correlation": [
+      0.5831812420935579,
+      0.9655659224481908
+     ]
+    },
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "jet-tsfc-l1",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "experimental",
+   "kind_name": "Comparison with measurements",
+   "title": "Take-off fuel consumption of 26 turbofans, variable gas properties",
+   "cases": [
+    {
+     "id": "8RR043",
+     "name": "SPEY Mk511",
+     "reference": 63.12426035502959,
+     "predicted": 63.928811380650885,
+     "percent": 1.2745512123171971
+    },
+    {
+     "id": "1PW007",
+     "name": "JT8D-9",
+     "reference": 58.04651162790698,
+     "predicted": 58.37547214422831,
+     "percent": 0.5667188382138313
+    },
+    {
+     "id": "1PW002",
+     "name": "JT3D-7",
+     "reference": 53.41221012778041,
+     "predicted": 55.098743473178345,
+     "percent": 3.15758015136083
+    },
+    {
+     "id": "4PW071",
+     "name": "JT8D-219",
+     "reference": 50.50145047658517,
+     "predicted": 51.62541999622435,
+     "percent": 2.225618292211838
+    },
+    {
+     "id": "1PW038",
+     "name": "JT15D-5C",
+     "reference": 54.570824524312904,
+     "predicted": 49.3287640824711,
+     "percent": -9.605976247447588
+    },
+    {
+     "id": "1AS002",
+     "name": "TFE731-3",
+     "reference": 49.09090909090909,
+     "predicted": 45.69464192165385,
+     "percent": -6.918322011445872
+    },
+    {
+     "id": "3RR033",
+     "name": "TAY 651",
+     "reference": 45.722627737226276,
+     "predicted": 43.426110430949045,
+     "percent": -5.022715053639538
+    },
+    {
+     "id": "6BR010",
+     "name": "BR700-710C4-11",
+     "reference": 39.10426057874073,
+     "predicted": 39.35590323111445,
+     "percent": 0.6435172245924841
+    },
+    {
+     "id": "1RR011",
+     "name": "RB211-524H",
+     "reference": 37.170953101361576,
+     "predicted": 40.870586028452585,
+     "percent": 9.953021427786558
+    },
+    {
+     "id": "1PW042",
+     "name": "PW4056",
+     "reference": 33.846647932557204,
+     "predicted": 37.95209472970302,
+     "percent": 12.129552106094303
+    },
+    {
+     "id": "10AL026",
+     "name": "AE3007A2",
+     "reference": 39.72531375799195,
+     "predicted": 36.59660617926787,
+     "percent": -7.875853662942161
+    },
+    {
+     "id": "10IA013",
+     "name": "V2527-A5",
+     "reference": 34.23753399818676,
+     "predicted": 37.18671118898421,
+     "percent": 8.613871521686228
+    },
+    {
+     "id": "1PW030",
+     "name": "JT9D-7R4H1",
+     "reference": 36.303492573263746,
+     "predicted": 37.11439900924199,
+     "percent": 2.233687115204587
+    },
+    {
+     "id": "14RR071",
+     "name": "Trent 772",
+     "reference": 35.2806743677802,
+     "predicted": 38.71606405854041,
+     "percent": 9.737312997331916
+    },
+    {
+     "id": "1CM005",
+     "name": "CFM56-3B-2",
+     "reference": 38.673448626653105,
+     "predicted": 35.874201952061675,
+     "percent": -7.238161513897768
+    },
+    {
+     "id": "2GE038",
+     "name": "CF6-80C2A3",
+     "reference": 34.54198764396309,
+     "predicted": 37.119799356879525,
+     "percent": 7.46283549020654
+    },
+    {
+     "id": "3CM032",
+     "name": "CFM56-7B24",
+     "reference": 36.8862052949373,
+     "predicted": 35.7997279958759,
+     "percent": -2.945484064771827
+    },
+    {
+     "id": "1IA001",
+     "name": "V2500-A1",
+     "reference": 36.03237410071942,
+     "predicted": 36.254467298876975,
+     "percent": 0.616371259736442
+    },
+    {
+     "id": "3CM020",
+     "name": "CFM56-5B1/2P",
+     "reference": 35.59550561797753,
+     "predicted": 35.322474168775365,
+     "percent": -0.7670391091853747
+    },
+    {
+     "id": "5RR040",
+     "name": "Trent 895",
+     "reference": 35.12407698825808,
+     "predicted": 38.354730857060446,
+     "percent": 9.19783278542057
+    },
+    {
+     "id": "4PW072",
+     "name": "PW2037",
+     "reference": 33.99819657348963,
+     "predicted": 34.59974600232915,
+     "percent": 1.7693568761484895
+    },
+    {
+     "id": "1GE034",
+     "name": "CF34-3A",
+     "reference": 35.72787125091441,
+     "predicted": 33.89987497300412,
+     "percent": -5.116443308565464
+    },
+    {
+     "id": "9GE126",
+     "name": "GE90-85B",
+     "reference": 28.376929080335337,
+     "predicted": 31.414027955781997,
+     "percent": 10.702704534548491
+    },
+    {
+     "id": "17GE179",
+     "name": "GEnx-1B76/P2",
+     "reference": 28.76288659793814,
+     "predicted": 33.688482923075576,
+     "percent": 17.1248331017323
+    },
+    {
+     "id": "20CM090",
+     "name": "LEAP-1A35A/33/33B2/32/30",
+     "reference": 26.71698113207547,
+     "predicted": 28.37953418324173,
+     "percent": 6.222832748009305
+    },
+    {
+     "id": "18PW125",
+     "name": "PW1133GA-JM",
+     "reference": 25.005431830526884,
+     "predicted": 27.05118148784828,
+     "percent": 8.18122106903158
+    }
+   ],
+   "quantity": "Thrust-specific fuel consumption",
+   "unit": "kg/(kN h)",
+   "model": "Turbofan cycle, Level 1",
+   "references": [
+    "icao-edb",
+    "sun2020"
+   ],
+   "reference_kind": "Measured: fuel flow and rated thrust from each engine's certification test",
+   "conditions": "Sea level, static, take-off rating",
+   "assumptions": [
+    "One set of component efficiencies for every engine",
+    "Turbine inlet temperature 1000 K + 16 K per unit of pressure ratio",
+    "Fan pressure ratio from the published bypass ratio",
+    "Fuel heating value 43.0 MJ/kg"
+   ],
+   "shows": "How closely the whole cycle, with typical component values, follows measured fuel consumption and its trend.",
+   "does_not_show": "Thrust (it needs the air mass flow, which is not published), any temperature or pressure inside an engine, or cruise performance.",
+   "statistics": {
+    "mspe": 2.5509009146053034,
+    "mape": 6.050131297058811,
+    "mdape": 6.570577379727588,
+    "maxape": 17.1248331017323,
+    "iqr": 10.90658173439778,
+    "mean_error": 0.6711158470019297,
+    "mae": 2.2134469390683638,
+    "rmse": 2.638929480813096,
+    "rank_correlation": 0.8147008547008547,
+    "quantiles": {
+     "p05": -7.716430625681062,
+     "p25": -2.400872825875214,
+     "p50": 1.9974875841801638,
+     "p75": 8.505708908522566,
+     "p95": 11.77284021320785
+    },
+    "over": 18,
+    "under": 8,
+    "attempted": 26,
+    "evaluated": 26,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {
+     "mspe": [
+      -0.08289861219970401,
+      5.1239751941448395
+     ],
+     "mape": [
+      4.469341836404388,
+      7.701051014791285
+     ],
+     "mdape": [
+      2.945484064771827,
+      8.244862592314195
+     ],
+     "rank_correlation": [
+      0.5285121069120885,
+      0.9543903564677952
+     ]
+    },
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "jet-sensitivity-l0",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "uncertainty",
+   "kind_name": "Sensitivity to assumptions",
+   "title": "26 turbofans: what each assumption is worth, constant gas properties",
+   "cases": [],
+   "quantity": "Mean signed percentage error",
+   "unit": "%",
+   "model": "Turbofan cycle, Level 0",
+   "references": [],
+   "study": [
+    {
+     "id": "mach",
+     "change": "Flight Mach 0.05 instead of 0 (used until 28 Dec 2026)",
+     "mspe": 19.193913731546555,
+     "mape": 19.193913731546555,
+     "rank_correlation": 0.8632478632478633,
+     "shift_mspe_points": 6.21365969104192,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "tit_up",
+     "change": "Turbine inlet temperature + 50 K",
+     "mspe": 15.725755102011451,
+     "mape": 15.725755102011451,
+     "rank_correlation": 0.8317948717948718,
+     "shift_mspe_points": 2.7455010615068165,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "tit_down",
+     "change": "Turbine inlet temperature - 50 K",
+     "mspe": 10.518109964452897,
+     "mape": 10.518109964452897,
+     "rank_correlation": 0.8756521739130435,
+     "shift_mspe_points": -2.3566216180899335,
+     "evaluated": 24,
+     "attempted": 26
+    },
+    {
+     "id": "recovery",
+     "change": "Inlet recovery 1.00 instead of 0.98",
+     "mspe": 10.661279136736376,
+     "mape": 10.661279136736376,
+     "rank_correlation": 0.8475213675213675,
+     "shift_mspe_points": -2.318974903768259,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "nozzles",
+     "change": "Both nozzle efficiencies 0.98",
+     "mspe": 10.915358777725483,
+     "mape": 10.915358777725483,
+     "rank_correlation": 0.8461538461538461,
+     "shift_mspe_points": -2.0648952627791513,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "hpt",
+     "change": "High-pressure turbine efficiency + 0.01",
+     "mspe": 12.323968695360726,
+     "mape": 12.323968695360726,
+     "rank_correlation": 0.8488888888888889,
+     "shift_mspe_points": -0.6562853451439086,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "lpt",
+     "change": "Low-pressure turbine efficiency + 0.01",
+     "mspe": 12.4172811480533,
+     "mape": 12.4172811480533,
+     "rank_correlation": 0.8488888888888889,
+     "shift_mspe_points": -0.5629728924513344,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "fan",
+     "change": "Fan efficiency + 0.01",
+     "mspe": 12.470601142634774,
+     "mape": 12.470601142634774,
+     "rank_correlation": 0.8488888888888889,
+     "shift_mspe_points": -0.5096528978698611,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "compressor",
+     "change": "Compressor efficiency + 0.01",
+     "mspe": 12.689273304019572,
+     "mape": 12.689273304019572,
+     "rank_correlation": 0.8475213675213675,
+     "shift_mspe_points": -0.2909807364850625,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "lhv",
+     "change": "Fuel heating value 43.2 MJ/kg instead of 43.0",
+     "mspe": 12.454398189085147,
+     "mape": 12.454398189085147,
+     "rank_correlation": 0.8461538461538461,
+     "shift_mspe_points": -0.5258558514194878,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "massflow",
+     "change": "Air mass flow doubled",
+     "mspe": 12.980254040504635,
+     "mape": 12.980254040504635,
+     "rank_correlation": 0.8461538461538461,
+     "shift_mspe_points": 0.0,
+     "evaluated": 26,
+     "attempted": 26
+    }
+   ],
+   "history": {
+    "mach_before": 0.05,
+    "mach_now": 0.0,
+    "changed": "2026-12-28",
+    "reason": "The databank certifies at zero airspeed. The solver runs there and its result is continuous down to Mach 0, so the small Mach number had no purpose."
+   },
+   "shows": "Which unpublished quantities can move the bias, and by how much.",
+   "does_not_show": "Which values are right. None is adopted because it agrees better."
+  },
+  {
+   "id": "jet-sensitivity-l1",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "uncertainty",
+   "kind_name": "Sensitivity to assumptions",
+   "title": "26 turbofans: what each assumption is worth, variable gas properties",
+   "cases": [],
+   "quantity": "Mean signed percentage error",
+   "unit": "%",
+   "model": "Turbofan cycle, Level 1",
+   "references": [],
+   "study": [
+    {
+     "id": "mach",
+     "change": "Flight Mach 0.05 instead of 0 (used until 28 Dec 2026)",
+     "mspe": 8.0333659171376,
+     "mape": 8.971839159743986,
+     "rank_correlation": 0.8188034188034188,
+     "shift_mspe_points": 5.482465002532295,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "tit_up",
+     "change": "Turbine inlet temperature + 50 K",
+     "mspe": 6.763387477312177,
+     "mape": 8.51257226119153,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": 4.212486562706872,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "tit_down",
+     "change": "Turbine inlet temperature - 50 K",
+     "mspe": -0.9914430163804989,
+     "mape": 5.43601282066282,
+     "rank_correlation": 0.8561538461538462,
+     "shift_mspe_points": -3.8490376999126346,
+     "evaluated": 25,
+     "attempted": 26
+    },
+    {
+     "id": "recovery",
+     "change": "Inlet recovery 1.00 instead of 0.98",
+     "mspe": 0.5985452683685074,
+     "mape": 5.566760113457473,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": -1.9523556462367972,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "nozzles",
+     "change": "Both nozzle efficiencies 0.98",
+     "mspe": 0.7016208147545748,
+     "mape": 5.589451843840889,
+     "rank_correlation": 0.8147008547008547,
+     "shift_mspe_points": -1.84928009985073,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "hpt",
+     "change": "High-pressure turbine efficiency + 0.01",
+     "mspe": 2.0917506468641447,
+     "mape": 5.926973089553504,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": -0.4591502677411601,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "lpt",
+     "change": "Low-pressure turbine efficiency + 0.01",
+     "mspe": 2.169390332076068,
+     "mape": 5.983455072678468,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": -0.38151058252923686,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "fan",
+     "change": "Fan efficiency + 0.01",
+     "mspe": 2.251248845729462,
+     "mape": 6.025843946589845,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": -0.29965206887584284,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "compressor",
+     "change": "Compressor efficiency + 0.01",
+     "mspe": 2.524314901675731,
+     "mape": 6.154212967796482,
+     "rank_correlation": 0.8092307692307692,
+     "shift_mspe_points": -0.026586012929573855,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "lhv",
+     "change": "Fuel heating value 43.2 MJ/kg instead of 43.0",
+     "mspe": 2.05535653067587,
+     "mape": 5.8312902342157855,
+     "rank_correlation": 0.8147008547008547,
+     "shift_mspe_points": -0.4955443839294347,
+     "evaluated": 26,
+     "attempted": 26
+    },
+    {
+     "id": "massflow",
+     "change": "Air mass flow doubled",
+     "mspe": 2.5509009146053048,
+     "mape": 6.050131297058811,
+     "rank_correlation": 0.8147008547008547,
+     "shift_mspe_points": 0.0,
+     "evaluated": 26,
+     "attempted": 26
+    }
+   ],
+   "history": {
+    "mach_before": 0.05,
+    "mach_now": 0.0,
+    "changed": "2026-12-28",
+    "reason": "The databank certifies at zero airspeed. The solver runs there and its result is continuous down to Mach 0, so the small Mach number had no purpose."
+   },
+   "shows": "Which unpublished quantities can move the bias, and by how much.",
+   "does_not_show": "Which values are right. None is adopted because it agrees better."
+  },
+  {
+   "id": "jet-conservation",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "code",
+   "kind_name": "Code verification",
+   "title": "Turbojet: conservation of power, energy and momentum",
+   "cases": [
+    {
+     "id": "Subsonic cruise: spool power",
+     "name": "Subsonic cruise: spool power",
+     "reference": 0.0,
+     "predicted": 3.469038002301038e-14,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Subsonic cruise: combustor energy",
+     "name": "Subsonic cruise: combustor energy",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Subsonic cruise: thrust from the exit state",
+     "name": "Subsonic cruise: thrust from the exit state",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Supersonic: spool power",
+     "name": "Supersonic: spool power",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Supersonic: combustor energy",
+     "name": "Supersonic: combustor energy",
+     "reference": 0.0,
+     "predicted": 2.064483752204782e-14,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Supersonic: thrust from the exit state",
+     "name": "Supersonic: thrust from the exit state",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Low-speed sea level: spool power",
+     "name": "Low-speed sea level: spool power",
+     "reference": 0.0,
+     "predicted": 3.851667546277278e-14,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Low-speed sea level: combustor energy",
+     "name": "Low-speed sea level: combustor energy",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "Low-speed sea level: thrust from the exit state",
+     "name": "Low-speed sea level: thrust from the exit state",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "High pressure ratio: spool power",
+     "name": "High pressure ratio: spool power",
+     "reference": 0.0,
+     "predicted": 2.910173218774158e-14,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "High pressure ratio: combustor energy",
+     "name": "High pressure ratio: combustor energy",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    },
+    {
+     "id": "High pressure ratio: thrust from the exit state",
+     "name": "High pressure ratio: thrust from the exit state",
+     "reference": 0.0,
+     "predicted": 0.0,
+     "percent": null,
+     "passed": true
+    }
+   ],
+   "quantity": "Residual",
+   "unit": "%",
+   "model": "Turbojet cycle, Level 0",
+   "criterion": "Each residual below 0.000001 %",
+   "passed": true,
+   "references": [],
+   "reference_kind": "The balance itself, rebuilt from the station table",
+   "shows": "The station-by-station solution adds up.",
+   "does_not_show": "That the equations describe a real engine."
+  },
+  {
+   "id": "frozen-outputs",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "regression",
+   "kind_name": "Regression testing",
+   "title": "37 frozen solutions across the three labs",
+   "cases": [],
+   "references": [],
+   "model": "Every engine in the 3D galleries and every motor preset",
+   "criterion": "Each number within one part in a billion of the saved copy, on every run of the test suite",
+   "summary": "tests/test_solver_freeze.py",
+   "shows": "That a change to the site did not change an answer.",
+   "does_not_show": "That the answers are right."
+  },
+  {
+   "id": "piston-gx160-bsfc",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "experimental",
+   "kind_name": "Comparison with measurements",
+   "title": "Honda GX160 on ethanol: brake specific fuel consumption",
+   "cases": [
+    {
+     "id": "cr7.44-2000",
+     "name": "2000 rpm, compression ratio 7.44",
+     "reference": 385.0,
+     "predicted": 426.28580136810825,
+     "reference_sd": 9.0,
+     "rpm": 2000,
+     "group": "Compression ratio 7.44",
+     "percent": 10.723584770937208
+    },
+    {
+     "id": "cr7.44-2500",
+     "name": "2500 rpm, compression ratio 7.44",
+     "reference": 360.0,
+     "predicted": 417.3046266660565,
+     "reference_sd": 15.0,
+     "rpm": 2500,
+     "group": "Compression ratio 7.44",
+     "percent": 15.917951851682359
+    },
+    {
+     "id": "cr7.44-3000",
+     "name": "3000 rpm, compression ratio 7.44",
+     "reference": 377.0,
+     "predicted": 411.3425763990752,
+     "reference_sd": 24.0,
+     "rpm": 3000,
+     "group": "Compression ratio 7.44",
+     "percent": 9.109436710630026
+    },
+    {
+     "id": "cr7.44-3500",
+     "name": "3500 rpm, compression ratio 7.44",
+     "reference": 362.0,
+     "predicted": 407.2135709420992,
+     "reference_sd": 10.0,
+     "rpm": 3500,
+     "group": "Compression ratio 7.44",
+     "percent": 12.48993672433679
+    },
+    {
+     "id": "cr7.44-4000",
+     "name": "4000 rpm, compression ratio 7.44",
+     "reference": 386.0,
+     "predicted": 404.2885117873837,
+     "reference_sd": 14.0,
+     "rpm": 4000,
+     "group": "Compression ratio 7.44",
+     "percent": 4.737956421601994
+    },
+    {
+     "id": "cr9.44-2000",
+     "name": "2000 rpm, compression ratio 9.44",
+     "reference": 349.0,
+     "predicted": 406.5595955626602,
+     "reference_sd": 17.0,
+     "rpm": 2000,
+     "group": "Compression ratio 9.44",
+     "percent": 16.492720791593182
+    },
+    {
+     "id": "cr9.44-2500",
+     "name": "2500 rpm, compression ratio 9.44",
+     "reference": 338.0,
+     "predicted": 396.721371904274,
+     "reference_sd": 20.0,
+     "rpm": 2500,
+     "group": "Compression ratio 9.44",
+     "percent": 17.37318695392722
+    },
+    {
+     "id": "cr9.44-3000",
+     "name": "3000 rpm, compression ratio 9.44",
+     "reference": 340.0,
+     "predicted": 390.05618901800557,
+     "reference_sd": 4.0,
+     "rpm": 3000,
+     "group": "Compression ratio 9.44",
+     "percent": 14.72240853470752
+    },
+    {
+     "id": "cr9.44-3500",
+     "name": "3500 rpm, compression ratio 9.44",
+     "reference": 336.0,
+     "predicted": 385.3285664762113,
+     "reference_sd": 11.0,
+     "rpm": 3500,
+     "group": "Compression ratio 9.44",
+     "percent": 14.681120975062882
+    },
+    {
+     "id": "cr9.44-4000",
+     "name": "4000 rpm, compression ratio 9.44",
+     "reference": 338.0,
+     "predicted": 381.8831921488196,
+     "reference_sd": 10.0,
+     "rpm": 4000,
+     "group": "Compression ratio 9.44",
+     "percent": 12.983192943437752
+    }
+   ],
+   "quantity": "Brake specific fuel consumption",
+   "unit": "g/kWh",
+   "model": "Crank-angle cycle, Level 1",
+   "references": [
+    "torres2024"
+   ],
+   "reference_kind": "Measured on a dynamometer: mean of six readings, with their standard deviation",
+   "conditions": "Wide open throttle, stoichiometric, 2,000 to 4,000 rpm, compression ratio 7.44 and 9.44",
+   "assumptions": [
+    "Ignition set for the model's own greatest torque, because the experiment set its ignition that way",
+    "Every quantity the article does not report keeps PistonLab's default: rod ratio 3.5, no valve model (the cylinder fills completely), inlet at 330 K and 1.00 bar, burn over 50 degrees, wall at 450 K, friction multiplier 1",
+    "These rules were written down before the comparison was run, and nothing was adjusted afterwards"
+   ],
+   "cautions": [
+    "The article's own exhaust analysis (its Table 12) reads 12.7 to 16.6 % oxygen for this fuel. A stoichiometric mixture burned completely leaves almost none, so either the sample was diluted with air or the mixture was not what the lambda probe read.",
+    "The article's Table 16 lists the factory compression ratio as 8.5; the authors measured 7.44 on the engine and 9.44 after milling the head. The measured ratios are used here.",
+    "The standard deviations describe repeatability only."
+   ],
+   "not_reported": [
+    "connecting rod length",
+    "valve timing and sizes",
+    "intake air temperature",
+    "manifold pressure",
+    "barometric pressure",
+    "lambda at each point",
+    "a systematic uncertainty for the torque or fuel measurement"
+   ],
+   "licence": "CC BY-NC 4.0",
+   "shows": "How a default PistonLab engine with this one's bore, stroke, compression ratio and fuel compares with a real small engine at full throttle.",
+   "does_not_show": "Part load, petrol, larger or water-cooled engines, or cylinder pressure. One engine cannot establish an accuracy figure for the model.",
+   "reading": "The model has no throttling or valve loss here, so it traps more air than the engine did and makes too much torque. Fuel consumption per unit of work hardly depends on how much air is trapped, so it is the fairer test.",
+   "statistics": {
+    "mspe": 12.923149667791694,
+    "mape": 12.923149667791694,
+    "mdape": 13.832156959250316,
+    "maxape": 17.37318695392722,
+    "iqr": 4.453893263151546,
+    "mean_error": 45.59840022726935,
+    "mae": 45.59840022726935,
+    "rmse": 47.08763902430702,
+    "rank_correlation": 0.7416447632896788,
+    "quantiles": {
+     "p05": 6.7051225516646085,
+     "p25": 11.165172759287103,
+     "p50": 13.832156959250316,
+     "p75": 15.619066022438648,
+     "p95": 16.9769771808769
+    },
+    "over": 10,
+    "under": 0,
+    "attempted": 10,
+    "evaluated": 10,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {
+     "mspe": [
+      10.56278418954971,
+      14.969557327343383
+     ],
+     "mape": [
+      10.56278418954971,
+      14.969557327343383
+     ],
+     "mdape": [
+      10.723584770937208,
+      15.917951851682359
+     ],
+     "rank_correlation": [
+      0.152317880794702,
+      0.9876543209876543
+     ]
+    },
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "piston-gx160-torque",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "experimental",
+   "kind_name": "Comparison with measurements",
+   "title": "Honda GX160 on ethanol: brake torque",
+   "cases": [
+    {
+     "id": "cr7.44-2000",
+     "name": "2000 rpm, compression ratio 7.44",
+     "reference": 10.12,
+     "predicted": 14.974697338069868,
+     "reference_sd": 0.1,
+     "rpm": 2000,
+     "group": "Compression ratio 7.44",
+     "percent": 47.97131756986037
+    },
+    {
+     "id": "cr7.44-2500",
+     "name": "2500 rpm, compression ratio 7.44",
+     "reference": 10.72,
+     "predicted": 15.296980783566337,
+     "reference_sd": 0.41,
+     "rpm": 2500,
+     "group": "Compression ratio 7.44",
+     "percent": 42.69571626461134
+    },
+    {
+     "id": "cr7.44-3000",
+     "name": "3000 rpm, compression ratio 7.44",
+     "reference": 10.7,
+     "predicted": 15.518697118313527,
+     "reference_sd": 0.06,
+     "rpm": 3000,
+     "group": "Compression ratio 7.44",
+     "percent": 45.03455250760307
+    },
+    {
+     "id": "cr7.44-3500",
+     "name": "3500 rpm, compression ratio 7.44",
+     "reference": 11.18,
+     "predicted": 15.676051365959136,
+     "reference_sd": 0.04,
+     "rpm": 3500,
+     "group": "Compression ratio 7.44",
+     "percent": 40.21512849695113
+    },
+    {
+     "id": "cr7.44-4000",
+     "name": "4000 rpm, compression ratio 7.44",
+     "reference": 10.83,
+     "predicted": 15.789468829530064,
+     "reference_sd": 0.08,
+     "rpm": 4000,
+     "group": "Compression ratio 7.44",
+     "percent": 45.79380267340779
+    },
+    {
+     "id": "cr9.44-2000",
+     "name": "2000 rpm, compression ratio 9.44",
+     "reference": 10.68,
+     "predicted": 15.201175908002527,
+     "reference_sd": 0.19,
+     "rpm": 2000,
+     "group": "Compression ratio 9.44",
+     "percent": 42.33310775283266
+    },
+    {
+     "id": "cr9.44-2500",
+     "name": "2500 rpm, compression ratio 9.44",
+     "reference": 11.13,
+     "predicted": 15.578147200815774,
+     "reference_sd": 0.23,
+     "rpm": 2500,
+     "group": "Compression ratio 9.44",
+     "percent": 39.965383655128235
+    },
+    {
+     "id": "cr9.44-3000",
+     "name": "3000 rpm, compression ratio 9.44",
+     "reference": 11.18,
+     "predicted": 15.84434269532658,
+     "reference_sd": 0.04,
+     "rpm": 3000,
+     "group": "Compression ratio 9.44",
+     "percent": 41.72041766839517
+    },
+    {
+     "id": "cr9.44-3500",
+     "name": "3500 rpm, compression ratio 9.44",
+     "reference": 11.3,
+     "predicted": 16.03873801974114,
+     "reference_sd": 0.0,
+     "rpm": 3500,
+     "group": "Compression ratio 9.44",
+     "percent": 41.93573468797467
+    },
+    {
+     "id": "cr9.44-4000",
+     "name": "4000 rpm, compression ratio 9.44",
+     "reference": 11.45,
+     "predicted": 16.183440529181365,
+     "reference_sd": 0.19,
+     "rpm": 4000,
+     "group": "Compression ratio 9.44",
+     "percent": 41.34009195791586
+    }
+   ],
+   "quantity": "Brake torque",
+   "unit": "N m",
+   "model": "Crank-angle cycle, Level 1",
+   "references": [
+    "torres2024"
+   ],
+   "reference_kind": "Measured on a dynamometer: mean of six readings, with their standard deviation",
+   "conditions": "Wide open throttle, stoichiometric, 2,000 to 4,000 rpm, compression ratio 7.44 and 9.44",
+   "assumptions": [
+    "Ignition set for the model's own greatest torque, because the experiment set its ignition that way",
+    "Every quantity the article does not report keeps PistonLab's default: rod ratio 3.5, no valve model (the cylinder fills completely), inlet at 330 K and 1.00 bar, burn over 50 degrees, wall at 450 K, friction multiplier 1",
+    "These rules were written down before the comparison was run, and nothing was adjusted afterwards"
+   ],
+   "cautions": [
+    "The article's own exhaust analysis (its Table 12) reads 12.7 to 16.6 % oxygen for this fuel. A stoichiometric mixture burned completely leaves almost none, so either the sample was diluted with air or the mixture was not what the lambda probe read.",
+    "The article's Table 16 lists the factory compression ratio as 8.5; the authors measured 7.44 on the engine and 9.44 after milling the head. The measured ratios are used here.",
+    "The standard deviations describe repeatability only."
+   ],
+   "not_reported": [
+    "connecting rod length",
+    "valve timing and sizes",
+    "intake air temperature",
+    "manifold pressure",
+    "barometric pressure",
+    "lambda at each point",
+    "a systematic uncertainty for the torque or fuel measurement"
+   ],
+   "licence": "CC BY-NC 4.0",
+   "shows": "How a default PistonLab engine with this one's bore, stroke, compression ratio and fuel compares with a real small engine at full throttle.",
+   "does_not_show": "Part load, petrol, larger or water-cooled engines, or cylinder pressure. One engine cannot establish an accuracy figure for the model.",
+   "reading": "The model has no throttling or valve loss here, so it traps more air than the engine did and makes too much torque. Fuel consumption per unit of work hardly depends on how much air is trapped, so it is the fairer test.",
+   "statistics": {
+    "mspe": 42.90052532346803,
+    "mape": 42.90052532346803,
+    "mdape": 42.13442122040367,
+    "maxape": 47.97131756986037,
+    "iqr": 3.0146700613194426,
+    "mean_error": 4.681173978850632,
+    "mae": 4.681173978850632,
+    "rmse": 4.683927042189872,
+    "rank_correlation": 0.9422535927041,
+    "quantiles": {
+     "p05": 40.07776883394854,
+     "p25": 41.43517338553569,
+     "p50": 42.13442122040367,
+     "p75": 44.449843446855134,
+     "p95": 46.991435866456705
+    },
+    "over": 10,
+    "under": 0,
+    "attempted": 10,
+    "evaluated": 10,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {
+     "mspe": [
+      41.527486972793874,
+      44.51162806071727
+     ],
+     "mape": [
+      41.527486972793874,
+      44.51162806071727
+     ],
+     "mdape": [
+      40.96777308267315,
+      45.03455250760307
+     ],
+     "rank_correlation": [
+      0.6646059448935183,
+      1.0
+     ]
+    },
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "piston-otto",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "analytical",
+   "kind_name": "Analytical comparison",
+   "title": "Air-standard Otto efficiency",
+   "cases": [
+    {
+     "id": "r8",
+     "name": "Compression ratio 8",
+     "reference": 51.70318355375774,
+     "predicted": 51.693098487516465,
+     "percent": -0.019505696841255624
+    },
+    {
+     "id": "r10",
+     "name": "Compression ratio 10",
+     "reference": 55.33164078490369,
+     "predicted": 55.31964975887739,
+     "percent": -0.021671191846479185
+    },
+    {
+     "id": "r12",
+     "name": "Compression ratio 12",
+     "reference": 58.0930007899986,
+     "predicted": 58.07925272296964,
+     "percent": -0.02366561692802612
+    }
+   ],
+   "quantity": "Indicated thermal efficiency",
+   "unit": "%",
+   "model": "Crank-angle cycle with constant properties, no heat loss, 5 degree burn",
+   "criterion": "Within 1 % of 1 - r^(1 - gamma); a 5 degree burn is not quite instantaneous",
+   "passed": true,
+   "references": [],
+   "reference_kind": "Closed form, constant specific heats",
+   "shows": "The crank-angle march tends to the ideal cycle when the losses are removed.",
+   "does_not_show": "Anything about the loss models.",
+   "statistics": {
+    "mspe": -0.02161416853858698,
+    "mape": 0.02161416853858698,
+    "mdape": 0.021671191846479185,
+    "maxape": 0.02366561692802612,
+    "iqr": 0.002079960043385249,
+    "mean_error": -0.011941386432177126,
+    "mae": 0.011941386432177126,
+    "rmse": 0.012034708323386845,
+    "rank_correlation": 1.0,
+    "quantiles": {
+     "p05": -0.02346617441987143,
+     "p25": -0.022668404387252653,
+     "p50": -0.021671191846479185,
+     "p75": -0.020588444343867404,
+     "p95": -0.01972224634177798
+    },
+    "over": 0,
+    "under": 3,
+    "attempted": 3,
+    "evaluated": 3,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {},
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "piston-step",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "numerical",
+   "kind_name": "Numerical solution verification",
+   "title": "Crank-angle step refinement",
+   "cases": [],
+   "quantity": "Brake power",
+   "unit": "W",
+   "model": "Crank-angle cycle, default petrol engine",
+   "criterion": "Halving the finest step moves brake power by less than 0.1 %",
+   "passed": true,
+   "references": [
+    "roache1994"
+   ],
+   "observed_order": 0.9877257456760684,
+   "ladder": [
+    {
+     "step": 4.0,
+     "value": 62813.0015854557,
+     "change_percent": null
+    },
+    {
+     "step": 2.0,
+     "value": 62771.979811320685,
+     "change_percent": -0.06530777561903993
+    },
+    {
+     "step": 1.0,
+     "value": 62745.69071553767,
+     "change_percent": -0.041880303699256084
+    },
+    {
+     "step": 0.5,
+     "value": 62733.56722208452,
+     "change_percent": -0.019321635183057524
+    },
+    {
+     "step": 0.25,
+     "value": 62727.329131388135,
+     "change_percent": -0.009943784440480632
+    },
+    {
+     "step": 0.125,
+     "value": 62724.18374922007,
+     "change_percent": -0.005014372860470762
+    }
+   ],
+   "summary": "Converged. The default 0.5° step sits 0.01% from the finest step tried, and 4.0° already meets the 0.1% tolerance ; anything finer costs time and buys nothing.",
+   "shows": "How much of the answer is the step size.",
+   "does_not_show": "Whether the model is right."
+  },
+  {
+   "id": "piston-gx160-sensitivity",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "uncertainty",
+   "kind_name": "Sensitivity to assumptions",
+   "title": "Honda GX160: what the unreported conditions are worth",
+   "cases": [],
+   "quantity": "Mean signed percentage error",
+   "unit": "%",
+   "model": "Crank-angle cycle, Level 1",
+   "references": [
+    "torres2024"
+   ],
+   "study": [
+    {
+     "id": "base",
+     "change": "As compared above",
+     "mspe_torque": 42.90052532346803,
+     "mspe_bsfc": 12.923149667791694
+    },
+    {
+     "id": "spark",
+     "change": "Burn starts at the measured ignition angle instead",
+     "mspe_torque": 24.66710875404029,
+     "mspe_bsfc": 30.031890677392973
+    },
+    {
+     "id": "ambient",
+     "change": "Ambient pressure 0.925 bar instead of 1.00 (about 760 m above sea level; the article does not say)",
+     "mspe_torque": 31.378023665049817,
+     "mspe_bsfc": 13.61514581788503
+    }
+   ],
+   "shows": "How much of the disagreement could come from what the article leaves out.",
+   "does_not_show": "Which of these is right. None is adopted because it agrees better."
+  },
+  {
+   "id": "rocket-isp-vacuum",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "published",
+   "kind_name": "Comparison with published figures",
+   "title": "Specific impulse of liquid engines, vacuum",
+   "cases": [
+    {
+     "id": "rs25",
+     "name": "RS-25",
+     "reference": 452.3,
+     "predicted": 451.48038449604087,
+     "source": "Agrees with the manufacturer's page when rounded",
+     "percent": -0.18121059119149718
+    },
+    {
+     "id": "rd180",
+     "name": "RD-180",
+     "reference": 338.0,
+     "predicted": 340.4904377182637,
+     "source": "Source not confirmed",
+     "percent": 0.7368158929774279
+    },
+    {
+     "id": "raptor2",
+     "name": "Raptor 2",
+     "reference": 347.0,
+     "predicted": 355.098171103955,
+     "source": "Source not confirmed",
+     "percent": 2.3337668887478378
+    },
+    {
+     "id": "rl10b2",
+     "name": "RL10B-2",
+     "reference": 465.5,
+     "predicted": 469.4473806957179,
+     "source": "Source not confirmed",
+     "percent": 0.8479872600897798
+    },
+    {
+     "id": "merlin1d",
+     "name": "Merlin 1D",
+     "reference": 311.0,
+     "predicted": 309.23261336149176,
+     "source": "Source not confirmed",
+     "percent": -0.5682915236360907
+    },
+    {
+     "id": "f1",
+     "name": "F-1",
+     "reference": 304.0,
+     "predicted": 310.3841872577779,
+     "source": "Source not confirmed",
+     "percent": 2.10006159795326
+    },
+    {
+     "id": "vulcain2",
+     "name": "Vulcain 2",
+     "reference": 431.0,
+     "predicted": 442.1475836513728,
+     "source": "Source not confirmed",
+     "percent": 2.586446322824322
+    }
+   ],
+   "quantity": "Specific impulse",
+   "unit": "s",
+   "model": "Equilibrium chamber, shifting expansion, engine cycle, Level 1",
+   "references": [
+    "l3h-rs25",
+    "rp1311"
+   ],
+   "reference_kind": "Published figures. Only the RS-25's has been traced to its manufacturer's page; the others are widely quoted and still need a source",
+   "conditions": "Each engine's published chamber pressure, mixture ratio and area ratio",
+   "assumptions": [
+    "Typical c* efficiency for each propellant pair, not a measured one: 1 % on it is 1 % on the answer",
+    "Combustion products stay in chemical equilibrium through the nozzle; freezing them lowers the answer by 4 to 6 %"
+   ],
+   "shows": "That the chemistry, nozzle and cycle together land close to the quoted figures.",
+   "does_not_show": "An accuracy to 1 or 2 %: the efficiency and chemistry assumptions are worth more than the errors in this table.",
+   "statistics": {
+    "mspe": 1.1222251211092913,
+    "mape": 1.336368582488602,
+    "mdape": 0.8479872600897798,
+    "maxape": 2.586446322824322,
+    "iqr": 1.9391115924575832,
+    "mean_error": 4.211536897802854,
+    "mae": 4.95068036707925,
+    "rmse": 6.049632372838215,
+    "rank_correlation": 0.9642857142857143,
+    "quantiles": {
+     "p05": -0.4521672439027126,
+     "p25": 0.27780265089296535,
+     "p50": 0.8479872600897798,
+     "p75": 2.2169142433505487,
+     "p95": 2.5106424926013764
+    },
+    "over": 5,
+    "under": 2,
+    "attempted": 7,
+    "evaluated": 7,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {},
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "rocket-isp-sea_level",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "published",
+   "kind_name": "Comparison with published figures",
+   "title": "Specific impulse of liquid engines, sea level",
+   "cases": [
+    {
+     "id": "rs25",
+     "name": "RS-25",
+     "reference": 366.0,
+     "predicted": 372.10171918586485,
+     "source": "Agrees with the manufacturer's page when rounded",
+     "note": "The solver marks this nozzle flow as separated",
+     "percent": 1.6671363895805607
+    },
+    {
+     "id": "rd180",
+     "name": "RD-180",
+     "reference": 311.0,
+     "predicted": 315.8952335143227,
+     "source": "Source not confirmed",
+     "percent": 1.574030068914046
+    },
+    {
+     "id": "raptor2",
+     "name": "Raptor 2",
+     "reference": 327.0,
+     "predicted": 333.85171971116307,
+     "source": "Source not confirmed",
+     "percent": 2.095327128796046
+    },
+    {
+     "id": "rl10b2",
+     "name": "RL10B-2",
+     "excluded": "no published sea-level figure: an upper-stage engine"
+    },
+    {
+     "id": "merlin1d",
+     "name": "Merlin 1D",
+     "reference": 282.0,
+     "predicted": 280.845498286135,
+     "source": "Source not confirmed",
+     "percent": -0.4093977708741093
+    },
+    {
+     "id": "f1",
+     "name": "F-1",
+     "reference": 263.0,
+     "predicted": 269.21562496869876,
+     "source": "Source not confirmed",
+     "percent": 2.3633555014063736
+    },
+    {
+     "id": "vulcain2",
+     "name": "Vulcain 2",
+     "reference": 318.0,
+     "predicted": 325.0820087743458,
+     "source": "Source not confirmed",
+     "note": "The solver marks this nozzle flow as separated",
+     "percent": 2.2270467843854744
+    }
+   ],
+   "quantity": "Specific impulse",
+   "unit": "s",
+   "model": "Equilibrium chamber, shifting expansion, engine cycle, Level 1",
+   "references": [
+    "l3h-rs25",
+    "rp1311"
+   ],
+   "reference_kind": "Published figures. Only the RS-25's has been traced to its manufacturer's page; the others are widely quoted and still need a source",
+   "conditions": "Each engine's published chamber pressure, mixture ratio and area ratio",
+   "assumptions": [
+    "Typical c* efficiency for each propellant pair, not a measured one: 1 % on it is 1 % on the answer",
+    "Combustion products stay in chemical equilibrium through the nozzle; freezing them lowers the answer by 4 to 6 %"
+   ],
+   "shows": "That the chemistry, nozzle and cycle together land close to the quoted figures.",
+   "does_not_show": "An accuracy to 1 or 2 %: the efficiency and chemistry assumptions are worth more than the errors in this table.",
+   "statistics": {
+    "mspe": 1.5862496837013984,
+    "mape": 1.7227156073261016,
+    "mdape": 1.8812317591883034,
+    "maxape": 2.3633555014063736,
+    "iqr": 0.5968102214074427,
+    "mean_error": 4.998634073421698,
+    "mae": 5.3834679780433605,
+    "rmse": 5.748363062965252,
+    "rank_correlation": 1.0,
+    "quantiles": {
+     "p05": 0.08645918907292954,
+     "p25": 1.5973066490806747,
+     "p50": 1.8812317591883034,
+     "p75": 2.1941168704881173,
+     "p95": 2.329278322151149
+    },
+    "over": 5,
+    "under": 1,
+    "attempted": 7,
+    "evaluated": 6,
+    "failed": [],
+    "excluded": [
+     {
+      "id": "rl10b2",
+      "name": "RL10B-2",
+      "reason": "no published sea-level figure: an upper-stage engine"
+     }
+    ],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {},
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "rocket-throat",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "analytical",
+   "kind_name": "Analytical comparison",
+   "title": "Throat pressure ratio of a frozen gas",
+   "cases": [
+    {
+     "id": "LOX/LH2",
+     "name": "LOX/LH2 at mixture ratio 6, 20 MPa",
+     "reference": 0.5661322187999311,
+     "predicted": 0.5650827612462482,
+     "percent": -0.18537322534080733
+    },
+    {
+     "id": "LOX/RP1",
+     "name": "LOX/RP1 at mixture ratio 2.6, 10 MPa",
+     "reference": 0.5627488829515258,
+     "predicted": 0.5618526431892623,
+     "percent": -0.15926104687456055
+    },
+    {
+     "id": "LOX/LCH4",
+     "name": "LOX/LCH4 at mixture ratio 3.4, 10 MPa",
+     "reference": 0.5653700433666307,
+     "predicted": 0.5643473552680669,
+     "percent": -0.18088827141847172
+    }
+   ],
+   "quantity": "Throat to chamber pressure",
+   "unit": "",
+   "model": "Tabulated frozen expansion",
+   "criterion": "Within 2 % of (2 / (gamma + 1))^(gamma / (gamma - 1)); gamma drifts as the gas cools",
+   "passed": true,
+   "references": [
+    "rp1311"
+   ],
+   "reference_kind": "Closed form for an ideal gas of constant gamma",
+   "shows": "The throat search and the expansion tables agree with theory where theory applies.",
+   "does_not_show": "Finite-rate chemistry or boundary layers.",
+   "statistics": {
+    "mspe": -0.17517418121127984,
+    "mape": 0.17517418121127984,
+    "mdape": 0.18088827141847172,
+    "maxape": 0.18537322534080733,
+    "iqr": 0.013056089233123375,
+    "mean_error": -0.000989461804836722,
+    "mae": 0.000989461804836722,
+    "rmse": 0.0009917153179194462,
+    "rank_correlation": 1.0,
+    "quantiles": {
+     "p05": -0.18492472994857376,
+     "p25": -0.18313074837963952,
+     "p50": -0.18088827141847172,
+     "p75": -0.17007465914651615,
+     "p95": -0.16142376932895167
+    },
+    "over": 0,
+    "under": 3,
+    "attempted": 3,
+    "evaluated": 3,
+    "failed": [],
+    "excluded": [],
+    "no_percentage": [],
+    "outliers": [],
+    "intervals": {},
+    "confidence_level": 0.95,
+    "bootstrap_iterations": 4000
+   }
+  },
+  {
+   "id": "rocket-other",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "published",
+   "kind_name": "Comparison with published figures",
+   "title": "Solid motor and Hall thrusters",
+   "cases": [
+    {
+     "id": "rsrm-isp_vacuum_s",
+     "name": "Shuttle SRB (RSRM): vacuum specific impulse",
+     "reference": 268.6,
+     "predicted": 267.83317346853283,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": -0.2854901457435549
+    },
+    {
+     "id": "rsrm-peak_thrust_N",
+     "name": "Shuttle SRB (RSRM): peak thrust",
+     "reference": 14700000.0,
+     "predicted": 14417386.420313343,
+     "unit": "N",
+     "source": "Source not confirmed",
+     "percent": -1.9225413584126299
+    },
+    {
+     "id": "rsrm-total_impulse_vacuum_Ns",
+     "name": "Shuttle SRB (RSRM): total impulse",
+     "reference": 1320000000.0,
+     "predicted": 1317816556.7257974,
+     "unit": "N s",
+     "source": "Source not confirmed",
+     "percent": -0.1654123692577716
+    },
+    {
+     "id": "rsrm-propellant_mass_kg",
+     "name": "Shuttle SRB (RSRM): propellant mass",
+     "reference": 502000.0,
+     "predicted": 501729.82353954884,
+     "unit": "kg",
+     "source": "Source not confirmed",
+     "percent": -0.05382001204206283
+    },
+    {
+     "id": "spt100-thrust_N",
+     "name": "SPT-100: thrust",
+     "reference": 0.083,
+     "predicted": 0.08343641455406899,
+     "unit": "N",
+     "source": "Source not confirmed",
+     "percent": 0.5258006675529894
+    },
+    {
+     "id": "spt100-isp_s",
+     "name": "SPT-100: specific impulse",
+     "reference": 1600.0,
+     "predicted": 1608.834045675225,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": 0.5521278547015669
+    },
+    {
+     "id": "spt100-power_W",
+     "name": "SPT-100: input power",
+     "reference": 1350.0,
+     "predicted": 1390.5,
+     "unit": "W",
+     "source": "Source not confirmed",
+     "percent": 3.0
+    },
+    {
+     "id": "pps5000-thrust_N",
+     "name": "PPS-5000: thrust",
+     "reference": 0.3,
+     "predicted": 0.26762242446116075,
+     "unit": "N",
+     "source": "Source not confirmed",
+     "percent": -10.792525179613081
+    },
+    {
+     "id": "pps5000-isp_s",
+     "name": "PPS-5000: specific impulse",
+     "reference": 1800.0,
+     "predicted": 1857.7215387040517,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": 3.2067521502250935
+    },
+    {
+     "id": "pps5000-power_W",
+     "name": "PPS-5000: input power",
+     "reference": 5000.0,
+     "predicted": 5150.0,
+     "unit": "W",
+     "source": "Source not confirmed",
+     "percent": 3.0
+    }
+   ],
+   "reference_kind": "Published figures whose sources are not confirmed",
+   "shows": "Predictions the models were not fitted to.",
+   "does_not_show": "An average: the quantities differ, so none is quoted.",
+   "quantity": "Several, each in its own unit",
+   "unit": "",
+   "references": [
+    "spt100-ntrs",
+    "goebel"
+   ],
+   "model": "Solid motor and electric thruster models"
+  },
+  {
+   "id": "rocket-fitted",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "calibration",
+   "kind_name": "Calibration, not validation",
+   "title": "Figures the ThrustLab models were fitted to",
+   "cases": [
+    {
+     "id": "rsrm-burn_time_s",
+     "name": "Shuttle SRB (RSRM): burn time",
+     "reference": 123.6,
+     "predicted": 125.85952068125926,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": 1.828091166067363
+    },
+    {
+     "id": "rsrm-peak_pressure_Pa",
+     "name": "Shuttle SRB (RSRM): peak pressure",
+     "reference": 6300000.0,
+     "predicted": 6287217.063426658,
+     "unit": "Pa",
+     "source": "Source not confirmed",
+     "percent": -0.20290375513241937
+    },
+    {
+     "id": "nstar-thrust_N",
+     "name": "NSTAR: thrust",
+     "reference": 0.0927,
+     "predicted": 0.09244541557310121,
+     "unit": "N",
+     "source": "Source not confirmed",
+     "percent": -0.2746326072263174
+    },
+    {
+     "id": "nstar-isp_s",
+     "name": "NSTAR: specific impulse",
+     "reference": 3120.0,
+     "predicted": 3227.6438899552404,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": 3.4501246780525774
+    },
+    {
+     "id": "nstar-power_W",
+     "name": "NSTAR: input power",
+     "reference": 2325.0,
+     "predicted": 2320.3840000000005,
+     "unit": "W",
+     "source": "Source not confirmed",
+     "percent": -0.19853763440858196
+    },
+    {
+     "id": "next-thrust_N",
+     "name": "NEXT: thrust",
+     "reference": 0.236,
+     "predicted": 0.2365131458877274,
+     "unit": "N",
+     "source": "Source not confirmed",
+     "percent": 0.21743469818958136
+    },
+    {
+     "id": "next-isp_s",
+     "name": "NEXT: specific impulse",
+     "reference": 4190.0,
+     "predicted": 4128.815936875599,
+     "unit": "s",
+     "source": "Source not confirmed",
+     "percent": -1.4602401700334438
+    },
+    {
+     "id": "next-power_W",
+     "name": "NEXT: input power",
+     "reference": 6900.0,
+     "predicted": 7178.688000000001,
+     "unit": "W",
+     "source": "Source not confirmed",
+     "percent": 4.038956521739145
+    }
+   ],
+   "reference_kind": "Published figures used to choose the grain, or close to the typical efficiencies used",
+   "shows": "That the fit was made.",
+   "does_not_show": "Any predictive accuracy.",
+   "quantity": "Several, each in its own unit",
+   "unit": "",
+   "references": [
+    "spt100-ntrs",
+    "goebel"
+   ],
+   "model": "Solid motor and electric thruster models"
+  },
+  {
+   "id": "missing-1",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Compressor and turbine maps",
+   "cases": [],
+   "needs": "The maps are synthetic. A comparison needs a measured map in the open literature with its corrected flow, pressure ratio and efficiency tables.",
+   "references": []
+  },
+  {
+   "id": "missing-2",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Flight performance, transients and internal temperatures",
+   "cases": [],
+   "needs": "Needs a published engine test with station temperatures and pressures at a stated condition.",
+   "references": []
+  },
+  {
+   "id": "missing-3",
+   "lab": "propulsion",
+   "lab_name": "PropulsionLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Emissions",
+   "cases": [],
+   "needs": "The primary-zone setting was tuned to the ICAO band, so that band cannot test it. Needs engines held out from the tuning.",
+   "references": []
+  },
+  {
+   "id": "missing-4",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Cylinder pressure",
+   "cases": [],
+   "needs": "Needs a published pressure trace against crank angle, with the engine's rod length, valve timing and trapped conditions.",
+   "references": []
+  },
+  {
+   "id": "missing-5",
+   "lab": "piston",
+   "lab_name": "PistonLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Petrol and diesel road engines",
+   "cases": [],
+   "needs": "The US EPA publishes dynamometer test packages for several, including the 2014 Mazda 2.0 L SKYACTIV-G. They are spreadsheets in zip files and have not been downloaded or used.",
+   "references": []
+  },
+  {
+   "id": "missing-6",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Hybrid motors",
+   "cases": [],
+   "needs": "Needs one published firing with its regression rate, chamber pressure and thrust.",
+   "references": []
+  },
+  {
+   "id": "missing-7",
+   "lab": "thrust",
+   "lab_name": "ThrustLab",
+   "kind": "missing",
+   "kind_name": "Not yet possible",
+   "title": "Nozzle and plume flow fields",
+   "cases": [],
+   "needs": "The flow solver has been compared only with ThrustLab's own one-dimensional model. Needs measured wall pressures or a plume survey.",
+   "references": []
+  }
+ ],
+ "paired_jets": {
+  "cases": 26,
+  "improved": 22,
+  "worsened": 4,
+  "unchanged": 0,
+  "mean_change_points": -6.930122743445823,
+  "mean_change_interval": [
+   -8.858847302461209,
+   -4.747796027443014
+  ],
+  "sign_test_p": 0.0005335211753845215,
+  "engines": [
+   {
+    "id": "8RR043",
+    "name": "SPEY Mk511",
+    "change_points": -12.36065807478165
+   },
+   {
+    "id": "1PW007",
+    "name": "JT8D-9",
+    "change_points": -13.3105646344248
+   },
+   {
+    "id": "1PW002",
+    "name": "JT3D-7",
+    "change_points": -14.206823738767634
+   },
+   {
+    "id": "4PW071",
+    "name": "JT8D-219",
+    "change_points": -12.445469622795478
+   },
+   {
+    "id": "1PW038",
+    "name": "JT15D-5C",
+    "change_points": 6.573563339438863
+   },
+   {
+    "id": "1AS002",
+    "name": "TFE731-3",
+    "change_points": 0.905468289233478
+   },
+   {
+    "id": "3RR033",
+    "name": "TAY 651",
+    "change_points": -2.7406222491688697
+   },
+   {
+    "id": "6BR010",
+    "name": "BR700-710C4-11",
+    "change_points": -11.008611263897777
+   },
+   {
+    "id": "1RR011",
+    "name": "RB211-524H",
+    "change_points": -8.510752107215042
+   },
+   {
+    "id": "1PW042",
+    "name": "PW4056",
+    "change_points": -10.615574900830767
+   },
+   {
+    "id": "10AL026",
+    "name": "AE3007A2",
+    "change_points": 3.8910325292271075
+   },
+   {
+    "id": "10IA013",
+    "name": "V2527-A5",
+    "change_points": -11.147176588982841
+   },
+   {
+    "id": "1PW030",
+    "name": "JT9D-7R4H1",
+    "change_points": -10.643871425544273
+   },
+   {
+    "id": "14RR071",
+    "name": "Trent 772",
+    "change_points": -7.612379009418124
+   },
+   {
+    "id": "1CM005",
+    "name": "CFM56-3B-2",
+    "change_points": 3.838251680040072
+   },
+   {
+    "id": "2GE038",
+    "name": "CF6-80C2A3",
+    "change_points": -9.531352714147946
+   },
+   {
+    "id": "3CM032",
+    "name": "CFM56-7B24",
+    "change_points": -4.62981555657689
+   },
+   {
+    "id": "1IA001",
+    "name": "V2500-A1",
+    "change_points": -9.378885344833623
+   },
+   {
+    "id": "3CM020",
+    "name": "CFM56-5B1/2P",
+    "change_points": -7.504151747350875
+   },
+   {
+    "id": "5RR040",
+    "name": "Trent 895",
+    "change_points": -5.56891304108415
+   },
+   {
+    "id": "4PW072",
+    "name": "PW2037",
+    "change_points": -10.800033030809988
+   },
+   {
+    "id": "1GE034",
+    "name": "CF34-3A",
+    "change_points": -6.595490375019306
+   },
+   {
+    "id": "9GE126",
+    "name": "GE90-85B",
+    "change_points": -7.190299102532375
+   },
+   {
+    "id": "17GE179",
+    "name": "GEnx-1B76/P2",
+    "change_points": -3.643607861816612
+   },
+   {
+    "id": "20CM090",
+    "name": "LEAP-1A35A/33/33B2/32/30",
+    "change_points": -7.346562458055718
+   },
+   {
+    "id": "18PW125",
+    "name": "PW1133GA-JM",
+    "change_points": -8.599892319476197
+   }
+  ]
+ }
+}

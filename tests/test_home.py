@@ -94,7 +94,7 @@ def test_versioned_films_are_cached_for_good() -> None:
 
 
 def test_the_page_says_what_has_not_been_checked() -> None:
-    assert "No measured engine yet" in HTML and "In development" in HTML
+    assert "One engine so far" in HTML and "In development" in HTML
     assert "drawn, not solved" in HTML and HTML.count("geometry is representative") == 2
 
 

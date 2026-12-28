@@ -1,0 +1,30 @@
+{
+  "id": "fei-gx160-2024",
+  "title": "Honda GX160 on a dynamometer, anhydrous ethanol, wide open throttle",
+  "source": "torres2024",
+  "licence": "CC BY-NC 4.0",
+  "classification": "measured",
+  "read": "2026-12-28, open-access copy PMC11033082. Values transcribed from the E100/W0 column of Tables 1, 2, 3, 4, 6 and 8, geometry from Table 16 and section 4.2.",
+  "engine": {"name": "Honda GX160, converted to electronic injection", "cylinders": 1, "bore_m": 0.068, "stroke_m": 0.045, "displacement_cm3": 163, "strokes_per_cycle": 4, "cooling": "forced air"},
+  "fuel": {"name": "anhydrous ethanol (E100/W0)", "lhv_MJ_kg": 26.9, "lhv_basis": "literature value quoted by the authors, not measured", "lambda": "1.000 +/- 0.015, the authors' target"},
+  "procedure": "Wide open throttle, 2,000 to 4,000 rpm. Ignition advanced at each point until torque was greatest. Each value is the mean of six measurements with its standard deviation.",
+  "columns": ["compression_ratio", "rpm", "torque_Nm", "torque_sd", "power_kW", "power_sd", "fuel_g_s", "fuel_sd", "bsfc_g_kWh", "bsfc_sd", "spark_btdc_deg", "exhaust_C", "exhaust_sd"],
+  "points": [
+    [7.44, 2000, 10.12, 0.10, 2.12, 0.02, 0.227, 0.005, 385, 9, 25.0, 569.7, 2.7],
+    [7.44, 2500, 10.72, 0.41, 2.81, 0.11, 0.280, 0.009, 360, 15, 31.1, 616.8, 1.2],
+    [7.44, 3000, 10.70, 0.06, 3.36, 0.02, 0.352, 0.020, 377, 24, 30.0, 674.5, 2.8],
+    [7.44, 3500, 11.18, 0.04, 4.10, 0.01, 0.412, 0.012, 362, 10, 35.0, 685.2, 2.1],
+    [7.44, 4000, 10.83, 0.08, 4.54, 0.03, 0.487, 0.016, 386, 14, 40.0, 703.0, 0.8],
+    [9.44, 2000, 10.68, 0.19, 2.24, 0.04, 0.217, 0.008, 349, 17, 32.0, 513.8, 4.9],
+    [9.44, 2500, 11.13, 0.23, 2.91, 0.06, 0.273, 0.014, 338, 20, 35.0, 563.5, 1.1],
+    [9.44, 3000, 11.18, 0.04, 3.51, 0.01, 0.332, 0.004, 340, 4, 35.0, 614.9, 1.4],
+    [9.44, 3500, 11.30, 0.00, 4.14, 0.00, 0.387, 0.012, 336, 11, 38.0, 641.9, 2.1],
+    [9.44, 4000, 11.45, 0.19, 4.80, 0.08, 0.450, 0.011, 338, 10, 40.0, 667.8, 1.9]
+  ],
+  "not_reported": ["connecting rod length", "valve timing and sizes", "intake air temperature", "manifold pressure", "barometric pressure", "lambda at each point", "a systematic uncertainty for the torque or fuel measurement"],
+  "cautions": [
+    "The article's own exhaust analysis (its Table 12) reads 12.7 to 16.6 % oxygen for this fuel. A stoichiometric mixture burned completely leaves almost none, so either the sample was diluted with air or the mixture was not what the lambda probe read.",
+    "The article's Table 16 lists the factory compression ratio as 8.5; the authors measured 7.44 on the engine and 9.44 after milling the head. The measured ratios are used here.",
+    "The standard deviations describe repeatability only."
+  ]
+}

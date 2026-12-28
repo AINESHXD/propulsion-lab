@@ -153,13 +153,17 @@ This project draws a deliberate line between two very different claims:
 
   | Figure | Value | 95% interval |
   |---|---|---|
-  | Rank correlation with certified TSFC | 0.86 | 0.61 to 0.97 |
-  | Mean signed error | +19.2% | +16.9% to +21.3% |
+  | Rank correlation with certified TSFC | 0.85 | 0.58 to 0.97 |
+  | Mean signed percentage error, constant gas properties | +13.0% | +10.9% to +15.0% |
+  | Mean signed percentage error, variable gas properties | +2.5% | −0.1% to +5.1% |
 
-  The solver orders real engines broadly the way certification does, and it over-predicts
-  fuel burn for every one of the 26, never under. The bias interval clears zero, so that
-  offset is a property of the fixed assumptions, not of which engines happen to be
-  certified. It is reported rather than tuned away. The full table is at
+  Until 28 December 2026 these cases were solved at Mach 0.05, although the databank certifies
+  static engines, and the first figure read +19.2%. The old condition is kept as a sensitivity case.
+
+  The solver orders real engines broadly the way certification does. With constant gas
+  properties it over-predicts fuel burn for every one of the 26; with variable ones it reads
+  high for 18 and low for 8. The intervals say how far each figure would move with a
+  different sample of engines. They do not say which assumption causes the bias. It is reported rather than tuned away. The full table is at
   [/validation/](https://daslabs.uk/validation/) and as JSON at `/validation/report`.
 
 - **What is still not claimed.** Thrust is not validated: it scales with air mass flow,

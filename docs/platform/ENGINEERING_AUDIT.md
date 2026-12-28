@@ -20,7 +20,7 @@ Complexity is S (hours), M (days), L (weeks). "Validation" says what evidence a 
 | Quantity | Value | How measured |
 |---|---|---|
 | Test suite | 938 passing | `.venv/Scripts/python -m pytest -q` |
-| 26-engine TSFC library, mean signed error | +19.2 % (95 % bootstrap interval +16.9 to +21.3) | `engine_core.validation.summarise(run_all())` |
+| 26-engine TSFC library, mean signed error | +19.2 % (95 % bootstrap interval +16.9 to +21.3) at Mach 0.05; +13.0 % (+10.9 to +15.0) at the certified static condition since 2026-12-28 | `engine_core.validation.summarise(run_all())` |
 | Same, worst absolute error | 29.4 % | as above |
 | Same, Spearman rank correlation | 0.86 (0.61 to 0.97) | as above |
 | Full 26-engine run time | 0.12 s | wall clock, one process |

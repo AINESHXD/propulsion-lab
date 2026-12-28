@@ -33,25 +33,17 @@ sixteen-fold range of bypass ratio and a fourfold range of pressure ratio.
 from __future__ import annotations
 
 import json
-import math
-import random
-from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from app.engine_core.accuracy import agreement
+from app.engine_core.accuracy import spearman as _spearman  # noqa: F401  (tests read it here)
 from app.engine_core.turbofan import simulate_turbofan_cycle
 from app.schemas import TurbofanInput
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "validation_cases.json"
-
-# Resampling settings for the interval around every headline figure. The seed is
-# fixed so the published numbers are the same on every run: a validation report
-# whose figures move each time it is requested is not a report.
-_BOOTSTRAP_ITERATIONS = 4000
-_BOOTSTRAP_SEED = 20260315
-_CONFIDENCE_LEVEL = 0.95
 
 # One fixed assumption set, applied to every engine without exception. These are
 # ordinary preliminary-design values, chosen once and left alone; they are not
@@ -73,8 +65,12 @@ ASSUMPTIONS: dict[str, Any] = {
     "total_mass_flow_air_kg_s": 200.0,
 }
 
-# Sea-level static takeoff, the condition the databank certifies.
-SEA_LEVEL_STATIC = {"altitude_m": 0.0, "mach": 0.05}
+# Sea-level static takeoff, the condition the databank certifies. Until 28 December 2026 this said Mach 0.05, which
+# charged every engine about 17 m/s of ram drag its certification test never had. That one condition was worth about
+# 6 points of the reported bias. Both sets of figures are kept: see `condition_study` and CONDITION_HISTORY.
+SEA_LEVEL_STATIC = {"altitude_m": 0.0, "mach": 0.0}
+CONDITION_HISTORY = {"mach_before": 0.05, "mach_now": 0.0, "changed": "2026-12-28",
+                     "reason": "The databank certifies at zero airspeed. The solver runs there and its result is continuous down to Mach 0, so the small Mach number had no purpose."}
 
 
 def fan_pressure_ratio_for(bypass_ratio: float) -> float:
@@ -140,12 +136,12 @@ def load_cases() -> dict[str, Any]:
     return json.loads(_DATA.read_text(encoding="utf-8"))
 
 
-def run_case(case: dict[str, Any], level: int = 0) -> CaseResult:
+def run_case(case: dict[str, Any], level: int = 0, change: dict[str, Any] | None = None) -> CaseResult:
     """Solve one engine at its certified condition with the fixed assumptions.
 
     ``level`` picks the property model (docs/platform/PHYSICS_GAPS.md): 0 is the constant-cp solver, 1 the
     variable-property solver. The assumption set is identical for both, so the difference between the two
-    summaries is the property model alone.
+    summaries is the property model alone. ``change`` moves assumptions for the sensitivity study only.
     """
 
     bpr = float(case["bypass_ratio"])
@@ -159,6 +155,10 @@ def run_case(case: dict[str, Any], level: int = 0) -> CaseResult:
     payload["turbine_inlet_temperature_K"] = turbine_inlet_temperature_for(opr)
     # Overall ratio is fan x core, so the core carries whatever the fan does not.
     payload["core_compressor_pressure_ratio"] = opr / fpr
+
+    change = dict(change or {})
+    payload["turbine_inlet_temperature_K"] += change.pop("tit", 0.0)
+    payload.update(change)
 
     if level == 1:
         from app.engine_core.thermo.turbofan_l1 import simulate_turbofan_l1
@@ -183,171 +183,75 @@ def run_all(level: int = 0) -> list[CaseResult]:
     return [run_case(c, level) for c in load_cases()["cases"]]
 
 
-# The figures worth an interval. Median and worst-case are order statistics of a
-# 26-point sample and resample far too coarsely to quote a range for.
-_INTERVAL_KEYS: tuple[str, ...] = (
-    "mean_signed_error_percent",
-    "mean_absolute_error_percent",
-    "rank_correlation",
-)
+def attempt(case: dict[str, Any], level: int = 0, change: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One engine as an agreement case. A solver refusal is recorded with its reason, never dropped."""
+
+    base = {"id": case["icao_uid"], "name": case["name"], "reference": float(case["reference_tsfc_kg_per_N_s"])}
+    try:
+        return {**base, "predicted": run_case(case, level, change).predicted_tsfc}
+    except (ValueError, RuntimeError, ArithmeticError) as exc:
+        return {**base, "failed": str(exc)}
+
+
+def as_cases(results: list[CaseResult]) -> list[dict[str, Any]]:
+    return [{"id": r.icao_uid, "name": r.name, "reference": r.reference_tsfc, "predicted": r.predicted_tsfc} for r in results]
+
+
+# What each older field name of the report means in the shared vocabulary (engine_core/accuracy.py).
+_OLD_NAMES = {"mean_signed_error_percent": "mspe", "mean_absolute_error_percent": "mape", "median_absolute_error_percent": "mdape",
+              "worst_absolute_error_percent": "maxape", "rank_correlation": "rank_correlation"}
+_INTERVAL_KEYS = ("mean_signed_error_percent", "mean_absolute_error_percent", "rank_correlation")
 
 
 def summarise(results: list[CaseResult]) -> dict[str, Any]:
-    """Headline agreement statistics, including the ones that look bad.
+    """Headline agreement under the report's original field names. The numbers come from accuracy.agreement."""
 
-    The three figures that carry an interval carry one because a bare
-    "+19.2%" from 26 engines claims a precision the sample does not support.
-    """
-
-    # Every statistic here depends on the results only through this pair per
-    # engine, which is what makes the interval cacheable below.
-    pairs = tuple((r.reference_tsfc, r.predicted_tsfc) for r in results)
-    stats = _statistics(pairs)
-    intervals = _bootstrap_intervals(pairs)
+    a = agreement(as_cases(results))
     return {
-        "count": len(results),
-        "over_count": sum(1 for r in results if r.predicted_tsfc > r.reference_tsfc),
-        "mean_signed_error_percent": stats["mean_signed_error_percent"],
-        "mean_absolute_error_percent": stats["mean_absolute_error_percent"],
-        "median_absolute_error_percent": stats["median_absolute_error_percent"],
-        "worst_absolute_error_percent": stats["worst_absolute_error_percent"],
-        "rank_correlation": stats["rank_correlation"],
-        "confidence_level": _CONFIDENCE_LEVEL,
-        "bootstrap_iterations": _BOOTSTRAP_ITERATIONS,
-        "mean_signed_error_percent_interval": intervals["mean_signed_error_percent"],
-        "mean_absolute_error_percent_interval": intervals["mean_absolute_error_percent"],
-        "rank_correlation_interval": intervals["rank_correlation"],
+        "count": a["evaluated"], "over_count": a["over"],
+        **{old: a[new] for old, new in _OLD_NAMES.items()},
+        "confidence_level": a["confidence_level"], "bootstrap_iterations": a["bootstrap_iterations"],
+        **{f"{old}_interval": list(a["intervals"][_OLD_NAMES[old]]) for old in _INTERVAL_KEYS},
     }
 
 
-def _statistics(pairs: Sequence[tuple[float, float]]) -> dict[str, float]:
-    """The headline figures for one set of (reference, predicted) TSFC pairs.
-
-    Shared by the report and by every bootstrap replicate, so a resampled
-    statistic is produced by exactly the same code as the published one.
-    """
-
-    errs = [(predicted - reference) / reference for reference, predicted in pairs]
-    abs_errs = sorted(abs(e) for e in errs)
-    n = len(errs)
-    return {
-        "mean_signed_error_percent": 100.0 * sum(errs) / n,
-        "mean_absolute_error_percent": 100.0 * sum(abs_errs) / n,
-        "median_absolute_error_percent": 100.0 * abs_errs[n // 2],
-        "worst_absolute_error_percent": 100.0 * abs_errs[-1],
-        # Does the solver order the engines the way certification does? This is
-        # the trend question, and it survives a systematic offset that would
-        # wreck the absolute error.
-        "rank_correlation": _spearman(
-            [reference for reference, _ in pairs],
-            [predicted for _, predicted in pairs],
-        ),
-    }
+@lru_cache(maxsize=2)
+def _library(level: int) -> tuple[dict[str, Any], ...]:
+    return tuple(attempt(c, level) for c in load_cases()["cases"])
 
 
-def _bootstrap_intervals(
-    pairs: tuple[tuple[float, float], ...],
-) -> dict[str, list[float]]:
-    """Fresh, mutable copies of the cached intervals for ``pairs``."""
+def library(level: int = 0) -> list[dict[str, Any]]:
+    """Every engine of the library as an agreement case. Solved once: the data and the assumptions are both fixed."""
 
-    return {key: list(value) for key, value in _cached_intervals(pairs).items()}
+    return [dict(c) for c in _library(level)]
 
 
-@lru_cache(maxsize=4)
-def _cached_intervals(
-    pairs: tuple[tuple[float, float], ...],
-) -> dict[str, tuple[float, float]]:
-    """Percentile intervals from resampling the engine library with replacement.
-
-    Cached because the result is a pure function of a static library solved
-    with a fixed seed: without this, every visitor to the validation page pays
-    for four thousand resamples to arrive at numbers that never change.
-
-    This treats the 26 certified engines as one sample of the engines the model
-    might be asked about, and answers a single question: how far would these
-    figures move if certification had happened to cover a different 26?
-
-    It does **not** capture error in the fixed assumption set. Every replicate
-    is solved with the same ``ASSUMPTIONS``, so a bias shared by all 26 engines
-    stays invisible here no matter how many iterations are run. The interval is
-    a statement about the sample, not a confidence bound on the physics.
-    """
-
-    n = len(pairs)
-    if n < 2:
-        return {key: (float("nan"), float("nan")) for key in _INTERVAL_KEYS}
-
-    rng = random.Random(_BOOTSTRAP_SEED)
-    draws: dict[str, list[float]] = {key: [] for key in _INTERVAL_KEYS}
-    for _ in range(_BOOTSTRAP_ITERATIONS):
-        sample = [pairs[rng.randrange(n)] for _ in range(n)]
-        stats = _statistics(sample)
-        for key in _INTERVAL_KEYS:
-            value = stats[key]
-            # A replicate that drew one engine repeatedly has no spread left to
-            # rank, so it contributes nothing rather than a fabricated 0 or 1.
-            if not math.isnan(value):
-                draws[key].append(value)
-
-    tail = (1.0 - _CONFIDENCE_LEVEL) / 2.0
-    intervals: dict[str, tuple[float, float]] = {}
-    for key, values in draws.items():
-        values.sort()
-        intervals[key] = (
-            _percentile(values, tail),
-            _percentile(values, 1.0 - tail),
-        )
-    return intervals
+# One assumption at a time. The steps are ordinary preliminary-design uncertainties, chosen for being round numbers.
+_STEPS: tuple[tuple[str, str, dict[str, Any]], ...] = (
+    ("mach", "Flight Mach 0.05 instead of 0 (used until 28 Dec 2026)", {"mach": 0.05}),
+    ("tit_up", "Turbine inlet temperature + 50 K", {"tit": 50.0}),
+    ("tit_down", "Turbine inlet temperature - 50 K", {"tit": -50.0}),
+    ("recovery", "Inlet recovery 1.00 instead of 0.98", {"inlet_pressure_recovery": 1.0}),
+    ("nozzles", "Both nozzle efficiencies 0.98", {"core_nozzle_efficiency": 0.98, "bypass_nozzle_efficiency": 0.98}),
+    ("hpt", "High-pressure turbine efficiency + 0.01", {"hp_turbine_efficiency": 0.91}),
+    ("lpt", "Low-pressure turbine efficiency + 0.01", {"lp_turbine_efficiency": 0.91}),
+    ("fan", "Fan efficiency + 0.01", {"fan_efficiency": 0.90}),
+    ("compressor", "Compressor efficiency + 0.01", {"compressor_efficiency": 0.89}),
+    ("lhv", "Fuel heating value 43.2 MJ/kg instead of 43.0", {"fuel_heating_value_J_kg": 43.2e6}),
+    ("massflow", "Air mass flow doubled", {"total_mass_flow_air_kg_s": 400.0}),
+)
 
 
-def _spearman(xs: list[float], ys: list[float]) -> float:
-    """Rank correlation, as Pearson's r on midranks.
+@lru_cache(maxsize=2)
+def condition_study(level: int = 0) -> tuple[dict[str, Any], ...]:
+    """How far the bias moves when one assumption moves. A sensitivity: none of these is adopted because it agrees better."""
 
-    The textbook ``1 - 6*sum(d^2)/(n(n^2-1))`` shortcut is only valid when no
-    value is tied. Resampling with replacement guarantees ties, so the general
-    form is used instead. On the untied library the two agree exactly.
-    """
-
-    rx = _ranks(xs)
-    ry = _ranks(ys)
-    n = len(rx)
-    mx = sum(rx) / n
-    my = sum(ry) / n
-    covariance = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
-    var_x = sum((a - mx) ** 2 for a in rx)
-    var_y = sum((b - my) ** 2 for b in ry)
-    if var_x <= 0.0 or var_y <= 0.0:
-        return float("nan")
-    return covariance / math.sqrt(var_x * var_y)
-
-
-def _ranks(values: list[float]) -> list[float]:
-    """Ranks from zero, with tied values sharing their average rank."""
-
-    order = sorted(range(len(values)), key=lambda i: values[i])
-    ranks = [0.0] * len(values)
-    start = 0
-    while start < len(order):
-        end = start
-        while end + 1 < len(order) and values[order[end + 1]] == values[order[start]]:
-            end += 1
-        shared = (start + end) / 2.0
-        for position in range(start, end + 1):
-            ranks[order[position]] = shared
-        start = end + 1
-    return ranks
-
-
-def _percentile(sorted_values: list[float], q: float) -> float:
-    """Linear-interpolated quantile of an already sorted list."""
-
-    if not sorted_values:
-        return float("nan")
-    if len(sorted_values) == 1:
-        return sorted_values[0]
-    position = q * (len(sorted_values) - 1)
-    low = math.floor(position)
-    high = math.ceil(position)
-    if low == high:
-        return sorted_values[int(position)]
-    return sorted_values[low] * (high - position) + sorted_values[high] * (position - low)
+    out = []
+    for key, label, change in _STEPS:
+        done = [attempt(c, level, change) for c in load_cases()["cases"]]
+        a = agreement(done, with_intervals=False)
+        solved = {c["id"] for c in done if "predicted" in c}  # compare like with like if a change stops an engine solving
+        base = agreement([c for c in library(level) if c["id"] in solved], with_intervals=False)
+        out.append({"id": key, "change": label, "mspe": a["mspe"], "mape": a["mape"], "rank_correlation": a["rank_correlation"],
+                    "shift_mspe_points": a["mspe"] - base["mspe"], "evaluated": a["evaluated"], "attempted": a["attempted"]})
+    return tuple(out)
