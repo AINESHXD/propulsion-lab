@@ -17,120 +17,147 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"DAS LABS","url":"https://daslabs.uk/","description":"Free jet engine and piston engine simulators in your browser. Run real cycle analysis for turbofans, ramjets and car engines, then see every part move in 3D cutaways."},{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"],"url":"https://daslabs.uk/"}]}</script>
+    <link rel="preload" as="image" href="/lab/home/hero-wide.webp?v=4" media="(min-width:820px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/lab/home/hero-tall.webp?v=4" media="(max-width:819px)" fetchpriority="high" />
     <style>
       @font-face{font-family:"Inter";font-weight:100 900;font-display:swap;src:url(/lab/assets/fonts/inter-100-900.woff2?v=1) format("woff2")}
-      :root{--bg:#07080b;--line:rgba(255,255,255,.1);--text:#eef0f3;--dim:#a0a6b0;--jet:#8cb8e8;--piston:#d48a5a;--thrust:#b39ae8}
+      :root{--bg:#07080b;--line:rgba(255,255,255,.12);--text:#eef0f3;--dim:#a0a6b0;--jet:#8cb8e8;--piston:#d48a5a;--thrust:#b39ae8;--pad:clamp(20px,4.4vw,72px);--out:cubic-bezier(.2,.7,.2,1)}
       *{box-sizing:border-box;margin:0;padding:0}
+      html{scroll-behavior:smooth}
       html,body{background:var(--bg);color:var(--text);font:400 17px/1.6 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
       a{color:inherit;text-decoration:none}
+      button,input{font:inherit;color:inherit}
+      [hidden]{display:none!important}
       :focus-visible{outline:2px solid var(--jet);outline-offset:4px;border-radius:2px}
       .skip{position:absolute;left:-999px;top:12px;z-index:5;background:var(--text);color:var(--bg);padding:8px 14px}
       .skip:focus{left:12px}
+      .away{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+      h1,h2,h3{font-weight:580;letter-spacing:-.035em;line-height:1.04}
+      h2{font-size:clamp(1.9rem,3.6vw,3.3rem)}
+      .go{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:15px;font-weight:520}
+      .go a{border-bottom:1px solid var(--a);padding:6px 0;transition:color .12s ease-out}
+      .go a:hover{color:var(--a)}
+      .src{font-size:14px;line-height:1.55;color:var(--dim)}
+      .num{font-variant-numeric:tabular-nums}
 
-      header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:24px;
-        padding:20px clamp(20px,4vw,56px);background:linear-gradient(var(--bg) 62%,rgba(7,8,11,0))}
-      header.over{background:none}
+      header{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px var(--pad);pointer-events:none}
+      header>*{pointer-events:auto}
       header img{height:22px;width:auto;display:block}
-      header nav{display:flex;gap:clamp(16px,2.4vw,34px);font-size:14px;color:var(--dim)}
-      header nav a{padding:6px 0}
+      header nav{display:flex;gap:clamp(16px,2.4vw,34px);font-size:14px;color:#c3c8d0}
+      header nav a{padding:6px 0;transition:color .12s ease-out}
       header nav a:hover{color:var(--text)}
 
-      #stage{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:0;pointer-events:none}
-      main{position:relative;z-index:1}
-      .scene{position:relative;height:100vh;height:100svh}
-      .gl .scene:not(.entry):not(.story){height:230vh}
-      .hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center;padding:0 clamp(20px,6vw,96px)}
-      .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
-      .ready .still{visibility:hidden}
-      .copy{max-width:25rem}
-      .entry .hold{display:block;padding:0}
-      .entry .hold::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(7,8,11,.88),rgba(7,8,11,.6) 6%,rgba(7,8,11,0) 15%),linear-gradient(90deg,rgba(7,8,11,.96) 18%,rgba(7,8,11,.72) 38%,rgba(7,8,11,0) 58%),linear-gradient(0deg,var(--bg) 4%,rgba(7,8,11,0) 34%)}
-      .entry .still{z-index:-2}
-      .lead{position:absolute;left:clamp(20px,4vw,56px);bottom:calc(25vh + 8px);max-width:46rem}
-      h1{font-size:clamp(2.5rem,5.5vw,6rem);font-weight:600;letter-spacing:-.045em;line-height:.98}
-      .lead p{color:#c3c8d0;font-size:clamp(1rem,1.25vw,1.2rem);margin-top:22px}
-      .labs{position:absolute;left:clamp(20px,4vw,56px);right:clamp(20px,4vw,56px);bottom:4.5vh;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,2vw,32px)}
-      .labs a{position:relative;display:grid;gap:4px;padding:18px 0 6px;border-top:1px solid rgba(255,255,255,.2)}
-      .labs a::before{content:"";position:absolute;top:-1px;left:0;width:100%;height:2px;background:var(--a);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
-      .labs .on::before{transform:scaleX(1)}
-      .labs b{font-size:clamp(1.05rem,1.7vw,1.6rem);font-weight:560;letter-spacing:-.02em;color:#b4bac4;transition:color .25s}
-      .labs .on b,.labs a:hover b{color:var(--text)}
-      .labs span{color:var(--dim);font-size:15px}
-      .copy .wm{display:block;width:min(20rem,78vw);height:auto;mix-blend-mode:screen}
-      .copy p{color:var(--dim);margin-top:20px}
-      .go{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:30px;font-size:15px;font-weight:520}
-      .go a{border-bottom:1px solid var(--a);padding:6px 0;transition:color .2s}
-      .go a:hover{color:var(--a)}
-      .copy .src{font-size:13px;line-height:1.5;margin-top:34px;padding-top:14px;border-top:1px solid var(--line)}
-      .stage-note{display:inline-block;font-size:13px;color:var(--a);margin-bottom:14px}
+      /* a clip: its first frame as a picture, and the video over it once it is really playing */
+      .clip{position:relative;overflow:hidden}
+      .clip img,.clip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+      .clip video{opacity:0;transition:opacity .3s ease-out}
+      .clip.live video{opacity:1}
 
-      #veil{position:fixed;inset:0;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(7,8,11,.88),rgba(7,8,11,.6) 6%,rgba(7,8,11,0) 15%),linear-gradient(90deg,rgba(7,8,11,.96) 18%,rgba(7,8,11,.72) 38%,rgba(7,8,11,0) 58%),linear-gradient(0deg,var(--bg) 4%,rgba(7,8,11,0) 34%)}
-      .gl #veil{display:block} .gl .entry .hold::before{display:none}
-      .open{display:inline-block;margin-top:24px;padding:6px 0;font-size:15px;font-weight:520;border-bottom:1px solid var(--jet);transition:color .15s}
-      .open:hover{color:var(--jet)}
+      .hero{position:relative;isolation:isolate;height:100vh;height:100svh;min-height:600px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 var(--pad) 30px}
+      .hero .clip{position:absolute;inset:0;z-index:-1}
+      .hero .clip::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,8,11,.94) 14%,rgba(7,8,11,.76) 38%,rgba(7,8,11,0) 66%),linear-gradient(0deg,var(--bg) 3%,rgba(7,8,11,.55) 18%,rgba(7,8,11,0) 34%),linear-gradient(180deg,rgba(7,8,11,.9),rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 27%)}
+      h1{font-size:clamp(2.6rem,5.8vw,6.2rem);font-weight:600;letter-spacing:-.045em;line-height:.97}
+      .hero p{color:#c3c8d0;font-size:clamp(1rem,1.25vw,1.2rem);margin:22px 0 clamp(34px,7vh,72px)}
+      .labs{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,2vw,32px)}
+      .labs a{position:relative;display:grid;gap:3px;padding:18px 0 6px;border-top:1px solid rgba(255,255,255,.22)}
+      .labs a::before{content:"";position:absolute;top:-1px;left:0;width:100%;height:2px;background:var(--a);transform:scaleX(0);transform-origin:left;transition:transform .3s var(--out)}
+      .labs a:hover::before,.labs a:focus-visible::before{transform:scaleX(1)}
+      .labs b{font-size:clamp(1.05rem,1.7vw,1.6rem);font-weight:560;letter-spacing:-.02em}
+      .labs span{color:#b4bac4;font-size:15px}
+      .motion{position:absolute;right:var(--pad);top:78px;z-index:2;display:flex;align-items:center;gap:9px;background:none;border:0;min-height:32px;color:#b4bac4;font-size:13px;cursor:pointer;transition:color .12s ease-out}
+      .motion:hover{color:var(--text)}
+      .motion i{width:10px;height:12px;border:solid currentColor;border-width:0 3px}
+      .motion[aria-pressed="true"] i{border-width:6px 0 6px 10px;border-color:transparent transparent transparent currentColor}
 
-      .story,.story .hold{height:auto} .story .hold{position:static;display:block;padding:0;overflow:visible}
-      .ch{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;flex-wrap:wrap;align-content:center;gap:0 40px;padding:0 clamp(20px,6vw,96px)}
-      .ch picture{position:absolute;inset:0;z-index:-2}
-      .copy h2{font-size:clamp(1.7rem,3vw,2.9rem);font-weight:560;letter-spacing:-.035em;line-height:1.05}
-      .marks{list-style:none;flex-basis:100%;max-width:25rem;margin-top:26px;display:flex;flex-wrap:wrap;gap:12px 30px}
-      .marks li{display:grid;font-size:13px;line-height:1.35;color:var(--dim)} .marks b{color:var(--text);font-weight:540}
-      .marks span,.proof td{font-variant-numeric:tabular-nums}
-      .ch::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(7,8,11,.9) 6%,rgba(7,8,11,0) 20%),linear-gradient(90deg,rgba(7,8,11,.94) 24%,rgba(7,8,11,.7) 38%,rgba(7,8,11,0) 56%)}
-      .chap{display:none}
-      .apart{display:none}
-      .gl .story{height:480vh}
-      .gl .story .hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
-      .gl .ch{position:absolute;inset:0;min-height:0;opacity:0;visibility:hidden;transition:opacity .28s,visibility .28s}
-      .gl .ch.on{opacity:1;visibility:visible}
-      .gl .story:not(.ready) .ch[data-ch="1"]{opacity:1;visibility:visible}
-      .gl .marks{position:absolute;inset:0;max-width:none;margin:0;display:block;pointer-events:none}
-      .gl .marks li{position:absolute;left:0;top:0;width:max-content;padding:2px 0 2px 9px;opacity:0;transition:opacity .2s}
-      .gl .marks li.on{opacity:1}
-      .gl .marks li::before{content:"";position:absolute;left:var(--dx,0);top:0;width:1px;height:var(--h,0);background:linear-gradient(rgba(238,240,243,.75),rgba(238,240,243,.3))}
-      .gl .marks li::after{content:"";position:absolute;left:calc(var(--dx,0px) - 2px);top:calc(var(--h,0px) - 2px);width:5px;height:5px;border-radius:50%;background:var(--text)}
-      .gl .chap{position:absolute;left:clamp(20px,6vw,96px);bottom:4.5vh;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px}
-      .chap button,.chap a{appearance:none;background:none;border:0;border-bottom:1px solid transparent;color:var(--dim);font:inherit;padding:8px 0;min-height:32px;cursor:pointer;transition:color .15s}
-      .chap button:hover,.chap a:hover{color:var(--text)} .chap [aria-current]{color:var(--text);border-color:var(--jet)}
-      .gl .apart{display:flex;align-items:center;gap:14px;margin-top:26px;font-size:14px;color:var(--dim)}
-      .apart input{flex:1;min-width:0;height:24px;accent-color:var(--jet);cursor:ew-resize}
+      main{overflow-x:clip}
+      section{padding:clamp(84px,13vh,150px) var(--pad) 0}
+      .hero{padding-top:0}
+      .top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px clamp(28px,6vw,110px);align-items:end}
+      .top p{color:var(--dim);max-width:34rem}
+      .top .go{margin-top:18px}
 
-      .proof{width:100%;border-collapse:collapse;margin-top:36px;font-size:16px}
-      .proof caption{text-align:left;color:var(--dim);max-width:46rem;padding-bottom:18px}
-      .proof th,.proof td{text-align:left;vertical-align:top;padding:14px 24px 14px 0;border-top:1px solid var(--line);font-weight:400} .proof thead th{color:var(--dim);font-size:14px;border:0;padding-bottom:8px}
-      .proof tbody th{font-weight:540} .proof a{border-bottom:1px solid rgba(255,255,255,.3)} .proof a:hover{color:var(--jet)}
+      /* the jet: the clip and both charts share one horizontal scale, so a line down the page is one place in the engine */
+      .path{position:relative;margin:34px calc(-1*var(--pad)) 0;touch-action:pan-y}
+      .path .clip{aspect-ratio:16/5}
+      .path .clip>*{object-position:50% 20%}
+      .plot{position:relative;height:clamp(84px,11.5vh,120px);margin-top:44px}
+      .plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+      .plot path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+      .plot .base{stroke:rgba(255,255,255,.12);stroke-width:1}
+      .plot .rest{stroke:rgba(140,184,232,.34)}
+      .plot .done{stroke:var(--jet)}
+      .plot .lit{position:absolute;inset:-8px 0;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+      .plot .lit svg{inset:8px 0;height:calc(100% - 16px)}
+      .plot h3{position:absolute;left:var(--pad);top:-30px;font-size:14px;font-weight:520;letter-spacing:0;color:var(--dim);line-height:1.4}
+      .plot output{position:absolute;right:var(--pad);top:-46px;font-size:clamp(1.5rem,2.7vw,2.4rem);font-weight:560;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+      .plot s{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--bg);border:1.5px solid var(--jet);text-decoration:none}
+      .cursor{position:absolute;top:0;bottom:0;left:0;width:100%;pointer-events:none;will-change:transform;transform:translateX(var(--x))}
+      .cursor::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(rgba(238,240,243,0),rgba(238,240,243,.65) 14%,rgba(238,240,243,.65))}
+      .cursor b{position:absolute;left:0;top:0;font-size:14px;line-height:1.4;font-weight:540;white-space:nowrap;background:var(--bg);padding:4px 10px;border-radius:0 3px 3px 0}
+      .cursor.flip b{left:auto;right:100%;border-radius:3px 0 0 3px}
+      .scrub{display:block;width:calc(var(--w) + 16px);margin:20px 0 0 calc(var(--x0) - 8px);height:28px;accent-color:var(--jet);cursor:ew-resize}
+      .path+.src{margin-top:12px;max-width:46rem}
 
-      .index{position:relative;background:var(--bg);padding:14vh clamp(20px,6vw,96px) 12vh}
-      .index h2{font-size:clamp(1.6rem,2.6vw,2.3rem);font-weight:540;letter-spacing:-.025em}
-      .index ul{list-style:none;margin-top:36px;border-top:1px solid var(--line)}
-      .index li{border-bottom:1px solid var(--line)}
-      .index li a{display:grid;grid-template-columns:minmax(0,20rem) 1fr;gap:6px 32px;padding:20px 0;transition:background .2s}
-      .index li a:hover{background:rgba(255,255,255,.03)}
-      .index li span{color:var(--dim)}
+      .pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,4vw,72px)}
+      .lab .clip{aspect-ratio:5/3;border-radius:4px}
+      .lab h2{font-size:clamp(1.6rem,2.5vw,2.3rem);margin-top:26px}
+      .lab p{color:var(--dim);margin-top:12px;max-width:34rem}
+      .lab .go{margin-top:18px}
+      .lab .src{margin-top:16px}
+      .tag{font-size:14px;letter-spacing:0;font-weight:500;color:var(--a);margin-left:10px;white-space:nowrap}
+      figure{margin-top:34px}
+      figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:14px;color:var(--dim)}
+      figcaption output{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+      .graph{position:relative;height:170px;margin-top:14px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+      .graph svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+      .graph path{fill:none;stroke:var(--a);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+      .graph i{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transition:opacity .2s ease-out}
+      .graph i::before{content:"";position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--text);box-shadow:0 0 0 2px var(--bg),0 0 14px var(--a)}
+      .graph small{position:absolute;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+      .ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-top:7px;font-variant-numeric:tabular-nums}
 
-      footer{position:relative;z-index:1;background:var(--bg);border-top:1px solid var(--line);padding:26px clamp(20px,6vw,96px);display:flex;gap:10px 26px;flex-wrap:wrap;color:var(--dim);font-size:14px}
+      .row{display:grid;grid-template-columns:minmax(0,21rem) minmax(0,1fr);gap:10px clamp(28px,5vw,90px);padding:28px 0;border-top:1px solid var(--line);align-items:center}
+      .row h3{font-size:1.15rem;letter-spacing:-.015em;line-height:1.3}
+      .row p{color:var(--dim);font-size:15px;margin-top:6px}
+      .row p b{color:var(--text);font-weight:540}
+      .row p a{border-bottom:1px solid rgba(255,255,255,.3);transition:color .12s ease-out}
+      .row p a:hover{color:var(--jet)}
+      .rows{margin-top:44px;border-bottom:1px solid var(--line)}
+      .strip{position:relative;height:66px;margin:6px 0 24px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+      .strip i{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transition:transform .7s cubic-bezier(.6,0,.2,1)}
+      .strip i::before{content:"";position:absolute;pointer-events:auto;left:-6px;top:calc(50% - 6px + var(--y,0px));width:12px;height:12px;border-radius:50%;background:var(--a);box-shadow:0 0 0 1.5px var(--bg)}
+      .strip u{position:absolute;left:var(--zero);top:0;bottom:0;width:1px;background:rgba(238,240,243,.55)}
+      .strip small{position:absolute;bottom:-24px;font-size:12.5px;color:var(--dim);transform:translateX(-50%);white-space:nowrap}
+      .strip em{position:absolute;top:-22px;font-style:normal;font-size:13px;color:var(--text);transform:translateX(-50%);white-space:nowrap;pointer-events:none;background:var(--bg);padding:0 6px}
+      .pick{display:inline-flex;margin-top:14px;border:1px solid var(--line);border-radius:5px}
+      .pick button{background:none;border:0;padding:6px 13px;font-size:14px;color:var(--dim);cursor:pointer;min-height:34px;border-radius:4px;transition:color .12s ease-out,background .12s ease-out}
+      .pick button:hover{color:var(--text)}
+      .pick [aria-pressed="true"]{background:rgba(255,255,255,.1);color:var(--text)}
+
+      .more{display:grid;grid-template-columns:repeat(4,1fr);gap:24px clamp(20px,3vw,48px);padding-bottom:clamp(70px,11vh,120px)}
+      .more a{display:block;padding-top:16px;border-top:1px solid var(--line);transition:border-color .12s ease-out}
+      .more a:hover{border-color:var(--jet)}
+      .more b{font-weight:560}
+      .more span{display:block;color:var(--dim);font-size:15px;line-height:1.5;margin-top:4px}
+      footer{border-top:1px solid var(--line);padding:26px var(--pad);display:flex;gap:10px 26px;flex-wrap:wrap;color:var(--dim);font-size:14px}
       footer span:first-child{margin-right:auto}
+      footer a{transition:color .12s ease-out}
       footer a:hover{color:var(--text)}
-      @media(max-height:480px) and (min-width:560px){
-        .lead{bottom:calc(25vh + 14px)} .lead p{max-width:17rem} .lead .open{margin-top:12px} h1{font-size:2.3rem}
-        .copy{max-width:min(19rem,38vw)} .copy h2{font-size:1.5rem} .copy p{font-size:15px;line-height:1.45;margin-top:10px} .copy .src{margin-top:12px;padding-top:8px;font-size:12px} .go,.gl .apart{margin-top:14px}
-        .gl .marks{position:static;display:flex;margin-top:12px;gap:6px 18px;max-width:min(19rem,38vw)} .gl .marks li{position:static;opacity:1;padding:0;font-size:12px} .gl .marks li::before,.gl .marks li::after{display:none}
-      }
-      @media(prefers-reduced-motion:reduce){.labs a::before,.gl .ch,.gl .marks li{transition:none}}
+
       @media(max-width:819px){
-        header{gap:12px} header img{height:13px} header nav{font-size:14px;gap:16px} header .wide{display:none}
-        .hold{align-items:flex-end;padding-bottom:9vh}
-        .entry .hold::before{background:linear-gradient(0deg,var(--bg) 40%,rgba(7,8,11,0) 66%)}
-        .lead{bottom:calc(4vh + 218px);right:20px} .lead p{margin-top:14px}
-        .labs{grid-template-columns:1fr;gap:0;bottom:3vh} .labs a{padding:12px 0;grid-template-columns:1fr auto;align-items:baseline} .labs span{font-size:14px}
-        .lead .open{margin-top:12px;font-size:14px}
-        .ch{align-items:flex-end;align-content:flex-end;padding-bottom:9vh} .gl .ch{padding-bottom:calc(3vh + 58px)} .gl .marks li{font-size:12px}
-        .gl .chap{right:20px;gap:0;justify-content:space-between;flex-wrap:nowrap;font-size:12.5px;bottom:3vh}
-        .ch::before{background:linear-gradient(0deg,var(--bg) 34%,rgba(7,8,11,0) 58%)}
-        .proof thead{display:none} .proof tr{display:grid;grid-template-columns:1fr;padding:14px 0;border-top:1px solid var(--line)} .proof th,.proof td{border:0;padding:1px 0}
-        .copy p{margin-top:14px;font-size:16px} .copy .src{margin-top:20px} .go{margin-top:18px}
-        .index li a{grid-template-columns:1fr}
+        header{gap:12px} header img{height:13px} header nav{gap:16px} header .wide{display:none}
+        .hero .clip::after{background:linear-gradient(0deg,var(--bg) 38%,rgba(7,8,11,.5) 54%,rgba(7,8,11,0) 68%),linear-gradient(180deg,rgba(7,8,11,.9),rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 27%)}
+        .hero{padding-bottom:14px} .hero p{margin:14px 0 22px}
+        .motion{top:76px}
+        .labs{grid-template-columns:1fr;gap:0} .labs a{padding:12px 0;grid-template-columns:1fr auto;align-items:baseline} .labs span{font-size:14px}
+        .top,.pair,.row{grid-template-columns:1fr} .pair{gap:72px}
+        .more{grid-template-columns:1fr 1fr}
+        .strip{margin:22px 6px 26px}
+        .path .clip{aspect-ratio:5/2}
       }
+      @media(max-width:480px){.more{grid-template-columns:1fr}}
+      @media(max-height:520px) and (min-width:560px){.hero{min-height:0;padding-bottom:12px} h1{font-size:2.3rem} .hero p{margin:10px 0 16px;max-width:20rem;line-height:1.4} .labs a{padding:10px 0 0} .motion{top:76px}}
+      @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto} *,*::before,*::after{transition:none!important}}
     </style>
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
       <link rel="icon" href="/lab/favicon.ico" sizes="any" />
@@ -139,8 +166,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
   </head>
   <body>
-    <a class="skip" href="#more">Skip the engines</a>
-    <header class="over">
+    <a class="skip" href="#jet">Skip to the engines</a>
+    <header>
       <a href="/"><img src="/lab/assets/das_labs_logo_dark.png?v=1" width="822" height="116" alt="DAS LABS" /></a>
       <nav aria-label="Site">
         <a href="/validation/">Validation</a>
@@ -148,113 +175,101 @@
         <a href="/lab/case-studies/" class="wide">Case studies</a>
       </nav>
     </header>
-    <canvas id="stage" aria-hidden="true"></canvas>
-    <div id="veil" aria-hidden="true"></div>
 
     <main>
-      <section class="scene entry" data-scene="entry" aria-labelledby="title">
-        <div class="hold">
-          <picture data-for="jet"><source media="(max-width:819px)" srcset="/lab/home/jet-entry-tall.webp?v=3" /><img class="still" src="/lab/home/jet-entry-wide.webp?v=3" width="1600" height="900" alt="" fetchpriority="high" /></picture>
-          <picture data-for="piston" hidden><source media="(max-width:819px)" srcset="/lab/home/piston-entry-tall.webp?v=3" /><img class="still" src="/lab/home/piston-entry-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <picture data-for="rocket" hidden><source media="(max-width:819px)" srcset="/lab/home/rocket-entry-tall.webp?v=3" /><img class="still" src="/lab/home/rocket-entry-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <div class="lead">
-            <h1 id="title">Run the engine.<br />Then open it up.</h1>
-            <p>Free jet engine and piston engine simulators, with every part in 3D.</p>
-            <a class="open" href="#inside">Open this one up</a>
-          </div>
-          <nav class="labs" aria-label="Choose a laboratory">
-            <a href="/lab/" data-show="jet" class="on" style="--a:var(--jet)"><b>PropulsionLab</b><span>Turbofans to scramjets</span></a>
-            <a href="/piston/" data-show="piston" style="--a:var(--piston)"><b>PistonLab</b><span>Petrol and diesel</span></a>
-            <a href="/thrust/" data-show="rocket" style="--a:var(--thrust)"><b>ThrustLab</b><span>Rockets, in development</span></a>
-          </nav>
-        </div>
-      </section>
-      <section class="scene story" data-scene="story" id="inside" aria-label="The engine, opened up">
-        <div class="hold">
-          <article class="ch" data-ch="1">
-            <picture><source media="(max-width:819px)" srcset="/lab/home/story-1-tall.webp?v=3" /><img class="still" src="/lab/home/story-1-wide.webp?v=3" width="1600" height="900" alt="A turbofan with its cowls closed, seen from the front and side" loading="lazy" /></picture>
-            <div class="copy">
-              <h2>CFM56-7B</h2>
-              <p>The engine of the Boeing 737 NG, at Mach 0.78 and 10,000 m. The solved cycle sets its flow areas; published figures set its blade counts and shaft speeds.</p>
-              <p class="src">Representative geometry, not the manufacturer&rsquo;s drawings.</p>
-            </div>
-          </article>
-          <article class="ch" data-ch="2">
-            <picture><source media="(max-width:819px)" srcset="/lab/home/story-2-tall.webp?v=3" /><img class="still" src="/lab/home/story-2-wide.webp?v=3" width="1600" height="900" alt="The same engine with a quarter of its casings cut away" loading="lazy" /></picture>
-            <div class="copy">
-              <h2>Inside the casing</h2>
-              <p>A quarter of the casings is cut away. Each label is the total temperature and pressure the solver found there.</p>
-              <!--gas--><ul class="marks"><li data-at="fan"><b>Fan exit</b><span>291 K, 0.62 bar</span></li><li data-at="compressor"><b>Compressor exit</b><span>759 K, 13.6 bar</span></li><li data-at="combustor"><b>Turbine inlet</b><span>1,530 K, 12.9 bar</span></li><li data-at="turbine"><b>LP turbine exit</b><span>911 K, 1.22 bar</span></li></ul><!--/gas-->
-            </div>
-          </article>
-          <article class="ch" data-ch="3">
-            <picture><source media="(max-width:819px)" srcset="/lab/home/story-3-tall.webp?v=3" /><img class="still" src="/lab/home/story-3-wide.webp?v=3" width="1600" height="900" alt="Close view of the combustor and the turbine behind it" loading="lazy" /></picture>
-            <div class="copy">
-              <h2>The hot section</h2>
-              <!--hot--><p>Air reaches the combustor at 759 K and 13.6 bar. Fuel takes it to 1,530 K, and the high-pressure turbine behind it drives the compressor through the shaft they share.</p><!--/hot-->
-            </div>
-          </article>
-          <article class="ch" data-ch="4">
-            <picture><source media="(max-width:819px)" srcset="/lab/home/story-4-tall.webp?v=3" /><img class="still" src="/lab/home/story-4-wide.webp?v=3" width="1600" height="900" alt="The engine pulled apart along its shaft, module by module" loading="lazy" /></picture>
-            <div class="copy">
-              <h2>Apart, along the shaft</h2>
-              <p>Every module slides off the way it is assembled.</p>
-              <label class="apart">Together<input type="range" id="apart" min="0" max="100" value="100" aria-label="How far apart the engine is" />Apart</label>
-              <div class="go" style="--a:var(--jet)"><a href="/jet/3d/">Take it apart yourself</a></div>
-            </div>
-          </article>
-          <nav class="chap" aria-label="Views of the engine">
-            <button type="button" data-to="0">Front</button><button type="button" data-to="1">Whole</button><button type="button" data-to="2">Inside</button><button type="button" data-to="3">Hot section</button><button type="button" data-to="4">Apart</button><a href="#labs">Laboratories</a>
-          </nav>
-        </div>
+      <section class="hero" data-scene="entry" aria-labelledby="title">
+        <div class="clip" data-clip="hero"><picture><source media="(max-width:819px)" srcset="/lab/home/hero-tall.webp?v=4" /><img src="/lab/home/hero-wide.webp?v=4" width="1600" height="900" alt="" fetchpriority="high" /></picture></div>
+        <button class="motion" type="button" aria-pressed="false" hidden><i aria-hidden="true"></i><span>Pause motion</span></button>
+        <h1 id="title">Run the engine.<br />Then open it up.</h1>
+        <p>Free jet engine and piston engine simulators, with every part in 3D.</p>
+        <nav class="labs" aria-label="Choose a laboratory">
+          <a href="/lab/" style="--a:var(--jet)"><b>PropulsionLab</b><span>Turbofans to scramjets</span></a>
+          <a href="/piston/" style="--a:var(--piston)"><b>PistonLab</b><span>Petrol and diesel</span></a>
+          <a href="/thrust/" style="--a:var(--thrust)"><b>ThrustLab</b><span>Rockets, in development</span></a>
+        </nav>
       </section>
 
-      <section class="scene" id="labs" data-scene="jet" style="--a:var(--jet)">
-        <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/jet-tall.webp?v=3" /><img class="still" src="/lab/home/jet-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <div class="copy">
-            <h2><img class="wm" src="/lab/assets/propulsionlab_wordmark.png?v=1" width="1249" height="126" alt="PropulsionLab" /></h2>
-            <p>Jet engines from turbojet to scramjet. Set the operating point and read the gas state at every station.</p>
+      <section id="jet" data-scene="jet" style="--a:var(--jet)" aria-labelledby="jetTitle">
+        <div class="top">
+          <h2 id="jetTitle">Follow the air through a CFM56-7B</h2>
+          <div>
+            <p>PropulsionLab solves the gas state at every station, from the fan to the nozzle. Set the altitude, the Mach number and the engine, and see what changes.</p>
             <div class="go"><a href="/lab/">Open PropulsionLab</a><a href="/jet/3d/">Jet engines in 3D</a></div>
-            <p class="src">CFM56-7B at Mach 0.78 and 10,000 m. The geometry is representative; the gas states at each station come from the solved cycle.</p>
+          </div>
+        </div>
+        <div class="path" id="path" style="--x:10%">
+          <div class="clip" data-clip="gas"><img src="/lab/home/gas.webp?v=4" width="1600" height="600" alt="Side view of a turbofan with a quarter of its casings cut away: fan, compressor, combustor and turbine on their shafts" loading="lazy" decoding="async" /></div>
+          <div class="plot" data-k="T"><h3>Total temperature</h3><output class="num"></output></div>
+          <div class="plot" data-k="p"><h3>Total pressure</h3><output class="num"></output></div>
+          <div class="cursor" aria-hidden="true"><b></b></div>
+          <input class="scrub" type="range" min="0" max="1000" step="10" value="0" aria-label="Position along the engine" />
+        </div>
+        <p class="src">At Mach 0.78 and 10,000 m. Circles are the solved stations; the lines between them are drawn, not solved. The geometry is representative, not the manufacturer&rsquo;s drawings.</p>
+        <!--stations--><div class="away"><table><caption>Total temperature and pressure at each solved station</caption><tbody><tr><th scope="row">Inlet</th><td>250 K</td><td>0.39 bar</td></tr><tr><th scope="row">Fan face</th><td>250 K</td><td>0.39 bar</td></tr><tr><th scope="row">Core inlet</th><td>291 K</td><td>0.62 bar</td></tr><tr><th scope="row">Compressor exit</th><td>759 K</td><td>13.63 bar</td></tr><tr><th scope="row">Turbine inlet</th><td>1,530 K</td><td>12.95 bar</td></tr><tr><th scope="row">LP turbine inlet</th><td>1,127 K</td><td>3.20 bar</td></tr><tr><th scope="row">Turbine exit</th><td>911 K</td><td>1.22 bar</td></tr><tr><th scope="row">Core nozzle exit</th><td>911 K</td><td>1.22 bar</td></tr></tbody></table></div><!--/stations-->
+      </section>
+
+      <div class="pair" style="padding:0 var(--pad)">
+        <section class="lab" data-scene="piston" style="--a:var(--piston);padding-inline:0" aria-labelledby="pistonTitle">
+          <div class="clip" data-clip="piston"><img src="/lab/home/piston.webp?v=4" width="960" height="600" alt="A V8 sectioned through its first two cylinders, pistons and crankshaft turning" loading="lazy" decoding="async" /></div>
+          <h2 id="pistonTitle">PistonLab</h2>
+          <p>Petrol and diesel engines, solved one crank angle at a time, with heat loss and friction in the balance.</p>
+          <div class="go"><a href="/piston/">Open PistonLab</a><a href="/piston/3d/">Piston engines in 3D</a></div>
+          <figure>
+            <figcaption><span>Cylinder pressure against volume</span><output id="stroke"></output></figcaption>
+            <div class="graph" id="loop" role="img" aria-label="Pressure and volume of one cylinder over compression and expansion"><i></i></div>
+            <div class="ends"><span id="v0"></span><span id="v1"></span></div>
+          </figure>
+          <p class="src">Ferrari F136 at 9,000 rpm, in step with the engine above. The geometry is representative; the piston and gas states follow the solved cycle.</p>
+        </section>
+        <section class="lab" data-scene="rocket" style="--a:var(--thrust);padding-inline:0" aria-labelledby="rocketTitle">
+          <div class="clip" data-clip="flow"><img src="/lab/home/flow.webp?v=4" width="960" height="576" alt="Computed exhaust of a rocket nozzle: the jet leaves the bell and settles into a train of crossing shocks" loading="lazy" decoding="async" /></div>
+          <h2 id="rocketTitle">ThrustLab<span class="tag">In development</span></h2>
+          <p>Rocket engines from equilibrium combustion to nozzle exit. Open to try; its models and checks are still being extended.</p>
+          <div class="go"><a href="/thrust/">Preview ThrustLab</a><a href="/thrust/3d/">Rocket engines in 3D</a></div>
+          <figure>
+            <figcaption><span>Specific impulse on the way up</span><output id="isp"></output></figcaption>
+            <div class="graph" id="climb" role="img" aria-label="Specific impulse rising with altitude"><i></i></div>
+            <div class="ends"><span>Sea level</span><span>40 km</span></div>
+          </figure>
+          <p class="src">Merlin 1D at 9.7 MPa. The picture is ThrustLab&rsquo;s own flow solution of a start at sea level: inviscid, axisymmetric, one gas.</p>
+        </section>
+      </div>
+
+      <section id="more" aria-labelledby="proofTitle">
+        <div class="top">
+          <h2 id="proofTitle">How far off are they?</h2>
+          <p>Every dot is one real engine: the solver&rsquo;s answer against the published figure. Nothing is tuned to an individual engine to improve these.</p>
+        </div>
+        <div class="rows">
+          <div class="row" style="--a:var(--jet)">
+            <div>
+              <h3>Jet engines, take-off fuel consumption</h3>
+              <p><!--jets--><b>19%</b> mean error with constant gas properties, <b>9%</b> with variable ones, over 26 certified turbofans.<!--/jets--> <a href="/validation/">Every case</a></p>
+              <div class="pick" role="group" aria-label="Gas properties" hidden><button type="button" data-level="1" aria-pressed="true">Constant</button><button type="button" data-level="2" aria-pressed="false">Variable</button></div>
+            </div>
+            <div class="strip" id="jets" aria-hidden="true"></div>
+          </div>
+          <div class="row" style="--a:var(--thrust)">
+            <div>
+              <h3>Rocket engines, specific impulse</h3>
+              <p><!--rockets--><b>−0.6% to +2.6%</b> on published vacuum specific impulse, over 7 liquid engines.<!--/rockets--> In development. <a href="/thrust/#validation">Every engine</a></p>
+            </div>
+            <div class="strip" id="rockets" aria-hidden="true"></div>
+          </div>
+          <div class="row">
+            <div><h3>Piston engines</h3></div>
+            <p>No measured engine yet. PistonLab is checked for energy balance and convergence only.</p>
           </div>
         </div>
       </section>
 
-      <section class="scene" data-scene="piston" style="--a:var(--piston)">
-        <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/piston-tall.webp?v=3" /><img class="still" src="/lab/home/piston-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <div class="copy">
-            <h2><img class="wm" src="/lab/assets/pistonlab_wordmark.png?v=1" width="857" height="93" alt="PistonLab" /></h2>
-            <p>Petrol and diesel engines, solved one crank angle at a time, with heat loss, friction and gas exchange in the balance.</p>
-            <div class="go"><a href="/piston/">Open PistonLab</a><a href="/piston/3d/">Piston engines in 3D</a></div>
-            <p class="src">Ferrari F136 at 9,000 rpm. The geometry is representative; the piston, valve and gas states follow the solved cycle.</p>
-          </div>
+      <section aria-label="Read more">
+        <div class="more">
+          <a href="/validation/"><b>Validation</b><span>Solver results beside published figures, with the errors.</span></a>
+          <a href="/lab/methodology.html"><b>Methodology</b><span>The equations, their assumptions and where they stop being valid.</span></a>
+          <a href="/lab/case-studies/"><b>Case studies</b><span>Turbofans modelled from public data, one page each.</span></a>
+          <a href="/docs"><b>API</b><span>Every solver, with its inputs, units and limits.</span></a>
         </div>
-      </section>
-
-      <section class="scene" data-scene="rocket" style="--a:var(--thrust)">
-        <div class="hold">
-          <picture><source media="(max-width:819px)" srcset="/lab/home/rocket-tall.webp?v=3" /><img class="still" src="/lab/home/rocket-wide.webp?v=3" width="1600" height="900" alt="" loading="lazy" /></picture>
-          <div class="copy">
-            <span class="stage-note">In development</span>
-            <h2><img class="wm" src="/lab/assets/thrustlab_wordmark.png?v=1" width="891" height="93" alt="ThrustLab" /></h2>
-            <p>Rocket engines from equilibrium combustion to nozzle exit. Open to try; its models and checks are still being extended.</p>
-            <div class="go"><a href="/thrust/">Preview ThrustLab</a><a href="/thrust/3d/">Rocket engines in 3D</a></div>
-            <p class="src">Merlin 1D at 9.7 MPa chamber pressure. The geometry is representative, and the plume is an illustration set from the solved exit state.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="index" id="more" aria-labelledby="moreTitle">
-        <h2 id="moreTitle">How the numbers hold up</h2>
-        <!--proof--><table class="proof"><caption>What has been compared with published figures so far, and how far off it was. Nothing is tuned to an individual engine to improve these.</caption><thead><tr><th scope="col">Laboratory</th><th scope="col">Compared with</th><th scope="col">Result</th></tr></thead><tbody><tr><th scope="row">PropulsionLab</th><td>Take-off fuel consumption of 26 certified turbofans</td><td>Mean absolute error 19% with constant gas properties, 9% with variable ones. <a href="/validation/">Every case</a></td></tr><tr><th scope="row">PistonLab</th><td>No measured engine yet</td><td>Checked for energy balance and convergence only</td></tr><tr><th scope="row">ThrustLab, in development</th><td>Published vacuum specific impulse of 7 liquid engines</td><td>Errors from −0.6% to +2.6%. <a href="/thrust/#validation">Every engine</a></td></tr></tbody></table><!--/proof-->
-        <ul>
-          <li><a href="/validation/"><b>Validation</b><span>Solver results beside published figures, with the errors.</span></a></li>
-          <li><a href="/lab/methodology.html"><b>Methodology</b><span>The equations, their assumptions and where they stop being valid.</span></a></li>
-          <li><a href="/lab/case-studies/"><b>Engine case studies</b><span>Turbofans modelled from public data, one page each.</span></a></li>
-          <li><a href="/docs"><b>Technical documentation</b><span>Every solver as an API, with its inputs, units and limits.</span></a></li>
-        </ul>
       </section>
     </main>
 
@@ -266,86 +281,259 @@
       <a href="/lab/privacy.html">Privacy</a>
     </footer>
 
+    <!--data--><script type="application/json" id="data">{"stations":[{"name":"Inlet","x":0.1023,"T":250.3,"p":0.387},{"name":"Fan face","x":0.2064,"T":250.3,"p":0.387},{"name":"Core inlet","x":0.2733,"T":290.7,"p":0.619},{"name":"Compressor exit","x":0.56,"T":759.4,"p":13.627},{"name":"Turbine inlet","x":0.6086,"T":1530,"p":12.946},{"name":"LP turbine inlet","x":0.6243,"T":1126.6,"p":3.201},{"name":"Turbine exit","x":0.6973,"T":910.9,"p":1.221},{"name":"Core nozzle exit","x":0.789,"T":910.9,"p":1.221}],"loop":[[-180.0,611.0,1.0],[-177.0,610.7,1.0],[-174.0,609.9,1.0],[-171.0,608.5,1.01],[-168.0,606.6,1.01],[-165.0,604.1,1.02],[-162.0,601.1,1.03],[-159.0,597.5,1.03],[-156.0,593.4,1.05],[-153.0,588.7,1.06],[-150.0,583.4,1.07],[-147.0,577.6,1.09],[-144.0,571.3,1.1],[-141.0,564.4,1.12],[-138.0,557.0,1.14],[-135.0,549.0,1.17],[-132.0,540.4,1.19],[-129.0,531.4,1.22],[-126.0,521.8,1.26],[-123.0,511.7,1.29],[-120.0,501.1,1.33],[-117.0,489.9,1.37],[-114.0,478.4,1.42],[-111.0,466.3,1.47],[-108.0,453.8,1.53],[-105.0,440.9,1.59],[-102.0,427.6,1.66],[-99.0,413.9,1.74],[-96.0,399.9,1.83],[-93.0,385.5,1.92],[-90.0,370.9,2.03],[-87.0,356.1,2.15],[-84.0,341.1,2.28],[-81.0,326.0,2.43],[-78.0,310.7,2.6],[-75.0,295.4,2.79],[-72.0,280.1,3.0],[-69.0,264.9,3.24],[-66.0,249.7,3.52],[-63.0,234.8,3.83],[-60.0,220.0,4.19],[-57.0,205.5,4.61],[-54.0,191.4,5.08],[-51.0,177.6,5.63],[-48.0,164.3,6.27],[-45.0,151.5,7.01],[-42.0,139.2,7.87],[-39.0,127.5,8.88],[-36.0,116.5,10.04],[-33.0,106.2,11.39],[-30.0,96.6,12.96],[-27.0,87.8,14.75],[-24.0,79.8,16.78],[-21.0,72.7,19.03],[-18.0,66.5,21.47],[-15.0,61.2,24.01],[-12.0,56.8,26.64],[-9.0,53.3,29.68],[-6.0,50.9,33.61],[-3.0,49.4,38.79],[0.0,48.9,45.26],[3.0,49.4,52.6],[6.0,50.9,60.0],[9.0,53.3,66.43],[12.0,56.8,70.98],[15.0,61.2,73.05],[18.0,66.5,72.55],[21.0,72.7,69.79],[24.0,79.8,65.39],[27.0,87.8,60.03],[30.0,96.6,54.34],[33.0,106.2,48.78],[36.0,116.5,43.55],[39.0,127.5,38.82],[42.0,139.2,34.74],[45.0,151.5,31.2],[48.0,164.3,28.15],[51.0,177.6,25.49],[54.0,191.4,23.19],[57.0,205.5,21.18],[60.0,220.0,19.43],[63.0,234.8,17.89],[66.0,249.7,16.53],[69.0,264.9,15.34],[72.0,280.1,14.29],[75.0,295.4,13.35],[78.0,310.7,12.52],[81.0,326.0,11.77],[84.0,341.1,11.11],[87.0,356.1,10.51],[90.0,370.9,9.98],[93.0,385.5,9.5],[96.0,399.9,9.06],[99.0,413.9,8.67],[102.0,427.6,8.31],[105.0,440.9,7.99],[108.0,453.8,7.7],[111.0,466.3,7.43],[114.0,478.4,7.19],[117.0,489.9,6.97],[120.0,501.1,6.77],[123.0,511.7,6.59],[126.0,521.8,6.42],[129.0,531.4,6.27],[132.0,540.4,6.13],[135.0,549.0,6.01],[138.0,557.0,5.89],[141.0,564.4,5.79],[144.0,571.3,5.7],[147.0,577.6,5.61],[150.0,583.4,5.54],[153.0,588.7,5.47],[156.0,593.4,5.41],[159.0,597.5,5.36],[162.0,601.1,5.32],[165.0,604.1,5.28],[168.0,606.6,5.25],[171.0,608.5,5.22],[174.0,609.9,5.2],[177.0,610.7,5.19],[180.0,611.0,5.18]],"climb":[[0.0,280.8],[2.0,287.0],[5.0,294.1],[8.0,299.3],[11.0,302.9],[15.0,305.9],[20.0,307.7],[25.0,308.5],[30.0,308.9],[40.0,309.2]],"jets":[["SPEY Mk511",17.0,4.2],["JT8D-9",17.9,4.0],["JT3D-7",22.0,7.2],["JT8D-219",19.2,6.2],["JT15D-5C",7.8,-5.5],["TFE731-3",11.4,-2.3],["TAY 651",13.3,-0.2],["BR700-710C4-11",17.6,5.9],["RB211-524H",24.3,15.2],["PW4056",29.4,18.1],["AE3007A2",10.3,-2.4],["V2527-A5",26.5,14.5],["JT9D-7R4H1",19.2,7.8],["Trent 772",23.5,15.3],["CFM56-3B-2",9.6,-1.8],["CF6-80C2A3",23.5,13.2],["CFM56-7B24",13.9,2.6],["V2500-A1",16.3,6.2],["CFM56-5B1/2P",14.6,4.9],["Trent 895",20.9,14.8],["PW2037",19.4,7.8],["CF34-3A",20.2,1.5],["GE90-85B",25.6,17.7],["GEnx-1B76/P2",28.2,24.1],["LEAP-1A35A/33/33B2/32/30",21.8,13.6],["PW1133GA-JM",25.8,16.1]],"rockets":[["RS-25",-0.2],["RD-180",0.7],["Raptor 2",2.3],["RL10B-2",0.8],["Merlin 1D",-0.6],["F-1",2.1],["Vulcain 2",2.6]]}</script><!--/data-->
     <script type="module">
-      // The stills are the page. The live models replace them only where they will run well and are wanted.
-      const labs = [...document.querySelectorAll(".labs a")];
-      const show = (a) => {
-        for (const x of labs) x.classList.toggle("on", x === a);
-        for (const p of document.querySelectorAll(".entry picture")) p.hidden = p.dataset.for !== a.dataset.show;
-        window.HOME?.show(a.dataset.show);
-      };
-      for (const a of labs) {
-        a.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && show(a));
-        a.addEventListener("focus", () => show(a));
-      }
-      new IntersectionObserver(([e]) => document.querySelector("header").classList.toggle("over", e.isIntersecting), {rootMargin: "0px 0px -70% 0px"})
-        .observe(document.querySelector(".entry"));
-      // the first engine's shot: its chapters, the buttons that go to them and the slider that takes it apart
-      const story = document.querySelector(".story");
-      const slider = document.getElementById("apart");
-      const entry = document.querySelector(".entry .hold");
-      const veil = document.getElementById("veil");
-      const buttons = [...story.querySelectorAll(".chap button")];
-      let was = null;
-      const told = ({s, e, y, choice, off}) => {
-        if (off) {
-          entry.style.opacity = "";
-          return document.documentElement.classList.remove("gl");
-        }
-        if (choice) return show(labs.find((a) => a.dataset.show === choice));
-        veil.style.opacity = Math.max(0, 1 - y / 0.55);
-        entry.style.opacity = Math.max(0, 1 - y / 0.4);
-        // the picture follows the slider a moment later: until it has caught up, the slider is where it was put
-        if (held != null && Math.abs(e * 100 - held) < 1) held = null;
-        if (held == null) slider.value = Math.round(e * 100);
-        const at = s == null ? null : Math.round(s);
-        if (at === was) return;
-        was = at;
-        for (const c of story.querySelectorAll(".ch")) c.classList.toggle("on", Number(c.dataset.ch) === at);
-        for (const b of buttons) Number(b.dataset.to) === at ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
-      };
-      let held = null;
-      for (const k of ["wheel", "touchmove"]) addEventListener(k, (e) => e.target !== slider && (held = null), {passive: true});
-      slider.addEventListener("input", () => {
-        held = Number(slider.value);
-        scrollTo({top: window.HOME.apart(slider.value / 100), behavior: "instant"});
-      });
-      for (const b of buttons) b.addEventListener("click", () => {
-        held = null;
-        scrollTo({top: window.HOME.to(Number(b.dataset.to)), behavior: "smooth"});
-      });
-      document.querySelector(".open").addEventListener("click", (e) => {
-        if (!window.HOME || !document.documentElement.classList.contains("gl")) return;
-        e.preventDefault();
-        scrollTo({top: window.HOME.to(2), behavior: "smooth"});
-      });
+      // No 3D here: the engines are short films of the viewers' own models, and the charts are the solvers' numbers.
+      const $ = (q, on = document) => on.querySelector(q);
+      const data = JSON.parse($("#data").textContent);
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const thrifty = navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory < 4);
-      const canvas = document.getElementById("stage");
-      const able = () => {
-        try {
-          const gl = document.createElement("canvas").getContext("webgl2", {failIfMajorPerformanceCaveat: true});
-          if (!gl) return false;
-          // a processor pretending to be a graphics card draws a few frames a second: it gets the stills
-          const info = gl.getExtension("WEBGL_debug_renderer_info");
-          const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-          gl.getExtension("WEBGL_lose_context")?.loseContext();
-          return !/swiftshader|llvmpipe|software|basic render/i.test(name);
-        } catch { return false; }
-      };
-      if (!calm && !thrifty && able()) {
-        const go = async () => {
-          try {
-            const {start} = await import("/lab/home/home-NRUGAH2X.js");
-            document.documentElement.classList.add("gl");
-            window.HOME = start({canvas, sections: [...document.querySelectorAll(".scene")], marks: [...document.querySelectorAll(".marks li")], told});
-          } catch (e) {
-            document.documentElement.classList.remove("gl");
-            console.warn("The 3D view did not start; showing stills.", e);
+      const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+      const line = (pts) => "M" + pts.map(([x, y]) => `${(x * 1000).toFixed(1)} ${((1 - y) * 1000).toFixed(1)}`).join("L");
+      const svg = (...paths) => `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${paths.map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
+      const say = (el, t) => el.textContent !== t && (el.textContent = t);
+
+      // ---------------------------------------------------------------- motion: one switch for everything that moves
+      let still = calm || !!navigator.connection?.saveData;
+      const seen = new Map(); // element: what to do when it comes on screen or leaves
+      const eye = new IntersectionObserver((all) => all.forEach((e) => seen.get(e.target)(e.isIntersecting)), {rootMargin: "80px 0px"});
+      const watch = (el, f) => (seen.set(el, f), eye.observe(el));
+      const clips = [...document.querySelectorAll(".clip")].map((box) => {
+        const c = {box, video: null, near: false};
+        c.run = () => {
+          if (still || !c.near) return c.video?.pause();
+          if (!c.video) {
+            const name = box.dataset.clip === "hero" ? (matchMedia("(max-width:819px)").matches ? "hero-tall" : "hero-wide") : box.dataset.clip;
+            const v = (c.video = Object.assign(document.createElement("video"), {muted: true, loop: true, playsInline: true, src: `/lab/home/${name}.mp4?v=4`}));
+            v.setAttribute("aria-hidden", "true");
+            v.addEventListener("playing", () => box.classList.add("live"), {once: true});
+            v.addEventListener("error", () => v.remove(), {once: true}); // the picture under it stays
+            box.append(v);
           }
+          c.video.play().catch(() => {});
         };
-        if (document.readyState === "complete") go();
-        else addEventListener("load", go, {once: true});
+        return c;
+      });
+      const begin = () => clips.forEach((c) => watch(c.box, (on) => ((c.near = on), c.run())));
+      if (document.readyState === "complete") begin();
+      else addEventListener("load", begin, {once: true}); // the page first, its films after
+
+      // one frame loop for the charts, asleep unless one of them is on screen and moving
+      const movers = [];
+      let raf = 0;
+      let last = 0;
+      const tick = (now) => {
+        raf = 0;
+        const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
+        last = now;
+        let any = false;
+        if (!still) for (const m of movers) if (m.near && m.step(dt)) any = true;
+        if (any) raf = requestAnimationFrame(tick);
+        else last = 0;
+      };
+      const wake = () => (raf ||= requestAnimationFrame(tick));
+      const mover = (el, step) => {
+        const m = {near: false, step};
+        movers.push(m);
+        watch(el, (on) => ((m.near = on), on && wake()));
+      };
+      const button = $(".motion");
+      const label = () => {
+        button.setAttribute("aria-pressed", still);
+        say($("span", button), still ? "Play motion" : "Pause motion");
+      };
+      button.hidden = false;
+      button.addEventListener("click", () => {
+        still = !still;
+        label();
+        clips.forEach((c) => c.run());
+        wake();
+      });
+      label();
+
+      // ---------------------------------------------------------------- the jet: one place in the engine, read off both charts
+      {
+        const path = $("#path");
+        const S = data.stations;
+        const [x0, x1] = [S[0].x, S.at(-1).x];
+        const top = {T: 1.04 * Math.max(...S.map((s) => s.T)), p: 1.04 * Math.max(...S.map((s) => s.p))};
+        const at = (x) => {
+          let i = 0;
+          while (i < S.length - 2 && S[i + 1].x < x) i++;
+          const [a, b] = [S[i], S[i + 1]];
+          const u = clamp((x - a.x) / (b.x - a.x), 0, 1);
+          return {T: a.T + (b.T - a.T) * u, p: a.p * (b.p / a.p) ** u, name: (u < 0.5 ? a : b).name};
+        };
+        const xs = [...new Set([...Array.from({length: 90}, (_, i) => x0 + ((x1 - x0) * i) / 89), ...S.map((s) => s.x)])].sort((a, b) => a - b);
+        const outs = {};
+        for (const plot of path.querySelectorAll(".plot")) {
+          const k = plot.dataset.k;
+          const d = line(xs.map((x) => [x, at(x)[k] / top[k]]));
+          plot.insertAdjacentHTML("afterbegin", svg(["base", "M0 1000H1000"], ["rest", d]) + `<div class="lit">${svg(["done", d])}</div>` + S.map((s) => `<s style="left:${s.x * 100}%;top:${(1 - s[k] / top[k]) * 100}%"></s>`).join(""));
+          outs[k] = $("output", plot);
+        }
+        const slider = $(".scrub", path);
+        path.style.setProperty("--x0", `${x0 * 100}%`);
+        path.style.setProperty("--w", `${(x1 - x0) * 100}%`);
+        const cursor = $(".cursor", path);
+        const name = $("b", cursor);
+        let x = x0;
+        let rest = 0;
+        let held = false; // someone is reading it: the clock waits
+        const put = (to) => {
+          x = clamp(to, x0, x1);
+          const g = at(x);
+          path.style.setProperty("--x", `${(x * 100).toFixed(2)}%`);
+          cursor.classList.toggle("flip", x > 0.6);
+          say(name, g.name);
+          say(outs.T, `${Math.round(g.T).toLocaleString("en-GB")} K`);
+          say(outs.p, `${g.p.toFixed(g.p < 10 ? 2 : 1)} bar`);
+          slider.value = Math.round(((x - x0) / (x1 - x0)) * 1000);
+          slider.setAttribute("aria-valuetext", `${g.name}, ${outs.T.textContent}, ${outs.p.textContent}`);
+        };
+        put(calm ? S.find((s) => s.name === "Turbine inlet").x : x0);
+        mover(path, (dt) => {
+          if (held) return false;
+          if (x >= x1) {
+            rest += dt;
+            if (rest > 1.6) (rest = 0), put(x0);
+          } else put(x + (dt * (x1 - x0)) / 9);
+          return true;
+        });
+        slider.addEventListener("input", () => ((held = true), put(x0 + (slider.value / 1000) * (x1 - x0))));
+        slider.addEventListener("blur", () => ((held = false), wake()));
+        path.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse" || e.target === slider) return;
+          held = true;
+          put(e.clientX / document.documentElement.clientWidth);
+        });
+        path.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && document.activeElement !== slider && ((held = false), wake()));
+      }
+
+      // ---------------------------------------------------------------- a chart with one line and one dot
+      const chart = (box, pts) => {
+        box.insertAdjacentHTML("afterbegin", svg(["", line(pts)]));
+        const dot = $("i", box);
+        return (x, y) => (dot.style.transform = `translate(${(x * 100).toFixed(2)}%,${((1 - y) * 100).toFixed(2)}%)`);
+      };
+      const hover = (box, f, leave) => {
+        box.addEventListener("pointermove", (e) => {
+          const r = box.getBoundingClientRect();
+          f(clamp((e.clientX - r.left) / r.width, 0, 1));
+        });
+        box.addEventListener("pointerleave", leave);
+      };
+
+      // the piston engine: the dot is wherever the film's crank is
+      {
+        const L = data.loop;
+        const V = Math.max(...L.map((q) => q[1])) * 1.02;
+        const P = Math.max(...L.map((q) => q[2])) * 1.05;
+        const box = $("#loop");
+        const put = chart(box, L.map((q) => [q[1] / V, q[2] / P]));
+        const peak = L.reduce((a, b) => (b[2] > a[2] ? b : a));
+        box.insertAdjacentHTML("beforeend", `<small style="left:${(peak[1] / V) * 100 + 2.5}%;top:${(1 - peak[2] / P) * 100 - 5}%">${peak[2].toFixed(0)} bar peak</small>`);
+        say($("#v0"), "0");
+        say($("#v1"), `${Math.round(V)} cm\u00b3`);
+        const out = $("#stroke");
+        const clip = clips.find((c) => c.box.dataset.clip === "piston");
+        const show = (th) => {
+          const shut = th <= 180;
+          $("i", box).style.opacity = shut ? 1 : 0;
+          say(out, th < 0 ? "Compression" : shut ? "Expansion" : th < 360 ? "Exhaust, valves open" : "Intake, valves open");
+          if (!shut) return;
+          const f = clamp(((th + 180) / 360) * (L.length - 1), 0, L.length - 1);
+          const [a, b, u] = [L[Math.floor(f)], L[Math.ceil(f)], f % 1];
+          put((a[1] + (b[1] - a[1]) * u) / V, (a[2] + (b[2] - a[2]) * u) / P);
+        };
+        show(peak[0]);
+        mover(box, () => {
+          const v = clip.video;
+          if (v?.readyState > 1) show(-180 + 720 * ((v.currentTime / v.duration) % 1));
+          return true;
+        });
+      }
+
+      // the rocket: climbs once when it comes into view; the pointer reads any height
+      {
+        const C = data.climb;
+        const [lo, hi, H] = [C[0][1] - 6, C.at(-1)[1] + 4, 40];
+        const at = (h) => {
+          let i = 0;
+          while (i < C.length - 2 && C[i + 1][0] < h) i++;
+          const [a, b] = [C[i], C[i + 1]];
+          return a[1] + (b[1] - a[1]) * clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+        };
+        const box = $("#climb");
+        const put = chart(box, C.map((q) => [q[0] / H, (q[1] - lo) / (hi - lo)]));
+        const show = (u) => {
+          const isp = at(u * H);
+          put(u, (isp - lo) / (hi - lo));
+          say($("#isp"), `${Math.round(isp)} s at ${u < 0.01 ? "sea level" : `${Math.round(u * H)} km`}`);
+        };
+        let u = still ? 1 : 0;
+        let read = false;
+        show(u);
+        mover(box, (dt) => {
+          if (u >= 1 || read) return false;
+          u = Math.min(1, u + dt / 5);
+          show(u);
+          return u < 1;
+        });
+        hover(box, (x) => ((read = true), show(x)), () => ((read = false), show(u), wake()));
+      }
+
+      // ---------------------------------------------------------------- the errors: one dot for each engine, on one scale
+      {
+        const [A, B] = [-10, 32];
+        const X = (e) => ((e - A) / (B - A)) * 100;
+        const signed = (e) => `${e > 0 ? "+" : e < 0 ? "\u2212" : ""}${Math.abs(e).toFixed(1)}%`;
+        const strip = (box, rows, ticks) => {
+          box.style.setProperty("--zero", `${X(0)}%`);
+          box.innerHTML = "<u></u>" + rows.map((_, i) => `<i data-i="${i}"></i>`).join("") + ticks.map(([e, t]) => `<small style="left:${X(e)}%">${t}</small>`).join("") + "<em hidden></em>";
+          const dots = [...box.querySelectorAll("i")];
+          let k = 1;
+          const lay = (level) => {
+            k = level;
+            // dots that would cover each other step off the line, nearest first
+            const put = [];
+            for (const i of rows.map((_, j) => j).sort((a, b) => rows[a][k] - rows[b][k])) {
+              const x = X(rows[i][k]);
+              const w = box.clientWidth / 100;
+              const y = [0, -11, 11, -22, 22].find((c) => !put.some((q) => q.y === c && Math.abs(q.x - x) * w < 13)) ?? 0;
+              put.push({x, y});
+              dots[i].style.transform = `translateX(${x.toFixed(2)}%)`;
+              dots[i].style.setProperty("--y", `${y}px`);
+            }
+          };
+          const tip = $("em", box);
+          box.addEventListener("pointerover", (e) => {
+            const i = e.target.dataset?.i;
+            tip.hidden = i == null;
+            if (i == null) return;
+            say(tip, `${rows[i][0]}, ${signed(rows[i][k])}`);
+            tip.style.left = `clamp(90px,${X(rows[i][k])}%,calc(100% - 90px))`;
+          });
+          box.addEventListener("pointerleave", () => (tip.hidden = true));
+          lay(1);
+          addEventListener("resize", () => lay(k));
+          return lay;
+        };
+        strip($("#rockets"), data.rockets, [[0, "published"], [20, "+20%"]]);
+        const lay = strip($("#jets"), data.jets, [[0, "published"], [10, "+10%"], [20, "+20%"], [30, "+30%"]]);
+        const pick = $(".pick");
+        const choose = (level) => {
+          lay(level);
+          for (const b of pick.children) b.setAttribute("aria-pressed", Number(b.dataset.level) === level);
+        };
+        pick.hidden = false;
+        let mine = false; // chosen by hand: leave it
+        pick.addEventListener("click", (e) => e.target.dataset.level && ((mine = true), choose(Number(e.target.dataset.level))));
+        const once = new IntersectionObserver(([e]) => {
+          if (!e.isIntersecting) return;
+          once.disconnect();
+          setTimeout(() => mine || choose(2), still ? 0 : 1100);
+        }, {threshold: 1});
+        once.observe($("#jets"));
       }
     </script>
   </body>

@@ -275,11 +275,8 @@ async def cache_control(request, call_next):
                                           "/validation", "/validation/"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     elif request.url.query.startswith("v=") and path.rsplit(".", 1)[-1] in (
-        "css", "js", "png", "jpg", "jpeg", "svg", "webp", "woff", "woff2", "ico"
+        "css", "js", "png", "jpg", "jpeg", "svg", "webp", "mp4", "woff", "woff2", "ico"
     ):
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    elif path.startswith("/lab/home/") and path.endswith(".js"):
-        # the home page's bundle carries a content hash in each file name (teardown/build_home.py)
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 

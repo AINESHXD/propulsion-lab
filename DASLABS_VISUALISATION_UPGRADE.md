@@ -1,6 +1,6 @@
 # DAS LABS visualisation upgrade, Phase 1
 
-Working record of the visual identity, workspace and 3D programme. Updated with every batch. Deployed to daslabs.uk on 22 December 2026 as Fly release 48; release 47 is the one before it.
+Working record of the visual identity, workspace and 3D programme. Updated with every batch. Deployed to daslabs.uk on 22 December 2026 as Fly release 48, with the methodology fix following as release 49. The homepage described here is newer than that and is not deployed yet.
 
 Rollback point: git tag `baseline-visual-phase1`.
 
@@ -10,7 +10,7 @@ Rollback point: git tag `baseline-visual-phase1`.
 |---|---|---|
 | M1 audit, baselines, regression fixtures, tokens | Done | 37 frozen solver outputs, `tests/test_solver_freeze.py`. Before screenshots kept outside the repo. |
 | M2 materials, lighting, quality, loading | Implemented | Named alloys in `teardown/shared/alloys.js`, eight lighting environments (five of them the brief's presets), five quality settings, context-loss recovery. Normal and roughness maps are generated in code. |
-| M3 homepage sequence | Implemented | One unbroken shot over six chapters: front, whole, casing opened by turning section planes, hot section, taken apart, laboratories. Chapter buttons and a slider drive the same position. Stills version without 3D or with reduced motion. Not done: transparent casings and isolating one part on the homepage (both exist in the viewers). |
+| M3 homepage | Rebuilt 28 December 2026 | No live 3D. Five short films made from the viewers' own models and ThrustLab's own flow solver, beside charts of solved values: station temperature and pressure, one cylinder's cycle in step with its film, specific impulse against altitude, and the error of every compared engine. One button stops all motion. Complete without scripts, films or motion. |
 | M4 workspace in the three labs | Implemented | Shared shell, inputs, inspector, projects, layouts, palette, undo. |
 | M5 3D inspection | Implemented | One set of tools in all four viewers, motors included. |
 | M6 plots, linked selection, provenance, export | Implemented | Every chart is the shared plot, the compressor map and sensitivity ranking included. Stations, crank angle and burn time are linked both ways with the 3D view where the solver has them. Any input can go back to its baseline value. |
@@ -39,18 +39,20 @@ Rollback point: git tag `baseline-visual-phase1`.
 - Inspection, high contrast and neutral lighting turn glow and heat haze off.
 - No new runtime dependency. Fonts are served from the app instead of Google Fonts.
 
-- The homepage camera is interpolated in azimuth, elevation and distance rather than with quaternions. It is one path with no cuts, and the horizon never tilts.
+- The homepage used to compile a 3D scene in the visitor's browser and hold it through 14 screens of scrolling. That was slow on ordinary machines, so it now plays films; live 3D stays in the viewers, one click away.
+- Films are made offline by `node teardown/home-3d/film.cjs` (Edge, hardware H.264) and the numbers by `python teardown/build_home.py`. The rocket film is computed flow; the engine films are representative geometry and the page says so.
+- Six older stills in `app/static/home` are kept because the viewers and workspaces use them as loading covers. Their generator is in git history, before the rebuild.
 - A new cut in the jet and rocket viewers rebuilds geometry. The button shows as pressed first, so a click answers at once.
 - The orientation cube's faces are smaller than 24 px at some angles; the same views are full-size buttons in the View tab.
 - Phones still get PropulsionLab's own phone console at `/m`, with a link to the full one. PistonLab and ThrustLab use the shared workspace on phones.
 
 ## Tests
 
-- `python -m pytest`: 1,249 passed.
+- `python -m pytest`: 1,253 passed.
 - `tests/test_solver_freeze.py`: 37 of 37. Eleven jet, ten piston and seven liquid rocket gallery engines and nine solid, hybrid and electric presets, relative tolerance 1e-9. No Python file outside `tests/` and `teardown/` has changed since the baseline tag.
 - `node tests/e2e/workspace.cjs`: the three workspaces, 94 of 94 in Chromium and in Edge. Includes both guided tours.
 - `node tests/e2e/viewers.cjs`: the inspection tools, the loading cover and the no-WebGL message on five viewer pages, 122 of 122 in Chromium. In Edge the jet and piston pages were run, 49 of 49.
-- `node tests/e2e/home.cjs`: 27 of 27 in Chromium and in Edge.
+- `node tests/e2e/home.cjs`: 32 of 32 in Chromium and in Edge.
 - `node tests/e2e/access.cjs chromium names`: control names, unique ids, headings, landmarks, text contrast of 4.5:1 and target size on thirteen pages, desktop and phone width. Clean. It cannot judge text over pictures.
 - `node tests/e2e/access.cjs chromium sizes`: thirteen sizes from 3840x2160 to 360x640. No sideways overflow and no control out of reach.
 - Set `CHANNEL=msedge` to run any of these in Edge. Firefox and WebKit are not installed on this machine and have not been run.
@@ -61,7 +63,7 @@ Measured on this machine (RTX 4070 Laptop GPU, local server, 1440x900, empty cac
 
 | Page | LCP | CLS | Slowest click | Frame rate |
 |---|---|---|---|---|
-| Home | 0.52 s | 0.001 | 32 ms | 60 |
+| Home (28 December) | 0.66 s | 0.002 | not remeasured | 60 |
 | PropulsionLab | 0.59 s | 0.001 | 56 ms | 60 |
 | PistonLab | 0.43 s | 0.003 | 64 ms | 60 |
 | ThrustLab | 1.10 s | 0.002 | 32 ms | 60 |
@@ -71,8 +73,9 @@ Measured on this machine (RTX 4070 Laptop GPU, local server, 1440x900, empty cac
 | Motors 3D | 0.67 s | 0.008 | 48 ms | 60 |
 
 - Before this pass: PropulsionLab CLS 0.117, and changing the jet viewer's cut took about 600 ms to answer.
-- 60 frames a second at 3840x2160 on the homepage and on the jet, piston and rocket viewers. 60 is the display's limit here, so there may be more in hand.
-- Processor slowed to a quarter: the jet, piston and rocket viewers start at 20 to 37 and settle at 36 to 40 once automatic quality has stepped down. The homepage held 30 at phone width, with single frames of up to 100 ms.
+- 60 frames a second at 3840x2160 on the jet, piston and rocket viewers. 60 is the display's limit here, so there may be more in hand.
+- Processor slowed to a quarter: the jet, piston and rocket viewers start at 20 to 37 and settle at 36 to 40 once automatic quality has stepped down.
+- Homepage, new (local) against old (live site), same browser and machine, one run each. Time the page could not respond in the first seconds: 0.1 s against 1.5 s; with the processor slowed to a sixth, 0.8 s against 5.0 s, then none against 5.6 s while scrolling. Slowest 5% of frames there: 33 ms against 117 ms. Length: 4.6 screens against 13.9. Download: 0.2 MB at load against 0.5 MB, but 5.3 MB against 0.8 MB if every film is played.
 
 ## Known limits
 

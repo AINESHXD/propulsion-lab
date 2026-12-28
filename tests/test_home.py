@@ -1,4 +1,4 @@
-"""The home page: its 3D models are posed from what the solvers really return, and it is whole without them."""
+"""The home page: every number and film on it comes from the solvers, and it stays light."""
 
 from __future__ import annotations
 
@@ -14,14 +14,15 @@ from app.main import STATIC_PATH
 
 ROOT = STATIC_PATH.parent.parent
 HTML = (STATIC_PATH / "portal.html").read_text(encoding="utf-8")
-SCENES = ("jet", "piston", "rocket")
+CLIPS = ("hero-wide", "hero-tall", "gas", "piston", "flow")
+MB = 1024 * 1024
 
 
-def _solve() -> dict:
+def _module():
     spec = importlib.util.spec_from_file_location("build_home", ROOT / "teardown" / "build_home.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.solve()
+    return mod
 
 
 def _same(a, b, where: str) -> None:
@@ -41,35 +42,7 @@ def _same(a, b, where: str) -> None:
 
 def test_saved_solver_output_is_what_the_solvers_return_now() -> None:
     saved = json.loads((ROOT / "teardown" / "home-3d" / "solved.json").read_text(encoding="utf-8"))
-    _same(saved, json.loads(json.dumps(_solve())), "solved")
-
-
-def test_the_page_names_a_bundle_that_exists_and_is_complete() -> None:
-    home = STATIC_PATH / "home"
-    entry = re.search(r"/lab/home/(home-\w+\.js)", HTML).group(1)
-    todo, seen = [entry], set()
-    while todo:
-        name = todo.pop()
-        if name in seen:
-            continue
-        seen.add(name)
-        todo += re.findall(r'"\./([\w-]+\.js)"', (home / name).read_text(encoding="utf-8"))
-    assert seen == {f.name for f in home.glob("*.js")}
-
-
-@pytest.mark.parametrize("scene", SCENES)
-def test_each_engine_has_a_light_still_for_devices_without_3d(scene: str) -> None:
-    assert f'data-scene="{scene}"' in HTML
-    for kind in ("wide", "tall", "entry-wide", "entry-tall"):
-        assert f"/lab/home/{scene}-{kind}.webp" in HTML
-        assert 5_000 < (STATIC_PATH / "home" / f"{scene}-{kind}.webp").stat().st_size < 120_000
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location("build_home", ROOT / "teardown" / "build_home.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    _same(saved, json.loads(json.dumps(_module().solve())), "solved")
 
 
 def test_every_number_on_the_page_is_the_solvers_own() -> None:
@@ -78,33 +51,64 @@ def test_every_number_on_the_page_is_the_solvers_own() -> None:
         assert f"<!--{key}-->{text}<!--/{key}-->" in HTML, key
 
 
-def test_the_story_is_whole_without_3d() -> None:
-    story = HTML.split('data-scene="story"')[1].split("</section>")[0]
-    for i in range(1, 5):
-        assert f'data-ch="{i}"' in story
-        for kind in ("wide", "tall"):
-            assert f"/lab/home/story-{i}-{kind}.webp" in story
-            assert 5_000 < (STATIC_PATH / "home" / f"story-{i}-{kind}.webp").stat().st_size < 120_000
-    assert 'href="#labs"' in story and 'id="labs"' in HTML
+def test_the_charts_follow_the_stations_the_film_shows() -> None:
+    """film.json says where each station falls across the film; its states must be the solver's, in order along the engine."""
+    filmed = json.loads((ROOT / "teardown" / "home-3d" / "film.json").read_text(encoding="utf-8"))
+    table = _module().solve()["jet"]["output"]["station_table"]
+    solved = {(round(t["stagnation_temperature_K"], 2), round(t["stagnation_pressure_Pa"], -1)) for t in table.values()}
+    xs = [s["x"] for s in filmed]
+    assert xs == sorted(xs) and 0 < xs[0] and xs[-1] < 1
+    for s in filmed:
+        assert (round(s["Tt"], 2), round(s["Pt"], -1)) in solved, s["id"]
+
+
+@pytest.mark.parametrize("clip", CLIPS)
+def test_each_film_is_light_playable_and_has_its_first_frame_as_a_picture(clip: str) -> None:
+    home = STATIC_PATH / "home"
+    film = (home / f"{clip}.mp4").read_bytes()
+    assert film[4:8] == b"ftyp" and b"avc1" in film[:2000]
+    assert film.index(b"moov") < film.index(b"mdat"), "the index must come first, or playback waits for the whole file"
+    assert len(film) < 2.6 * MB
+    assert 5_000 < (home / f"{clip}.webp").stat().st_size < 80_000
+    assert f"/lab/home/{clip}.webp?v=" in HTML
+
+
+def test_the_page_runs_no_3d() -> None:
+    assert not re.search(r"webgl|three\.js|<canvas|\.getContext", HTML, re.I)
+    assert len(HTML.encode()) < 60_000
+
+
+def test_every_picture_and_film_named_anywhere_exists_and_none_is_left_over() -> None:
+    """The 3D viewers and the workspaces borrow pictures from this folder for their loading covers."""
+    named = {f"{c}.{e}" for c in CLIPS for e in ("mp4", "webp")}
+    for f in STATIC_PATH.rglob("*"):
+        if f.suffix in {".html", ".js", ".css"}:
+            named |= set(re.findall(r"/lab/home/([\w-]+\.\w+)", f.read_text(encoding="utf-8", errors="ignore")))
+    assert named == {f.name for f in (STATIC_PATH / "home").iterdir()}
+
+
+def test_versioned_films_are_cached_for_good() -> None:
+    source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert '"mp4"' in source.split('request.url.query.startswith("v=")')[1].split("immutable")[0]
+    assert all("?v=" in u for u in re.findall(r"/lab/home/[^\"`\s]+", HTML))
 
 
 def test_the_page_says_what_has_not_been_checked() -> None:
-    proof = HTML.split("<!--proof-->")[1].split("<!--/proof-->")[0]
-    assert "No measured engine yet" in proof and "in development" in proof
+    assert "No measured engine yet" in HTML and "In development" in HTML
+    assert "drawn, not solved" in HTML and HTML.count("geometry is representative") == 2
 
 
 def test_the_entry_offers_all_three_labs() -> None:
     entry = HTML.split('data-scene="entry"')[1].split("</section>")[0]
-    for href, scene in (("/lab/", "jet"), ("/piston/", "piston"), ("/thrust/", "rocket")):
-        assert f'href="{href}" data-show="{scene}"' in entry
+    for href in ("/lab/", "/piston/", "/thrust/"):
+        assert f'href="{href}"' in entry
     assert "Rockets, in development" in entry
 
 
-def test_3d_is_skipped_for_reduced_motion_and_data_saving() -> None:
-    assert "prefers-reduced-motion: reduce" in HTML and "saveData" in HTML
+def test_motion_can_be_stopped_and_starts_stopped_when_asked() -> None:
+    assert "prefers-reduced-motion: reduce" in HTML and "saveData" in HTML and "Pause motion" in HTML
 
 
-def test_thrustlab_is_offered_as_unfinished_and_models_as_representative() -> None:
+def test_thrustlab_is_offered_as_unfinished() -> None:
     rocket = HTML.split('data-scene="rocket"')[1].split("</section>")[0]
-    assert "In development" in rocket and "illustration" in rocket
-    assert HTML.count("geometry is representative") == 3
+    assert "In development" in rocket and "still being extended" in rocket and "inviscid" in rocket
