@@ -68,7 +68,7 @@ def test_each_film_is_light_playable_and_has_its_first_frame_as_a_picture(clip: 
     film = (home / f"{clip}.mp4").read_bytes()
     assert film[4:8] == b"ftyp" and b"avc1" in film[:2000]
     assert film.index(b"moov") < film.index(b"mdat"), "the index must come first, or playback waits for the whole file"
-    assert len(film) < 2.6 * MB
+    assert len(film) < 5.2 * MB
     assert 5_000 < (home / f"{clip}.webp").stat().st_size < 80_000
     assert f"/lab/home/{clip}.webp?v=" in HTML
 

@@ -121,7 +121,7 @@ const results = [];
         return /^.+, [+\u2212]?\d+\.\d%$/.test(v) || v;
       });
       await t('a film can be fetched in parts, which Safari insists on, and is kept once fetched', async () => {
-        const r = await p.request.get('http://localhost:8000/lab/home/piston.mp4?v=5', {headers: {Range: 'bytes=0-99'}});
+        const r = await p.request.get('http://localhost:8000/lab/home/piston.mp4?v=6', {headers: {Range: 'bytes=0-99'}});
         return (r.status() === 206 && (await r.body()).length === 100 && /immutable/.test(r.headers()['cache-control'])) || [r.status(), r.headers()];
       });
       await t('every link on the page answers', async () => {
@@ -162,7 +162,7 @@ const results = [];
         await to(p, '#path');
         const a = await x(p);
         await p.waitForTimeout(500);
-        return (a !== (await x(p)) && (await p.evaluate(() => !document.querySelector('.clip.live') && document.querySelector('[data-clip="gas"] img').naturalWidth === 1600))) || a;
+        return (a !== (await x(p)) && (await p.evaluate(() => !document.querySelector('.clip.live') && document.querySelector('[data-clip="gas"] img').naturalWidth === 1920))) || a;
       });
     }, (p) => p.route('**/*.mp4*', (r) => r.abort())),
     run('no scripts', {viewport: {width: 1280, height: 720}, javaScriptEnabled: false}, async (p, t) => {

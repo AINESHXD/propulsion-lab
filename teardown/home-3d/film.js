@@ -38,7 +38,8 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.3;
 renderer.setClearColor(0x000000, 0);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.VSMShadowMap;
+// not the viewers' blurred kind, which lets the shadows of parts inside show faintly on the casing outside
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.localClippingEnabled = true;
 const camera = new THREE.PerspectiveCamera(26, 1, 0.02, 120);
@@ -49,6 +50,8 @@ const pass = new RenderPass(new THREE.Scene(), camera);
 composer.addPass(pass);
 const gtao = new GTAOPass(pass.scene, camera, 4, 4);
 gtao.blendIntensity = 1;
+// both faces: some casings are wound inside out, and this pass would otherwise shade what lies behind them
+gtao.normalMaterial.side = THREE.DoubleSide;
 gtao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16});
 // the contact-shading pass draws the scene with one material of its own, which knows nothing of the plane that opens the
 // jet's casing. The part it opens is drawn into that pass separately, with the plane
@@ -135,8 +138,8 @@ const stage = (model) => {
   sun.target.position.copy(center);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {left: -R * 1.4, right: R * 1.4, top: R * 1.4, bottom: -R * 1.4, near: 0.5, far: 12 * Math.max(1, R)});
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 8;
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.002;
   const rim = new THREE.DirectionalLight(studio.rim.color, 1);
@@ -191,16 +194,22 @@ const hero = (kind) => ({
 /** Each clip: which engine, how long, and its pose at a time. `blend`: seconds of the end dissolved into the start,
  *  for motion that does not repeat by itself (the gas) */
 const CLIPS = {
-  'hero-wide': {w: 1600, h: 900, sub: 8, qp: 37, ...hero('wide')},
-  'hero-tall': {w: 720, h: 1080, sub: 8, qp: 36, ...hero('tall')},
+  'hero-wide': {w: 1920, h: 1080, sub: 8, qp: 30, ...hero('wide')},
+  'hero-tall': {w: 900, h: 1350, sub: 8, qp: 30, ...hero('tall')},
   // side on, opened, with the gas shown: the page's station chart is laid under this one
-  gas: {w: 1600, h: 600, sub: 6, qp: 38, on: 'jet', dur: 8, blend: 0.8, at: (t) => ({cam: {az: Math.PI / 2, el: 0.2, k: 0.4, sx: 0, sy: 0.02, dz: 0}, e: 0, o: 1, low: 0, lab: 0.25, p: (t / 8) * 2, hide: ['stand'], flow: true})},
+  gas: {w: 1920, h: 720, sub: 6, qp: 32, on: 'jet', dur: 8, blend: 0.8, at: (t) => ({cam: {az: Math.PI / 2, el: 0.2, k: 0.4, sx: 0, sy: 0.02, dz: 0}, e: 0, o: 1, low: 0, lab: 0.25, p: (t / 8) * 2, hide: ['stand'], flow: true})},
   // one whole four-stroke cycle of the sectioned cylinder, from bottom dead centre with the valves shut
-  piston: {w: 960, h: 600, sub: 6, qp: 33, on: 'piston', dur: 6, at: (t) => ({cam: {az: 0.12, el: 0.06, k: 0.4, sx: 0, sy: 0.05, dz: 0.2}, e: 0, low: 0, lab: 1, th: -180 + (720 * t) / 6, hide: []})},
+  piston: {w: 960, h: 600, sub: 6, qp: 29, on: 'piston', dur: 6, at: (t) => ({cam: {az: 0.12, el: 0.06, k: 0.4, sx: 0, sy: 0.05, dz: 0.2}, e: 0, low: 0, lab: 1, th: -180 + (720 * t) / 6, hide: []})},
 };
 
 const [right, up, back] = [new V3(), new V3(), new V3()];
-const draw = (clip, t) => {
+const halton = (i, b) => {
+  let [f, r] = [1, 0];
+  for (; i > 0; i = Math.floor(i / b)) r += (f /= b) * (i % b);
+  return r - 0.5;
+};
+/** jog: which moment of the exposure this is; each looks from a slightly different part of the pixel, so edges come out smooth */
+const draw = (clip, t, jog = 0) => {
   const m = S[clip.on];
   const q = clip.at(t);
   const c = q.cam;
@@ -216,7 +225,7 @@ const draw = (clip, t) => {
   const z = m.center.z + c.dz * m.R;
   camera.position.set(x + d * Math.cos(c.el) * Math.sin(c.az), y + d * Math.sin(c.el), z + d * Math.cos(c.el) * Math.cos(c.az));
   camera.lookAt(x, y, z);
-  camera.setViewOffset(clip.w, clip.h, -c.sx * clip.w, -c.sy * clip.h, clip.w, clip.h);
+  camera.setViewOffset(clip.w, clip.h, -c.sx * clip.w + (jog && halton(jog, 2)), -c.sy * clip.h + (jog && halton(jog, 3)), clip.w, clip.h);
   camera.updateMatrixWorld();
   if (q.lamp) {
     camera.matrixWorld.extractBasis(right, up, back);
@@ -261,7 +270,7 @@ composer.renderToScreen = false;
 /** the picture at frame i: the mean of its moments (the shutter is open for half the frame) */
 const exposure = (clip, i, weight) => {
   for (let s = 0; s < clip.sub; s++) {
-    draw(clip, (i + (0.5 * s) / clip.sub) / FPS);
+    draw(clip, (i + (0.5 * s) / clip.sub) / FPS, s + 1);
     add.material.uniforms.tex.value = composer.readBuffer.texture;
     add.material.uniforms.k.value = weight / clip.sub;
     renderer.autoClear = false;
@@ -309,7 +318,7 @@ const record = async ({w, h, n, qp, put, from}) => {
   for (let i = 0; i < n; i++) {
     put(i);
     const f = new VideoFrame(from, {timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS)});
-    enc.encode(f, {keyFrame: i % (FPS * 5) === 0, avc: {quantizer: qp}});
+    enc.encode(f, {keyFrame: i === 0, avc: {quantizer: qp}});
     f.close();
     if (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 4));
     if (bad) throw bad;

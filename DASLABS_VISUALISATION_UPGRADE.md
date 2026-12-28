@@ -41,6 +41,7 @@ Rollback point: git tag `baseline-visual-phase1`.
 
 - The homepage used to compile a 3D scene in the visitor's browser and hold it through 14 screens of scrolling. That was slow on ordinary machines, so it now plays films; live 3D stays in the viewers, one click away.
 - Films are made offline by `node teardown/home-3d/film.cjs` (Edge, hardware H.264) and the numbers by `python teardown/build_home.py`. The rocket film is computed flow; the engine films are representative geometry and the page says so.
+- The jet films leave out the accessory gearbox: the model places it slightly outside this nacelle's skin, so its units showed through from below. The jet viewer still has this fault.
 - Six older stills in `app/static/home` are kept because the viewers and workspaces use them as loading covers. Their generator is in git history, before the rebuild.
 - A new cut in the jet and rocket viewers rebuilds geometry. The button shows as pressed first, so a click answers at once.
 - The orientation cube's faces are smaller than 24 px at some angles; the same views are full-size buttons in the View tab.
@@ -75,7 +76,7 @@ Measured on this machine (RTX 4070 Laptop GPU, local server, 1440x900, empty cac
 - Before this pass: PropulsionLab CLS 0.117, and changing the jet viewer's cut took about 600 ms to answer.
 - 60 frames a second at 3840x2160 on the jet, piston and rocket viewers. 60 is the display's limit here, so there may be more in hand.
 - Processor slowed to a quarter: the jet, piston and rocket viewers start at 20 to 37 and settle at 36 to 40 once automatic quality has stepped down.
-- Homepage, new (local) against old (live site), same browser and machine, one run each. Time the page could not respond in the first seconds: 0.1 s against 1.5 s; with the processor slowed to a sixth, 0.8 s against 5.0 s, then none against 5.6 s while scrolling. Slowest 5% of frames there: 33 ms against 117 ms. Length: 4.6 screens against 13.9. Download: 0.2 MB at load against 0.5 MB, but 5.3 MB against 0.8 MB if every film is played.
+- Homepage, new (local) against old (live site), same browser and machine, one run each. Time the page could not respond in the first seconds: 0.1 s against 1.5 s; with the processor slowed to a sixth, 0.8 s against 5.0 s, then none against 5.6 s while scrolling. Slowest 5% of frames there: 33 ms against 117 ms. Length: 4.6 screens against 13.9. Download: 0.2 MB at load against 0.5 MB, but 9.7 MB against 0.8 MB if every film is played.
 
 ## Known limits
 
