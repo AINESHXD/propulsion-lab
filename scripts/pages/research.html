@@ -1,0 +1,55 @@
+<!--
+/lab/ds/workspace.css?v=2
+/lab/ds/plot.js?v=2
+/lab/ds/workspace.js?v=2
+/lab/ds/research.js?v=1
+-->
+    <main id="main">
+      <h1>Research</h1>
+      <p class="lead">Tools for using the models in a study, the datasets behind the comparisons, and every source with how far it has been checked.</p>
+
+      <h2>Run a study</h2>
+      <p>Each laboratory has a notebook. It records solutions with their inputs, sets them side by side, compares them with values you enter from a paper or a test, and keeps your notes. A study stays in your browser until you export it as data, a script that repeats every run, or a PDF report.</p>
+      <p class="bar"><a class="btn" href="/lab/?view=study">Jet engine study</a><a class="btn" href="/piston/?view=study">Piston engine study</a><a class="btn" href="/thrust/?view=study">Rocket study</a></p>
+
+      <h2 id="compare">Compare your own measurements</h2>
+      <p>One case to a line: a name, the measured value, the calculated value. The page works out the same statistics as the validation centre. The rows are sent to the calculation and not stored.</p>
+      <form id="pairsForm">
+        <label for="pairs" class="cap">Cases</label>
+        <textarea id="pairs" rows="7" spellcheck="false" placeholder="Case A, 101.2, 98.7&#10;Case B, 88.4, 90.1"></textarea>
+        <p class="bar"><button class="btn" type="submit">Compare</button><label class="btn">Open a CSV file<input type="file" id="pairsFile" accept=".csv,.txt,.tsv,text/csv" class="away" /></label></p>
+        <p class="cap" id="pairsSaid" role="status"></p>
+      </form>
+      <div id="pairsOut"></div>
+
+      <h2 id="datasets">Datasets</h2>
+      <div class="scroll" style="max-height:none"><table>
+        <thead><tr><th scope="col">Dataset</th><th scope="col">What it holds</th><th scope="col">Terms</th><th scope="col">Download</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Turbofan take-off fuel consumption</th><td>26 certified engines: rated thrust, fuel flow, bypass and pressure ratio from the ICAO databank, with both models' answers</td><td>Published facts; engine UIDs kept so each can be looked up</td><td><a href="/validation/benchmarks/jet-tsfc-l0.csv">Constant gas</a>, <a href="/validation/benchmarks/jet-tsfc-l1.csv">variable gas</a></td></tr>
+          <tr><th scope="row">Honda GX160 on ethanol</th><td>Ten dynamometer points, 2,000 to 4,000 rpm at two compression ratios, with standard deviations</td><td>CC BY-NC 4.0, Torres and others, 2024</td><td><a href="/validation/benchmarks/piston-gx160-bsfc.csv">Fuel consumption</a>, <a href="/validation/benchmarks/piston-gx160-torque.csv">torque</a></td></tr>
+          <tr><th scope="row">Liquid rocket specific impulse</th><td>Seven engines, vacuum and sea level. Only the RS-25 figure has been traced to its maker's page</td><td>Published figures</td><td><a href="/validation/benchmarks/rocket-isp-vacuum.csv">Vacuum</a>, <a href="/validation/benchmarks/rocket-isp-sea_level.csv">sea level</a></td></tr>
+        </tbody>
+      </table></div>
+      <p>All records, with their assumptions and what each does not show: <a href="/validation/benchmarks">JSON</a>.</p>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li>Compressor and turbine maps are synthetic. A measured map with its corrected flow, pressure ratio and efficiency would let the matching be tested.</li>
+        <li>PistonLab has been compared with one engine, and its torque reads high. Valve timing and sizes were not reported for that engine, so the cause is suspected and not proved.</li>
+        <li>The scramjet's inlet recovery differs from the relation usually derived from kinetic-energy efficiency. It is unchanged until a source that settles it has been read.</li>
+        <li>No nozzle or plume flow field has been compared with a measurement.</li>
+      </ul>
+      <p>If you have measurements that would answer one of these, <a href="mailto:aineshdas120706@gmail.com">write to Ainesh Das</a>.</p>
+
+      <h2 id="sources">Sources</h2>
+      <p>A source marked "read" was opened and the values used were checked in it. "Record confirmed" means the publication was found in a catalogue but its text was not read.</p>
+      <div class="bar"><input type="search" id="sourceFind" aria-label="Search the sources" placeholder="Search title, author or use" /><select id="sourceState" class="sel" aria-label="How far it was checked"><option value="">Any state</option><option value="read">Read</option><option value="record">Record confirmed</option><option value="named">Not checked</option></select><span class="faint" id="sourceCount" role="status"></span></div>
+      <div class="scroll" style="margin-top:12px"><table id="sourceTable"><thead><tr><th scope="col">Source</th><th scope="col">Used for</th><th scope="col">Laboratory</th><th scope="col">Kind</th><th scope="col">Checked</th></tr></thead><tbody>
+<!--fill:sources-->
+      </tbody></table></div>
+
+      <h2>Cite DAS LABS</h2>
+      <p>Give the address, the date you used it and the solver version, which is printed on every report and export. The models are not peer reviewed. For example:</p>
+      <p class="eq">Das, A. DAS LABS engine simulators, solver version 0.2.0. https://daslabs.uk/, accessed [date].</p>
+    </main>

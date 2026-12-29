@@ -57,7 +57,9 @@ def _record(id: str, lab: str, kind: str, title: str, *, cases: list[dict[str, A
 
 # --------------------------------------------------------------------------- PropulsionLab
 def jet_tsfc(level: int) -> dict[str, Any]:
-    cases = [{**c, **{k: c[k] * TSFC for k in ("reference", "predicted") if k in c}} for c in validation.library(level)]
+    about = {c["icao_uid"]: c for c in validation.load_cases()["cases"]}
+    cases = [{**c, **{k: c[k] * TSFC for k in ("reference", "predicted") if k in c}, "manufacturer": about[c["id"]]["manufacturer"],
+              "bypass_ratio": about[c["id"]]["bypass_ratio"], "overall_pressure_ratio": about[c["id"]]["overall_pressure_ratio"]} for c in validation.library(level)]
     return _record(
         f"jet-tsfc-l{level}", "propulsion", "experimental",
         f"Take-off fuel consumption of 26 turbofans, {('constant', 'variable')[level]} gas properties",

@@ -1,0 +1,32 @@
+<!--
+/lab/ds/workspace.css?v=2
+/lab/ds/plot.js?v=2
+/lab/ds/workspace.js?v=2
+/lab/ds/validation.js?v=1
+-->
+    <main id="main">
+      <h1>How far off are the models?</h1>
+      <p class="lead">Every comparison DAS LABS makes with a real engine, and every check it makes on its own solvers. The errors are shown whether or not they flatter the model, and nothing is fitted per engine.</p>
+
+      <div id="vvMatrix" class="scroll" style="max-height:none"></div>
+      <p class="cap" style="margin-top:8px">Numbers are counts of records. A check that the program solves its equations, or does so finely enough, says nothing about whether the equations describe a real engine; only comparison with a measurement does.</p>
+
+      <div class="vv">
+        <nav class="vv-list" id="vvList" aria-label="Records"><p class="faint">Loading the records</p></nav>
+        <article id="vvRecord" aria-live="polite"><noscript><p>This page draws its tables with JavaScript. The same records are at <a href="/validation/benchmarks">/validation/benchmarks</a> as JSON.</p></noscript></article>
+      </div>
+
+      <h2 id="terms">What the statistics mean</h2>
+      <dl class="facts" id="vvTerms"></dl>
+
+      <h2>How the turbofan comparison is made</h2>
+      <p>The <a href="https://www.easa.europa.eu/en/domains/environment/icao-aircraft-engine-emissions-databank" target="_blank" rel="noopener">ICAO Aircraft Engine Emissions Databank</a> publishes each engine's certified thrust and fuel flow. Their ratio is a fuel consumption figure PropulsionLab had no hand in producing. The databank is read through the <a href="https://github.com/TUDelft-CNS-ATM/openap" target="_blank" rel="noopener">OpenAP</a> engine table, and each case keeps its ICAO engine UID so it can be looked up at the source.</p>
+      <p>Turbine temperature and component efficiencies are not published there. They come from one fixed assumption set applied identically to all 26 engines. Turbine inlet temperature follows each engine's published pressure ratio, because one value across five decades leaves three modern engines with no solution. The relation was set before any error was computed.</p>
+      <div class="facts">
+        <div><h3>Validated</h3><p id="vValidated"></p></div>
+        <div><h3>Not validated</h3><p id="vNotValidated"></p></div>
+      </div>
+
+      <h2>Compare your own measurements</h2>
+      <p>The <a href="/research/#compare">comparison tool</a> runs the same statistics on any pairs of measured and calculated values. They are sent to the calculation and not stored.</p>
+    </main>

@@ -155,7 +155,7 @@ This project draws a deliberate line between two very different claims:
   |---|---|---|
   | Rank correlation with certified TSFC | 0.85 | 0.58 to 0.97 |
   | Mean signed percentage error, constant gas properties | +13.0% | +10.9% to +15.0% |
-  | Mean signed percentage error, variable gas properties | +2.5% | −0.1% to +5.1% |
+  | Mean signed percentage error, variable gas properties | +2.6% | −0.1% to +5.1% |
 
   Until 28 December 2026 these cases were solved at Mach 0.05, although the databank certifies
   static engines, and the first figure read +19.2%. The old condition is kept as a sensitivity case.

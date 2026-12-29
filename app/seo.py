@@ -27,6 +27,10 @@ SITEMAP = [
     "/lab/sections/turbojet.html",
     "/lab/methodology.html",
     "/validation/",
+    "/research/",
+    "/learn/",
+    "/documentation/",
+    "/changelog/",
     "/inverse/",
     "/privacy",
 ]

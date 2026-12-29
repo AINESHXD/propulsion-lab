@@ -83,3 +83,16 @@ class ValidationReportOutput(BaseModel):
     primary_source: str
     intermediary_source: str
     source_note: str
+
+
+class CompareCase(BaseModel):
+    name: str = Field(default="", max_length=120)
+    reference: float = Field(description="The measured or published value.", allow_inf_nan=False)
+    predicted: float = Field(description="What the model gives at the same condition, in the same unit.", allow_inf_nan=False)
+
+
+class CompareInput(BaseModel):
+    """Pairs of values to compare. Nothing is stored."""
+
+    cases: list[CompareCase] = Field(min_length=1, max_length=5000)
+    near_zero: float = Field(default=0.0, ge=0, description="A percentage is not quoted for a reference no larger than this.")

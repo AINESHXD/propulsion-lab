@@ -71,6 +71,9 @@
      "name": "SPEY Mk511",
      "reference": 63.12426035502959,
      "predicted": 71.73138536537104,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 0.64,
+     "overall_pressure_ratio": 19.9,
      "percent": 13.635209287098846
     },
     {
@@ -78,6 +81,9 @@
      "name": "JT8D-9",
      "reference": 58.04651162790698,
      "predicted": 66.10179059248978,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.04,
+     "overall_pressure_ratio": 15.88,
      "percent": 13.87728347263863
     },
     {
@@ -85,6 +91,9 @@
      "name": "JT3D-7",
      "reference": 53.41221012778041,
      "predicted": 62.6869220210123,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.4,
+     "overall_pressure_ratio": 13.4,
      "percent": 17.364403890128457
     },
     {
@@ -92,6 +101,9 @@
      "name": "JT8D-219",
      "reference": 50.50145047658517,
      "predicted": 57.910562674358864,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.7,
+     "overall_pressure_ratio": 20.27,
      "percent": 14.671087915007323
     },
     {
@@ -99,6 +111,9 @@
      "name": "JT15D-5C",
      "reference": 54.570824524312904,
      "predicted": 56.225637251194954,
+     "manufacturer": "Pratt & Whitney Canada",
+     "bypass_ratio": 2.1,
+     "overall_pressure_ratio": 13.3,
      "percent": 3.032412908008714
     },
     {
@@ -106,6 +121,9 @@
      "name": "TFE731-3",
      "reference": 49.09090909090909,
      "predicted": 52.04267364544972,
+     "manufacturer": "Allied Signal",
+     "bypass_ratio": 2.64,
+     "overall_pressure_ratio": 14.3,
      "percent": 6.012853722212382
     },
     {
@@ -113,6 +131,9 @@
      "name": "TAY 651",
      "reference": 45.722627737226276,
      "predicted": 49.27222955217459,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 3.0,
+     "overall_pressure_ratio": 16.4,
      "percent": 7.763337302808422
     },
     {
@@ -120,6 +141,9 @@
      "name": "BR700-710C4-11",
      "reference": 39.10426057874073,
      "predicted": 43.66073926584964,
+     "manufacturer": "Rolls-Royce Deutschland",
+     "bypass_ratio": 4.05,
+     "overall_pressure_ratio": 24.95,
      "percent": 11.65212848849026
     },
     {
@@ -127,6 +151,9 @@
      "name": "RB211-524H",
      "reference": 37.170953101361576,
      "predicted": 44.03411370279863,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 4.2,
+     "overall_pressure_ratio": 34.0,
      "percent": 18.46377353500159
     },
     {
@@ -134,6 +161,9 @@
      "name": "PW4056",
      "reference": 33.846647932557204,
      "predicted": 41.54511099240412,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 4.7,
+     "overall_pressure_ratio": 29.3,
      "percent": 22.745127006925074
     },
     {
@@ -141,6 +171,9 @@
      "name": "AE3007A2",
      "reference": 39.72531375799195,
      "predicted": 41.30829645605503,
+     "manufacturer": "Rolls-Royce Corporation",
+     "bypass_ratio": 4.79,
+     "overall_pressure_ratio": 20.2,
      "percent": 3.9848211337150716
     },
     {
@@ -148,6 +181,9 @@
      "name": "V2527-A5",
      "reference": 34.23753399818676,
      "predicted": 41.00322956347513,
+     "manufacturer": "International Aero Engines",
+     "bypass_ratio": 4.8,
+     "overall_pressure_ratio": 27.1,
      "percent": 19.761048110669076
     },
     {
@@ -155,6 +191,9 @@
      "name": "JT9D-7R4H1",
      "reference": 36.303492573263746,
      "predicted": 40.9784960817222,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 4.8,
+     "overall_pressure_ratio": 26.7,
      "percent": 12.877558540748856
     },
     {
@@ -162,6 +201,9 @@
      "name": "Trent 772",
      "reference": 35.2806743677802,
      "predicted": 41.401762708494466,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 5.03,
+     "overall_pressure_ratio": 36.3302939575395,
      "percent": 17.349692006750026
     },
     {
@@ -169,6 +211,9 @@
      "name": "CFM56-3B-2",
      "reference": 38.673448626653105,
      "predicted": 39.98831100960259,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.1,
+     "overall_pressure_ratio": 24.1,
      "percent": 3.3999098338577016
     },
     {
@@ -176,6 +221,9 @@
      "name": "CF6-80C2A3",
      "reference": 34.54198764396309,
      "predicted": 40.41211803370305,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 5.1,
+     "overall_pressure_ratio": 31.09,
      "percent": 16.994188204354494
     },
     {
@@ -183,6 +231,9 @@
      "name": "CFM56-7B24",
      "reference": 36.8862052949373,
      "predicted": 39.680445864974594,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.2,
+     "overall_pressure_ratio": 25.78,
      "percent": 7.575299621348717
     },
     {
@@ -190,6 +241,9 @@
      "name": "V2500-A1",
      "reference": 36.03237410071942,
      "predicted": 39.633902352804974,
+     "manufacturer": "International Aero Engines",
+     "bypass_ratio": 5.3,
+     "overall_pressure_ratio": 29.8,
      "percent": 9.995256604570063
     },
     {
@@ -197,6 +251,9 @@
      "name": "CFM56-5B1/2P",
      "reference": 35.59550561797753,
      "predicted": 38.53967782398953,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.7,
+     "overall_pressure_ratio": 30.5,
      "percent": 8.271190856536233
     },
     {
@@ -204,6 +261,9 @@
      "name": "Trent 895",
      "reference": 35.12407698825808,
      "predicted": 40.310760161019985,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 5.7,
+     "overall_pressure_ratio": 41.52,
      "percent": 14.766745826504712
     },
     {
@@ -211,6 +271,9 @@
      "name": "PW2037",
      "reference": 33.99819657348963,
      "predicted": 38.27156246214574,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 5.71,
+     "overall_pressure_ratio": 26.7,
      "percent": 12.56938990695848
     },
     {
@@ -218,6 +281,9 @@
      "name": "CF34-3A",
      "reference": 35.72787125091441,
      "predicted": 39.91229583837805,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 6.25,
+     "overall_pressure_ratio": 19.7,
      "percent": 11.711933683584753
     },
     {
@@ -225,6 +291,9 @@
      "name": "GE90-85B",
      "reference": 28.376929080335337,
      "predicted": 33.454414032771595,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 8.41,
+     "overall_pressure_ratio": 38.16,
      "percent": 17.89300363708086
     },
     {
@@ -232,6 +301,9 @@
      "name": "GEnx-1B76/P2",
      "reference": 28.76288659793814,
      "predicted": 34.736489720443444,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 8.59,
+     "overall_pressure_ratio": 47.5,
      "percent": 20.7684409635489
     },
     {
@@ -239,6 +311,9 @@
      "name": "LEAP-1A35A/33/33B2/32/30",
      "reference": 26.71698113207547,
      "predicted": 30.342313889016616,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 10.5,
+     "overall_pressure_ratio": 38.5,
      "percent": 13.56939520606502
     },
     {
@@ -246,6 +321,9 @@
      "name": "PW1133GA-JM",
      "reference": 25.005431830526884,
      "predicted": 29.201621699293618,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 11.58,
+     "overall_pressure_ratio": 38.07,
      "percent": 16.781113388507784
     }
    ],
@@ -326,6 +404,9 @@
      "name": "SPEY Mk511",
      "reference": 63.12426035502959,
      "predicted": 63.928811380650885,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 0.64,
+     "overall_pressure_ratio": 19.9,
      "percent": 1.2745512123171971
     },
     {
@@ -333,6 +414,9 @@
      "name": "JT8D-9",
      "reference": 58.04651162790698,
      "predicted": 58.37547214422831,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.04,
+     "overall_pressure_ratio": 15.88,
      "percent": 0.5667188382138313
     },
     {
@@ -340,6 +424,9 @@
      "name": "JT3D-7",
      "reference": 53.41221012778041,
      "predicted": 55.098743473178345,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.4,
+     "overall_pressure_ratio": 13.4,
      "percent": 3.15758015136083
     },
     {
@@ -347,6 +434,9 @@
      "name": "JT8D-219",
      "reference": 50.50145047658517,
      "predicted": 51.62541999622435,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 1.7,
+     "overall_pressure_ratio": 20.27,
      "percent": 2.225618292211838
     },
     {
@@ -354,6 +444,9 @@
      "name": "JT15D-5C",
      "reference": 54.570824524312904,
      "predicted": 49.3287640824711,
+     "manufacturer": "Pratt & Whitney Canada",
+     "bypass_ratio": 2.1,
+     "overall_pressure_ratio": 13.3,
      "percent": -9.605976247447588
     },
     {
@@ -361,6 +454,9 @@
      "name": "TFE731-3",
      "reference": 49.09090909090909,
      "predicted": 45.69464192165385,
+     "manufacturer": "Allied Signal",
+     "bypass_ratio": 2.64,
+     "overall_pressure_ratio": 14.3,
      "percent": -6.918322011445872
     },
     {
@@ -368,6 +464,9 @@
      "name": "TAY 651",
      "reference": 45.722627737226276,
      "predicted": 43.426110430949045,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 3.0,
+     "overall_pressure_ratio": 16.4,
      "percent": -5.022715053639538
     },
     {
@@ -375,6 +474,9 @@
      "name": "BR700-710C4-11",
      "reference": 39.10426057874073,
      "predicted": 39.35590323111445,
+     "manufacturer": "Rolls-Royce Deutschland",
+     "bypass_ratio": 4.05,
+     "overall_pressure_ratio": 24.95,
      "percent": 0.6435172245924841
     },
     {
@@ -382,6 +484,9 @@
      "name": "RB211-524H",
      "reference": 37.170953101361576,
      "predicted": 40.870586028452585,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 4.2,
+     "overall_pressure_ratio": 34.0,
      "percent": 9.953021427786558
     },
     {
@@ -389,6 +494,9 @@
      "name": "PW4056",
      "reference": 33.846647932557204,
      "predicted": 37.95209472970302,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 4.7,
+     "overall_pressure_ratio": 29.3,
      "percent": 12.129552106094303
     },
     {
@@ -396,6 +504,9 @@
      "name": "AE3007A2",
      "reference": 39.72531375799195,
      "predicted": 36.59660617926787,
+     "manufacturer": "Rolls-Royce Corporation",
+     "bypass_ratio": 4.79,
+     "overall_pressure_ratio": 20.2,
      "percent": -7.875853662942161
     },
     {
@@ -403,6 +514,9 @@
      "name": "V2527-A5",
      "reference": 34.23753399818676,
      "predicted": 37.18671118898421,
+     "manufacturer": "International Aero Engines",
+     "bypass_ratio": 4.8,
+     "overall_pressure_ratio": 27.1,
      "percent": 8.613871521686228
     },
     {
@@ -410,6 +524,9 @@
      "name": "JT9D-7R4H1",
      "reference": 36.303492573263746,
      "predicted": 37.11439900924199,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 4.8,
+     "overall_pressure_ratio": 26.7,
      "percent": 2.233687115204587
     },
     {
@@ -417,6 +534,9 @@
      "name": "Trent 772",
      "reference": 35.2806743677802,
      "predicted": 38.71606405854041,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 5.03,
+     "overall_pressure_ratio": 36.3302939575395,
      "percent": 9.737312997331916
     },
     {
@@ -424,6 +544,9 @@
      "name": "CFM56-3B-2",
      "reference": 38.673448626653105,
      "predicted": 35.874201952061675,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.1,
+     "overall_pressure_ratio": 24.1,
      "percent": -7.238161513897768
     },
     {
@@ -431,6 +554,9 @@
      "name": "CF6-80C2A3",
      "reference": 34.54198764396309,
      "predicted": 37.119799356879525,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 5.1,
+     "overall_pressure_ratio": 31.09,
      "percent": 7.46283549020654
     },
     {
@@ -438,6 +564,9 @@
      "name": "CFM56-7B24",
      "reference": 36.8862052949373,
      "predicted": 35.7997279958759,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.2,
+     "overall_pressure_ratio": 25.78,
      "percent": -2.945484064771827
     },
     {
@@ -445,6 +574,9 @@
      "name": "V2500-A1",
      "reference": 36.03237410071942,
      "predicted": 36.254467298876975,
+     "manufacturer": "International Aero Engines",
+     "bypass_ratio": 5.3,
+     "overall_pressure_ratio": 29.8,
      "percent": 0.616371259736442
     },
     {
@@ -452,6 +584,9 @@
      "name": "CFM56-5B1/2P",
      "reference": 35.59550561797753,
      "predicted": 35.322474168775365,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 5.7,
+     "overall_pressure_ratio": 30.5,
      "percent": -0.7670391091853747
     },
     {
@@ -459,6 +594,9 @@
      "name": "Trent 895",
      "reference": 35.12407698825808,
      "predicted": 38.354730857060446,
+     "manufacturer": "Rolls-Royce plc",
+     "bypass_ratio": 5.7,
+     "overall_pressure_ratio": 41.52,
      "percent": 9.19783278542057
     },
     {
@@ -466,6 +604,9 @@
      "name": "PW2037",
      "reference": 33.99819657348963,
      "predicted": 34.59974600232915,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 5.71,
+     "overall_pressure_ratio": 26.7,
      "percent": 1.7693568761484895
     },
     {
@@ -473,6 +614,9 @@
      "name": "CF34-3A",
      "reference": 35.72787125091441,
      "predicted": 33.89987497300412,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 6.25,
+     "overall_pressure_ratio": 19.7,
      "percent": -5.116443308565464
     },
     {
@@ -480,6 +624,9 @@
      "name": "GE90-85B",
      "reference": 28.376929080335337,
      "predicted": 31.414027955781997,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 8.41,
+     "overall_pressure_ratio": 38.16,
      "percent": 10.702704534548491
     },
     {
@@ -487,6 +634,9 @@
      "name": "GEnx-1B76/P2",
      "reference": 28.76288659793814,
      "predicted": 33.688482923075576,
+     "manufacturer": "GE Aircraft Engines",
+     "bypass_ratio": 8.59,
+     "overall_pressure_ratio": 47.5,
      "percent": 17.1248331017323
     },
     {
@@ -494,6 +644,9 @@
      "name": "LEAP-1A35A/33/33B2/32/30",
      "reference": 26.71698113207547,
      "predicted": 28.37953418324173,
+     "manufacturer": "CFM International",
+     "bypass_ratio": 10.5,
+     "overall_pressure_ratio": 38.5,
      "percent": 6.222832748009305
     },
     {
@@ -501,6 +654,9 @@
      "name": "PW1133GA-JM",
      "reference": 25.005431830526884,
      "predicted": 27.05118148784828,
+     "manufacturer": "Pratt & Whitney",
+     "bypass_ratio": 11.58,
+     "overall_pressure_ratio": 38.07,
      "percent": 8.18122106903158
     }
    ],

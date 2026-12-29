@@ -6,7 +6,7 @@ import json
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Body, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, RedirectResponse
@@ -14,6 +14,9 @@ from fastapi.staticfiles import StaticFiles
 from app.model_status import status as model_status, sweep_status
 from app.piston_feasibility import FeasibilityReport, analyse as analyse_feasibility
 from app import benchmarks, seo
+from app.engine_core import accuracy
+from app.schemas_report import ReportInput
+from app.study_report import build as study_report_builder
 from app.version import APP_VERSION
 from app.schemas_rocket import (
     ThrustElectricInput,
@@ -136,6 +139,7 @@ from app.schemas_inverse import (
     run_inverse_solve,
 )
 from app.schemas_validation import (
+    CompareInput,
     ValidationCaseOutput,
     ValidationReportOutput,
     ValidationSummaryOutput,
@@ -272,7 +276,8 @@ async def cache_control(request, call_next):
                                           "/m", "/m/",
                                           "/privacy", "/privacy/",
                                           "/inverse", "/inverse/",
-                                          "/validation", "/validation/"):
+                                          "/validation", "/validation/", "/research", "/research/", "/learn", "/learn/",
+                                          "/documentation", "/documentation/", "/changelog", "/changelog/"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     elif request.url.query.startswith("v=") and path.rsplit(".", 1)[-1] in (
         "css", "js", "png", "jpg", "jpeg", "svg", "webp", "mp4", "woff", "woff2", "ico"
@@ -320,6 +325,34 @@ def validation_page() -> FileResponse:
     return FileResponse(STATIC_PATH / "validation.html")
 
 
+@app.get("/research/", include_in_schema=False)
+@app.get("/research", include_in_schema=False)
+def research_page() -> FileResponse:
+    """Studies saved in this browser, the datasets and the sources."""
+
+    return FileResponse(STATIC_PATH / "research.html")
+
+
+@app.get("/learn/", include_in_schema=False)
+@app.get("/learn", include_in_schema=False)
+def learn_page() -> FileResponse:
+    """Guided exercises that run on the site's own solvers."""
+
+    return FileResponse(STATIC_PATH / "learn.html")
+
+
+@app.get("/documentation/", include_in_schema=False)
+@app.get("/documentation", include_in_schema=False)
+def documentation_page() -> FileResponse:
+    return FileResponse(STATIC_PATH / "documentation.html")
+
+
+@app.get("/changelog/", include_in_schema=False)
+@app.get("/changelog", include_in_schema=False)
+def changelog_page() -> FileResponse:
+    return FileResponse(STATIC_PATH / "changelog.html")
+
+
 @app.get("/validation/benchmarks", tags=["validation"])
 def validation_benchmarks() -> dict[str, Any]:
     """Every comparison and check for the three labs, with its cases, statistics, assumptions and sources.
@@ -338,6 +371,17 @@ def validation_benchmark_csv(benchmark_id: str) -> Response:
     if rec is None:
         raise HTTPException(status_code=404, detail=f"There is no benchmark called {benchmark_id!r}. The list is at /validation/benchmarks.")
     return Response(benchmarks.as_csv(rec), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="daslabs-{benchmark_id}.csv"'})
+
+
+@app.post("/validation/compare", tags=["validation"])
+def validation_compare(body: CompareInput) -> dict[str, Any]:
+    """Statistics for your own reference and predicted values: the same calculation the validation page uses.
+
+    Signed and absolute percentage errors are different numbers with different names; both are returned."""
+
+    cases = [{"id": str(i), **c.model_dump()} for i, c in enumerate(body.cases)]
+    return {"statistics": accuracy.agreement(cases, near_zero=body.near_zero), "names": accuracy.NAMES,
+            "cases": [{**c, "percent": accuracy.percentage_error(c["reference"], c["predicted"], body.near_zero)} for c in cases]}
 
 
 @app.get("/references", tags=["validation"])
@@ -2283,6 +2327,39 @@ def advanced_engine_pdf_report(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.post("/report/{lab}", tags=["reports"])
+def study_report(lab: Literal["propulsion", "piston", "thrust"], body: ReportInput) -> Response:
+    """Solve an engine and return an A4 engineering report of it, with the recorded study if one is sent. Nothing is stored."""
+
+    routes: dict[str, dict[str, tuple[Any, type[BaseModel], str]]] = {
+        "propulsion": {
+            "/simulate/turbojet": (simulate_turbojet, TurbojetInput, "propulsion"),
+            "/simulate/turbofan": (simulate_turbofan, TurbofanInput, "propulsion"),
+            "/simulate/turboprop": (simulate_turboprop, TurbopropInput, "propulsion"),
+            "/simulate/ramjet": (simulate_ramjet, RamjetInput, "propulsion"),
+            "/simulate/scramjet": (simulate_scramjet, ScramjetInput, "propulsion"),
+        },
+        "piston": {"/piston/simulate": (piston_simulate, PistonSimulateInput, "piston")},
+        "thrust": {
+            "/thrust/simulate": (thrust_simulate, ThrustSimulateInput, "liquid"),
+            "/thrust/solid": (thrust_solid, ThrustSolidInput, "solid"),
+            "/thrust/hybrid": (thrust_hybrid, ThrustHybridInput, "hybrid"),
+            "/thrust/electric": (thrust_electric, ThrustElectricInput, "electric"),
+        },
+    }
+    if body.route not in routes[lab]:
+        raise HTTPException(status_code=400, detail=f"{body.route} is not a solver of this laboratory.")
+    solve, schema, family = routes[lab][body.route]
+    try:
+        inputs = schema.model_validate({**body.input, **({"include_trace": True} if lab == "piston" else {})})
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=[{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]) from exc
+    out = solve(inputs)  # a solver that fails raises its own error, and no report is written
+    defaults = {k: f.default for k, f in schema.model_fields.items() if not f.is_required()}
+    pdf = study_report_builder(lab, family, body.engine, inputs.model_dump(mode="json"), defaults, body.route, out if isinstance(out, dict) else out.model_dump(), body.study.model_dump(), APP_VERSION)
+    return Response(content=pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="daslabs-{lab}-report.pdf"'})
 
 
 # ---------------------------------------------------------------------------

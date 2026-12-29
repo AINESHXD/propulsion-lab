@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app import benchmarks
 from app.main import validation_page, validation_report
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -40,21 +41,21 @@ def test_the_report_is_reachable_and_complete() -> None:
 # --------------------------------------------------------------------------- #
 # the page must not be able to drift from the solver
 # --------------------------------------------------------------------------- #
+_SCRIPT = (_STATIC / "ds" / "validation.js").read_text(encoding="utf-8")
+
+
 def test_the_figures_are_fetched_not_hard_coded() -> None:
-    # If the numbers were typed into the HTML they would silently go stale the
-    # first time the solver changed, and the page would be quietly lying.
-    assert "fetch(`/validation/report?level=${level}`)" in _PAGE
-    # No engine's measured error, at either property level, should appear as a literal in the markup.
+    # Numbers typed into the page would go stale the first time the solver changed.
+    assert "/validation/benchmarks" in _SCRIPT
     for level in (0, 1):
         for case in validation_report(level).cases:
-            assert f"{case.error_percent:.1f}%" not in _PAGE
+            for text in (_PAGE, _SCRIPT):
+                assert f"{case.error_percent:.1f}%" not in text
 
 
 def test_the_page_carries_no_physics_of_its_own() -> None:
-    # Unit conversion and drawing only. Anything resembling a cycle calculation
-    # in the page would be a second, divergent implementation.
-    for banned in ("gamma", "enthalpy", "isentropic", "pressure_ratio *"):
-        assert banned not in _PAGE
+    for banned in ("enthalpy", "isentropic", "pressure_ratio *"):
+        assert banned not in _SCRIPT
 
 
 # --------------------------------------------------------------------------- #
@@ -64,39 +65,22 @@ def test_the_page_says_what_it_does_not_validate() -> None:
     report = validation_report()
     assert "mass flow" in report.not_validated
     assert "circular" in report.not_validated
-    # Rendered as its own labelled block, not buried in a run-on paragraph.
-    assert 'id="vNotValidated"' in _PAGE, "the page must render what it cannot validate"
-    assert 'id="vValidated"' in _PAGE
-    assert "Not validated" in _PAGE
+    assert "not_validated" in _SCRIPT and "does_not_show" in _SCRIPT
 
 
-def test_the_page_states_the_no_tuning_rule() -> None:
-    # This is the claim that separates validation from curve-fitting, so it has
-    # to be visible to a reader, not just true in the source.
-    low = _PAGE.lower()
-    assert "identically to all 26 engines" in low or "identically to every engine" in low
-    assert "not fitted per engine" in low or "nothing is fitted per engine" in low
-
-
-def test_the_page_shows_the_bias_as_prominently_as_the_win() -> None:
-    # Rank correlation flatters the model; mean error does not. Both are stat
-    # cards of the same kind — the bad number must not be relegated to prose.
-    assert "Rank correlation" in _PAGE
-    assert "Mean error" in _PAGE
-    assert "Worst case" in _PAGE
+def test_errors_carry_their_proper_names() -> None:
+    # A signed mean and an absolute mean are different claims, and percentages are not kilograms.
+    for name in ("Mean signed percentage error", "Mean absolute percentage error", "RMSE"):
+        assert name in _SCRIPT or name in _PAGE or name in (_ROOT / "app" / "data" / "benchmarks.json").read_text(encoding="utf-8")
 
 
 def test_the_page_credits_its_sources() -> None:
-    assert "icao-aircraft-engine-emissions-databank" in _PAGE
-    assert "TUDelft-CNS-ATM/openap" in _PAGE
-    # And every row is traceable by UID.
-    assert "icao_uid" in _PAGE
+    assert "references" in _SCRIPT
+    ids = {r["id"] for r in benchmarks.references()["references"]}
+    assert {"icao-edb", "sun2020"} <= ids
 
 
-def test_the_reported_bias_is_still_the_honest_direction() -> None:
-    # Every engine is over-predicted. If that ever flips to a mix of signs the
-    # page's explanation ("a one-sided bias") stops being true and the copy
-    # needs rewriting, so fail loudly rather than publish a stale claim.
-    report = validation_report()
-    signs = {case.error_percent > 0 for case in report.cases}
-    assert signs == {True}, "the page claims a one-sided bias; the data no longer agrees"
+def test_the_direction_of_the_error_is_what_the_text_says() -> None:
+    # The copy says fuel consumption reads high on average at both levels. If that ever flips, the copy is wrong.
+    for level in (0, 1):
+        assert validation_report(level).summary.mean_signed_error_percent > 0

@@ -1,422 +1,61 @@
 <!doctype html>
 <html lang="en">
+  <!-- Written by scripts/build_pages.py. Edit scripts/pages/validation.html, not this file. -->
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#08090b" />
-    <title>Jet engine model validated against 26 certified engines | PropulsionLab</title>
-    <meta name="description" content="PropulsionLab checked against 26 certified engines from the ICAO Aircraft Engine Emissions Databank: bypass ratio 0.6 to 11.6, 1968 to 2016. Every error shown, including the ones that do not flatter the model. A DAS LABS project." />
+    <meta name="theme-color" content="#07090c" />
+    <title>Validation and verification: how far off the engine models are | DAS LABS</title>
+    <meta name="description" content="Every comparison DAS LABS makes with measured and published engine data, for jet, piston and rocket models: errors, intervals, assumptions, sources and downloads." />
     <link rel="canonical" href="https://daslabs.uk/validation/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DAS LABS" />
-    <meta property="og:title" content="Jet engine model validated against 26 certified engines | PropulsionLab" />
-    <meta property="og:description" content="PropulsionLab checked against 26 certified engines from the ICAO Aircraft Engine Emissions Databank: bypass ratio 0.6 to 11.6, 1968 to 2016. Every error shown, including the ones that do not flatter the model. A DAS LABS project." />
+    <meta property="og:title" content="Validation and verification: how far off the engine models are | DAS LABS" />
+    <meta property="og:description" content="Every comparison DAS LABS makes with measured and published engine data, for jet, piston and rocket models: errors, intervals, assumptions, sources and downloads." />
     <meta property="og:url" content="https://daslabs.uk/validation/" />
-    <meta property="og:image" content="https://daslabs.uk/lab/assets/og/propulsionlab.jpg" />
+    <meta property="og:image" content="https://daslabs.uk/lab/assets/og/daslabs.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="/lab/styles.css?v=20270102" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Validation and verification: how far off the engine models are | DAS LABS","url":"https://daslabs.uk/validation/","description":"Every comparison DAS LABS makes with measured and published engine data, for jet, piston and rocket models: errors, intervals, assumptions, sources and downloads.","isPartOf":{"@type":"WebSite","name":"DAS LABS","url":"https://daslabs.uk/"},"author":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]}}</script>
+    <link rel="stylesheet" href="/lab/ds/page.css?v=1" />
+    <link rel="stylesheet" href="/lab/ds/workspace.css?v=2" />
     <script src="/lab/launch.js?v=20260606-launch" defer></script>
+    <script src="/lab/ds/plot.js?v=2" defer></script>
+    <script src="/lab/ds/workspace.js?v=2" defer></script>
+    <script src="/lab/ds/validation.js?v=1" defer></script>
     <link rel="icon" href="/lab/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
-    <style>
-      .v-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; margin-bottom: 20px; }
-      .v-lvl { border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; background: transparent;
-               color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
-      .v-lvl:hover { border-color: var(--line-strong); }
-      .v-lvl[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); }
-      .v-lvl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-      .v-stat { border: 1px solid var(--line); border-radius: 8px; padding: 15px 17px; background: var(--surface);
-                display: flex; flex-direction: column; }
-      .v-stat .k { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
-                   color: var(--text-3); display: block; margin-bottom: 9px; }
-      .v-stat .v { font-size: 25px; letter-spacing: -.02em; font-feature-settings: "tnum"; display: block; }
-      .v-stat .s { font-size: 12px; color: var(--text-2); display: block; margin-top: 5px; line-height: 1.45; }
-      /* margin-top:auto drops the interval to the card floor so the four cards
-         line their intervals up regardless of how long each caption runs. */
-      .v-stat .ci { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2); display: block;
-                    margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line);
-                    font-feature-settings: "tnum"; letter-spacing: -.01em; }
-      .v-stat .s { margin-bottom: 10px; }
-      .v-stat.good .v { color: var(--ok); }
-      .v-stat.warn .v { color: var(--warn); }
-
-      .v-plot-wrap { position: relative; }
-      #vPlot { width: 100%; height: auto; display: block; }
-      .v-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-top: 10px; }
-      .v-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px;
-                    vertical-align: -1px; }
-
-      .v-table-wrap { overflow-x: auto; }
-      #vTable { width: 100%; border-collapse: collapse; font-size: 13px; }
-      #vTable th, #vTable td { padding: 9px 11px; text-align: right; border-bottom: 1px solid var(--line);
-                               white-space: nowrap; font-feature-settings: "tnum"; }
-      #vTable th { position: sticky; top: 0; background: var(--surface); color: var(--text-3);
-                   font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; }
-      #vTable td.eng, #vTable th.eng { text-align: left; white-space: normal; }
-      #vTable td.eng b { font-weight: 550; }
-      #vTable td.eng span { display: block; color: var(--text-3); font-size: 11px; }
-      #vTable td.err { font-weight: 600; }
-      #vTable tbody tr:hover { background: var(--surface-2, rgba(255,255,255,.02)); }
-      .uid { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); }
-
-      .v-assume { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); gap: 7px 22px;
-                  font-size: 12.5px; }
-      .v-assume div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0;
-                      border-bottom: 1px solid var(--line); }
-      .v-assume b { font-family: var(--font-mono); font-weight: 500; font-feature-settings: "tnum"; }
-      .v-loading { color: var(--text-3); font-size: 13px; padding: 20px 0; }
-
-      /* Two columns, and no 64ch cap: .section-sub's measure is right for a hero
-         paragraph and leaves half a full-width panel empty. */
-      .v-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 18px 26px; }
-      .v-scope-col { border-left: 2px solid var(--line-strong); padding-left: 15px; }
-      .v-scope-col.ok { border-left-color: var(--ok); }
-      .v-scope-col.warn { border-left-color: var(--warn); }
-      .v-scope-k { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em;
-                   text-transform: uppercase; color: var(--text-3); display: block; margin-bottom: 8px; }
-      .v-scope-col p { margin: 0; max-width: none; color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
-      .v-scope-col code { font-size: 12px; }
-      @media (max-width: 640px) {
-        .v-stat .v { font-size: 21px; }
-        #vTable th, #vTable td { padding: 7px 8px; }
-      }
-    </style>
   </head>
   <body>
-    <header class="mission-bar" role="banner">
-      <div class="mission-bar-left">
-        <a class="brand" href="/" aria-label="DAS LABS home">
-          <img class="brand-mark-img" src="/lab/assets/das_labs_logo_dark.png?v=20260529-2" alt="DAS LABS" onerror="this.outerHTML='&lt;span class=&quot;brand-mark&quot;&gt;DAS&amp;nbsp;LABS&lt;/span&gt;'" />
-          <span class="brand-dot"></span>
-          <img class="brand-product-img" src="/lab/assets/propulsionlab_wordmark.png" alt="PropulsionLab"
-               onerror="this.outerHTML='&lt;span class=&quot;brand-product&quot;&gt;PropulsionLab&lt;/span&gt;'" />
-        </a>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site"><a href="/" aria-label="DAS LABS home"><img src="/lab/assets/das_labs_logo_dark.png?v=1" width="822" height="116" alt="DAS LABS" /></a><nav aria-label="Site"><details><summary>Laboratories</summary><div><a href="/lab/">PropulsionLab<small>Jet engines</small></a><a href="/piston/">PistonLab<small>Petrol and diesel engines</small></a><a href="/thrust/">ThrustLab<small>Rockets, in development</small></a></div></details><a href="/research/">Research</a><a href="/validation/" aria-current="page">Validation</a><a href="/lab/methodology.html">Methodology</a><a href="/lab/case-studies/">Case studies</a><a href="/learn/">Exercises</a><a href="/documentation/">Documentation</a><a href="/docs">API</a><a href="/changelog/">Changelog</a></nav></header>
+    <main id="main">
+      <h1>How far off are the models?</h1>
+      <p class="lead">Every comparison DAS LABS makes with a real engine, and every check it makes on its own solvers. The errors are shown whether or not they flatter the model, and nothing is fitted per engine.</p>
+
+      <div id="vvMatrix" class="scroll" style="max-height:none"></div>
+      <p class="cap" style="margin-top:8px">Numbers are counts of records. A check that the program solves its equations, or does so finely enough, says nothing about whether the equations describe a real engine; only comparison with a measurement does.</p>
+
+      <div class="vv">
+        <nav class="vv-list" id="vvList" aria-label="Records"><p class="faint">Loading the records</p></nav>
+        <article id="vvRecord" aria-live="polite"><noscript><p>This page draws its tables with JavaScript. The same records are at <a href="/validation/benchmarks">/validation/benchmarks</a> as JSON.</p></noscript></article>
       </div>
-      <div class="mission-bar-right">
-        <a class="mission-link" href="/lab/">Console</a>
-        <a class="mission-link" href="/lab/methodology.html">Methodology</a>
-        <a class="mission-link" href="/docs" target="_blank" rel="noopener">API</a>
+
+      <h2 id="terms">What the statistics mean</h2>
+      <dl class="facts" id="vvTerms"></dl>
+
+      <h2>How the turbofan comparison is made</h2>
+      <p>The <a href="https://www.easa.europa.eu/en/domains/environment/icao-aircraft-engine-emissions-databank" target="_blank" rel="noopener">ICAO Aircraft Engine Emissions Databank</a> publishes each engine's certified thrust and fuel flow. Their ratio is a fuel consumption figure PropulsionLab had no hand in producing. The databank is read through the <a href="https://github.com/TUDelft-CNS-ATM/openap" target="_blank" rel="noopener">OpenAP</a> engine table, and each case keeps its ICAO engine UID so it can be looked up at the source.</p>
+      <p>Turbine temperature and component efficiencies are not published there. They come from one fixed assumption set applied identically to all 26 engines. Turbine inlet temperature follows each engine's published pressure ratio, because one value across five decades leaves three modern engines with no solution. The relation was set before any error was computed.</p>
+      <div class="facts">
+        <div><h3>Validated</h3><p id="vValidated"></p></div>
+        <div><h3>Not validated</h3><p id="vNotValidated"></p></div>
       </div>
-    </header>
 
-    <main class="app-shell" role="main">
-      <section class="section">
-        <div class="section-header">
-          <p class="eyebrow"><span class="num">01</span> Validation <span class="rule"></span> Certified engine data</p>
-          <h1 class="section-title">How wrong is it?</h1>
-          <p class="section-sub">
-            Every simulator should be able to answer that. This one is checked against
-            26 real engines whose fuel consumption is a matter of public certification
-            record, from a 1968 Spey to a geared turbofan of 2016. The numbers below
-            are computed live by the same solver the console runs, and every error is
-            shown, including the ones that do not flatter the model.
-          </p>
-        </div>
-
-        <div class="concept-strip" role="note">
-          <div>
-            <span class="concept-eyebrow">CONCEPT · WHAT MAKES THIS VALIDATION AND NOT CURVE-FITTING</span>
-            <div class="concept-body">
-              The ICAO Aircraft Engine Emissions Databank publishes each engine's
-              certified thrust and fuel flow. Their ratio is a fuel consumption figure
-              <b>PropulsionLab had no hand in producing</b>. What the databank does not
-              publish (turbine temperature, component efficiencies) is supplied by
-              <b>one fixed assumption set applied identically to all 26 engines</b>.
-              Nothing is fitted per engine. A model that agrees only after being tuned
-              engine by engine has demonstrated nothing at all, so the disagreement
-              that costs is reported here rather than removed.
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="v-level" role="group" aria-label="Property model" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-          <span style="font-size:13px;opacity:.8">Property model:</span>
-          <button type="button" class="v-lvl" data-level="0" aria-pressed="true">Level 0, constant cp (the console)</button>
-          <button type="button" class="v-lvl" data-level="1" aria-pressed="false">Level 1, variable properties</button>
-          <span id="vLevelNote" style="font-size:12px;opacity:.75;flex-basis:100%"></span>
-        </div>
-        <div class="v-stats" id="vStats"></div>
-
-        <div class="panel">
-          <div class="panel-heading">
-            <h2>Predicted against certified</h2>
-            <span class="case-label">Sea-level static takeoff</span>
-          </div>
-          <div class="v-plot-wrap">
-            <canvas id="vPlot" width="900" height="470"></canvas>
-          </div>
-          <div class="v-legend">
-            <span><i style="background:var(--accent)"></i>One engine</span>
-            <span><i style="background:var(--text-3)"></i>Perfect agreement (1:1)</span>
-          </div>
-          <p class="section-sub" style="margin-top:14px;font-size:13px" id="vPlotNote"></p>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="panel">
-          <div class="panel-heading">
-            <h2>Every case</h2>
-            <span class="case-label">Sorted by bypass ratio</span>
-          </div>
-          <div class="v-table-wrap">
-            <table id="vTable">
-              <thead>
-                <tr>
-                  <th class="eng">Engine</th>
-                  <th>BPR</th><th>OPR</th><th>T<sub>t4</sub> assumed</th>
-                  <th>Certified TSFC</th><th>PropulsionLab</th><th>Error</th>
-                </tr>
-              </thead>
-              <tbody id="vBody">
-                <tr><td class="eng v-loading" colspan="7">Running 26 engines through the solver…</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="section-sub" style="margin-top:14px;font-size:12.5px">
-            TSFC in lb of fuel per lbf of thrust per hour. Error is signed: positive
-            means PropulsionLab predicts <em>more</em> fuel burn than the engine was
-            certified at. Turbine temperature is assumed, not published (see below).
-          </p>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="panel">
-          <div class="panel-heading"><h2>The shared assumption set</h2></div>
-          <p class="section-sub" style="margin-bottom:16px;font-size:13px">
-            Applied identically to every engine on this page. Turbine inlet temperature
-            is the one exception to being a single constant: it is tied to each engine's
-            <em>published</em> pressure ratio, because a single value across five decades
-            is knowingly unphysical. Held at 1500&nbsp;K, three of the modern engines
-            have no solution at all, since a bypass-11 fan cannot be driven by a turbine
-            that cold. The relation is anchored to historical practice and was fixed
-            before any error was computed.
-          </p>
-          <div class="v-assume" id="vAssume"></div>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="panel">
-          <div class="panel-heading"><h2>What is and is not validated</h2></div>
-          <div class="v-scope">
-            <div class="v-scope-col ok">
-              <span class="v-scope-k">Validated</span>
-              <p id="vValidated"></p>
-            </div>
-            <div class="v-scope-col warn">
-              <span class="v-scope-k">Not validated</span>
-              <p id="vNotValidated"></p>
-            </div>
-          </div>
-          <div class="v-scope" style="margin-top:20px">
-            <div class="v-scope-col">
-              <span class="v-scope-k">Where the numbers come from</span>
-              <p id="vSource"></p>
-            </div>
-            <div class="v-scope-col">
-              <span class="v-scope-k">Check it yourself</span>
-              <p>
-                Reference data:
-                <a href="https://www.easa.europa.eu/en/domains/environment/icao-aircraft-engine-emissions-databank"
-                   target="_blank" rel="noopener">ICAO Aircraft Engine Emissions Databank</a>,
-                read in machine-readable form via the
-                <a href="https://github.com/TUDelft-CNS-ATM/openap" target="_blank" rel="noopener">OpenAP</a>
-                engine table (TU&nbsp;Delft). Every row above keeps its ICAO engine UID, so
-                any figure can be looked up against the primary source without going
-                through this site at all. The report itself is served live at
-                <a href="/validation/report" target="_blank" rel="noopener"><code>/validation/report</code></a>,
-                and <code>scripts/build_validation_set.py</code> in the repository
-                regenerates the case file from scratch.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <h2>Compare your own measurements</h2>
+      <p>The <a href="/research/#compare">comparison tool</a> runs the same statistics on any pairs of measured and calculated values. They are sent to the calculation and not stored.</p>
     </main>
-
-    <script>
-      const $ = (s) => document.querySelector(s);
-      // kg/(N s) -> lb/(lbf h)
-      const LB = 3600 * 2.20462 / 0.224809;
-      const f3 = (x) => x.toFixed(3);
-
-      const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-
-      let plotCases = null;
-      async function boot(level = 0) {
-        let r;
-        try {
-          const res = await fetch(`/validation/report?level=${level}`);
-          if (!res.ok) throw new Error(res.statusText);
-          r = await res.json();
-        } catch (e) {
-          $("#vBody").innerHTML = `<tr><td class="eng v-loading" colspan="7">Could not load the report.</td></tr>`;
-          return;
-        }
-        document.querySelectorAll(".v-lvl").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.level === level)));
-        $("#vLevelNote").textContent = level === 1
-          ? "Same 26 engines, same fixed assumptions; only the gas properties change (NASA polynomials, frozen products). The console still runs Level 0."
-          : "The solver the console runs. Switch to Level 1 to see how much of the bias is the constant-property model.";
-        renderStats(r.summary);
-        renderTable(r.cases);
-        renderAssumptions(r);
-        $("#vValidated").textContent = r.validated_quantity;
-        $("#vNotValidated").textContent = r.not_validated;
-        $("#vSource").textContent = r.source_note;
-        plotCases = r.cases;
-        drawPlot(r.cases);
-      }
-      addEventListener("resize", () => plotCases && drawPlot(plotCases));
-      document.querySelectorAll(".v-lvl").forEach((b) => b.addEventListener("click", () => boot(+b.dataset.level)));
-
-      // Said from the data, not fixed text: the split of over- and under-predictions changes with the model.
-      function biasNote(s) {
-        const over = s.over_count, under = s.count - s.over_count;
-        const lo = s.mean_signed_error_percent_interval ? s.mean_signed_error_percent_interval[0] : null;
-        const split = under === 0 ? "Every engine over-predicted, none under, a one-sided bias." : `${over} engines over-predicted, ${under} under.`;
-        return split + (lo !== null && lo > 0 ? " The interval clears zero, so the bias is the model, not the sample" : "");
-      }
-
-      function renderStats(s) {
-        // The rank correlation is the headline the model earns; the bias is the
-        // headline it does not. Both are shown at the same size on purpose.
-        // Each interval comes from resampling the 26 engines with replacement.
-        // It says how far a figure would move if certification had happened to
-        // cover a different 26, and nothing at all about the assumptions being
-        // right: every resample is solved with the same fixed set.
-        const pc = Math.round((s.confidence_level || 0.95) * 100);
-        const band = (pair, digits, sign, unit) => {
-          if (!pair) return "";
-          const fmt = (n) => (sign && n > 0 ? "+" : "") + n.toFixed(digits) + (unit || "");
-          return `${pc}% CI ${fmt(pair[0])} to ${fmt(pair[1])}`;
-        };
-        const cards = [
-          { k: "Engines checked", v: s.count, s: "Bypass ratio 0.64 to 11.6, 1968 to 2016" },
-          { k: "Rank correlation", v: s.rank_correlation.toFixed(2), cls: "good",
-            s: "Orders real engines broadly the way certification does, though 26 engines pin this down far less tightly than the headline figure suggests",
-            ci: band(s.rank_correlation_interval, 2, false, "") },
-          { k: "Mean error", v: (s.mean_signed_error_percent > 0 ? "+" : "") +
-              s.mean_signed_error_percent.toFixed(1) + "%", cls: "warn",
-            s: biasNote(s),
-            ci: band(s.mean_signed_error_percent_interval, 1, true, "%") },
-          { k: "Worst case", v: s.worst_absolute_error_percent.toFixed(1) + "%", cls: "warn",
-            s: "The largest single disagreement in the set. No interval: one extreme of 26 resamples too coarsely to quote a range" },
-        ];
-        $("#vStats").innerHTML = cards.map((c) =>
-          `<div class="v-stat ${c.cls || ""}"><span class="k">${c.k}</span>
-           <span class="v">${c.v}</span><span class="s">${c.s}</span>${
-             c.ci ? `<span class="ci">${c.ci}</span>` : ""}</div>`).join("");
-      }
-
-      function renderTable(cases) {
-        $("#vBody").innerHTML = cases.map((c) => {
-          const err = c.error_percent;
-          const col = Math.abs(err) < 15 ? "var(--ok)" : Math.abs(err) < 25 ? "var(--warn)" : "var(--err)";
-          return `<tr>
-            <td class="eng"><b>${c.name}</b><span>${c.manufacturer} · <span class="uid">${c.icao_uid}</span></span></td>
-            <td>${c.bypass_ratio.toFixed(2)}</td>
-            <td>${c.overall_pressure_ratio.toFixed(1)}</td>
-            <td>${Math.round(c.turbine_inlet_temperature_K)} K</td>
-            <td>${f3(c.reference_tsfc_kg_per_N_s * LB)}</td>
-            <td>${f3(c.predicted_tsfc_kg_per_N_s * LB)}</td>
-            <td class="err" style="color:${col}">${err > 0 ? "+" : ""}${err.toFixed(1)}%</td>
-          </tr>`;
-        }).join("");
-      }
-
-      function renderAssumptions(r) {
-        const nice = (k) => k.replace(/_/g, " ").replace(/\b\w/, (m) => m.toUpperCase());
-        const rows = Object.entries(r.assumptions).map(([k, v]) => {
-          const val = v >= 1e6 ? (v / 1e6).toFixed(0) + " MJ/kg" : v.toFixed(2);
-          return `<div><span>${nice(k)}</span><b>${val}</b></div>`;
-        });
-        rows.push(`<div><span>Turbine inlet temperature</span><b>1000 + 16 × OPR</b></div>`);
-        $("#vAssume").innerHTML = rows.join("");
-      }
-
-      /* Predicted vs certified, with the 1:1 line. This is the whole story in one
-         picture: points that track the diagonal's *slope* but sit above it mean the
-         model has the physics of the ranking right and a systematic offset on top. */
-      function drawPlot(cases) {
-        const cv = $("#vPlot");
-        const wrapW = cv.parentElement.clientWidth || 900;
-        const dpr = window.devicePixelRatio || 1;
-        const W = wrapW, H = Math.max(320, Math.min(470, wrapW * 0.52));
-        cv.width = W * dpr; cv.height = H * dpr;
-        cv.style.width = W + "px"; cv.style.height = H + "px";
-        const ctx = cv.getContext("2d");
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-
-        const padL = 62, padR = 16, padT = 14, padB = 44;
-        const pw = W - padL - padR, ph = H - padT - padB;
-
-        const ref = cases.map((c) => c.reference_tsfc_kg_per_N_s * LB);
-        const pred = cases.map((c) => c.predicted_tsfc_kg_per_N_s * LB);
-        const lo = Math.min(...ref, ...pred) * 0.92;
-        const hi = Math.max(...ref, ...pred) * 1.05;
-        const X = (v) => padL + ((v - lo) / (hi - lo)) * pw;
-        const Y = (v) => padT + ph - ((v - lo) / (hi - lo)) * ph;
-
-        // grid
-        ctx.strokeStyle = cssVar("--line") || "rgba(255,255,255,.09)";
-        ctx.fillStyle = cssVar("--text-3") || "#8b9099";
-        ctx.lineWidth = 1;
-        ctx.font = "500 10px ui-monospace, monospace";
-        const ticks = 5;
-        for (let i = 0; i <= ticks; i++) {
-          const v = lo + ((hi - lo) * i) / ticks;
-          ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(padL + pw, Y(v)); ctx.stroke();
-          ctx.textAlign = "right"; ctx.textBaseline = "middle";
-          ctx.fillText(v.toFixed(2), padL - 8, Y(v));
-          ctx.beginPath(); ctx.moveTo(X(v), padT); ctx.lineTo(X(v), padT + ph); ctx.stroke();
-          ctx.textAlign = "center"; ctx.textBaseline = "top";
-          ctx.fillText(v.toFixed(2), X(v), padT + ph + 7);
-        }
-
-        // 1:1 line, perfect agreement
-        ctx.save();
-        ctx.strokeStyle = cssVar("--text-3") || "#8b9099";
-        ctx.setLineDash([5, 5]); ctx.lineWidth = 1.4; ctx.globalAlpha = 0.85;
-        ctx.beginPath(); ctx.moveTo(X(lo), Y(lo)); ctx.lineTo(X(hi), Y(hi)); ctx.stroke();
-        ctx.restore();
-
-        // points
-        const accent = cssVar("--accent") || "#8cb8e8";
-        cases.forEach((c, i) => {
-          ctx.beginPath();
-          ctx.arc(X(ref[i]), Y(pred[i]), 4.6, 0, Math.PI * 2);
-          ctx.fillStyle = accent; ctx.globalAlpha = 0.85; ctx.fill();
-          ctx.globalAlpha = 1; ctx.lineWidth = 1.2;
-          ctx.strokeStyle = cssVar("--bg") || "#08090b"; ctx.stroke();
-        });
-
-        // axis labels
-        ctx.fillStyle = cssVar("--text-2") || "#b9bec7";
-        ctx.font = "500 11px ui-monospace, monospace";
-        ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-        ctx.fillText("Certified TSFC  [lb / lbf / h]", padL + pw / 2, H - 4);
-        ctx.save();
-        ctx.translate(13, padT + ph / 2); ctx.rotate(-Math.PI / 2);
-        ctx.textBaseline = "top"; ctx.textAlign = "center";
-        ctx.fillText("PropulsionLab TSFC", 0, 0);
-        ctx.restore();
-
-        $("#vPlotNote").textContent =
-          "Each dot is one certified engine. The dashed line is perfect agreement. " +
-          "The points sit above it and run parallel to it. The solver reproduces how " +
-          "these engines rank against each other, then adds a systematic offset on top. " +
-          "A scattered cloud would mean the physics was wrong; a consistent offset points " +
-          "instead at the component efficiencies the databank never published.";
-      }
-
-      boot();
-    </script>
+    <footer class="site-foot"><span>DAS LABS, by Ainesh Das</span><a href="https://www.linkedin.com/in/ainesh-das/" target="_blank" rel="noopener">LinkedIn</a><a href="https://www.instagram.com/das.labs/" target="_blank" rel="noopener">Instagram</a><a href="/lab/privacy.html">Privacy</a></footer>
   </body>
 </html>
