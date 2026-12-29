@@ -10,7 +10,7 @@
   const PLUME = { "LOX/LH2": ["#cfdcff", "#ff9fc0"], "LOX/RP1": ["#ff8a2a", "#ffe08a"], "LOX/LCH4": ["#8b7dff", "#d6c2ff"], "NTO/MMH": ["#ffb070", "#ffe0b0"], "NTO/UDMH": ["#ffb070", "#ffe0b0"], "N2O/HTPB": ["#ff9a52", "#ffd9a0"], "N2O/PARAFFIN": ["#ff9a52", "#ffd9a0"] };
   const PC = [0.5, 35], EPS = [1.5, 400];
   const logTo = ([lo, hi], v) => Math.exp(Math.log(lo) + (v / 1000) * (Math.log(hi) - Math.log(lo)));
-  const logFrom = ([lo, hi], x) => Math.round((1000 * (Math.log(x) - Math.log(lo))) / (Math.log(hi) - Math.log(lo)));
+  const logFrom = ([lo, hi], x) => (1000 * (Math.log(x) - Math.log(lo))) / (Math.log(hi) - Math.log(lo));
   const u = (s) => `<span class="u">${s}</span>`;
 
   let cat = null, presets = [], at = "sea_level", touched = { etac: false, tit: false }, presetId = null, last = null, ctl = null;
@@ -90,6 +90,7 @@
       solve();
     },
     result: () => last && last.r, input: () => last && last.b,
+    load: (id) => loadPreset(presets.find((e) => e.id === id)),
     name: () => presets.find((e) => e.id === presetId)?.name ?? "Custom liquid engine",
     preset: () => presetId,
   };
@@ -349,7 +350,7 @@
       $("limitBanner").innerHTML = `<div class="limit warning"><b>Offline</b><span>The solver could not be reached. Reload to try again.</span></div>`;
       return;
     }
-    $("propellants").innerHTML = cat.pairs.map((p) => `<option value="${esc(p.id)}">${esc(PROP_LABEL(p.id))} · ${esc(p.oxidiser)} and ${esc(p.fuel)}</option>`).join("");
+    $("propellants").innerHTML = cat.pairs.map((p) => `<option value="${esc(p.id)}">${esc(PROP_LABEL(p.id))} · ${esc(p.fuel.replace("Liquid ", ""))}</option>`).join("");
     $("presets").innerHTML = presets.map((e) => `<button type="button" class="preset" data-id="${esc(e.id)}">${esc(e.name)}</button>`).join("");
     $("presets").querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => loadPreset(presets.find((e) => e.id === btn.dataset.id))));
     $("propellants").addEventListener("change", () => { custom(); setPropellant($("propellants").value); solve(); });
@@ -370,7 +371,8 @@
       window.thrustCfd = cfd; // handle for debugging from the console
       if (cfd) {
         ["cfdWrap", "cfdStats", "cfdPlay", "cfdRestart"].forEach((id) => { $(id).hidden = false; });
-        $("plumeLive").hidden = true;
+        $("plumeLive").hidden = $("plumeWhy").hidden = true;
+        $("flowHead").textContent = "Start-up, solved live";
         cfd.onStats = cfdStats;
         $("cfdRestart").addEventListener("click", () => { cfd.restart(); setPlayBtn(true); });
         $("cfdPlay").addEventListener("click", () => { if (cfd.isRunning()) { cfd.pause(); setPlayBtn(false); } else { if (cfd.state() && cfd.state().done) cfd.restart(); else cfd.play(); setPlayBtn(true); } });
@@ -378,7 +380,19 @@
     }
     const ro = new ResizeObserver(() => { if (cfd) cfd.resize(); if (!last) return; drawPlume($("plume"), last.b, last.r.chamber, last.r.ambient_pressure_Pa, last.b.altitude_m / 1000); drawHero(); drawChart(); });
     ["plume", "chart", "cfdWrap"].forEach((id) => ro.observe($(id)));
-    loadPreset(presets.find((e) => e.id === "merlin1d") || presets[0]);
+    const named = await window.DASEngines?.find();
+    loadPreset(presets.find((e) => e.id === (named?.family === "liquid" ? named.id : "merlin1d")) || presets[0]);
+    if (named && named.family !== "liquid") {
+      // the other families' scripts come after this one: they must all be listening
+      if (document.readyState !== "complete") await new Promise((go) => addEventListener("load", go, { once: true }));
+      window.ThrustState.setFamily(named.family);   // boots that family, whose own presets are then ready
+      const t = setInterval(() => {
+        if (!window.ThrustState[named.family]?.result()) return;
+        clearInterval(t);
+        window.ThrustState[named.family].load(named.id);
+      }, 80);
+      setTimeout(() => clearInterval(t), 15000);
+    }
     validation();
   }
   boot();

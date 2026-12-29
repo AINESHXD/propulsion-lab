@@ -137,11 +137,11 @@
               <div class="card-head"><h2>Chamber &amp; nozzle</h2></div>
               <div class="field">
                 <label for="pc">Chamber pressure <small>MPa</small> <b id="pcv"></b></label>
-                <input id="pc" type="range" min="0" max="1000" step="1" />
+                <input id="pc" type="range" min="0" max="1000" step="any" />
               </div>
               <div class="field">
                 <label for="eps">Nozzle area ratio <small>Ae/At</small> <b id="epsv"></b></label>
-                <input id="eps" type="range" min="0" max="1000" step="1" />
+                <input id="eps" type="range" min="0" max="1000" step="any" />
               </div>
               <div class="field">
                 <label for="cycle">Engine cycle</label>
@@ -354,7 +354,7 @@
             <div id="liquidResults">
             <section class="card">
               <div class="card-head">
-                <div class="card-head-left"><h2>Start-up, solved live</h2><span class="hint" id="flowTag">–</span></div>
+                <div class="card-head-left"><h2 id="flowHead">Exhaust plume, drawn</h2><span class="hint" id="flowTag">–</span></div>
                 <div class="chart-tabs">
                   <button class="ghost-btn engine-play" type="button" id="cfdPlay" aria-label="Pause" hidden>❚❚</button>
                   <button class="ghost-btn" type="button" id="cfdRestart" hidden>Fire again</button>
@@ -368,6 +368,7 @@
               </div>
               <div class="cfd-stats" id="cfdStats" hidden></div>
               <div class="plume-live" id="plumeLive"><svg id="plume" role="img" aria-label="Nozzle and exhaust plume at the chosen altitude"></svg><span class="plume-tag" id="plumeTag"></span></div>
+              <p class="plot-note" id="plumeWhy">An illustration: the nozzle follows the solved dimensions, the plume is drawn to suit the exit pressure. The live flow solution needs WebGL 2 with float textures, which this browser does not offer.</p>
               <p class="plot-note" id="state" role="status"></p>
             </section>
 
@@ -440,7 +441,8 @@
     </footer>
 
     <script src="/lab/thrust/cfd.js?v=20261201-st" defer></script>
-    <script src="/lab/ds/plot.js?v=1"></script>
+    <script src="/lab/ds/plot.js?v=2"></script>
+    <script src="/lab/ds/engines.js?v=1" data-lab="thrust"></script>
     <script src="/lab/model-status.js?v=20270102"></script>
     <script src="/lab/thrust/thrust.js?v=20270102" defer></script>
     <script src="/lab/thrust/nozzle-cfd.js?v=20261201-st2" defer></script>
@@ -450,7 +452,10 @@
     <script src="/lab/thrust/electric.js?v=20270102" defer></script>
     <script src="/lab/workstation.js?v=20270102" defer></script>
     <script src="/lab/ds/workspace.js?v=1" defer></script>
+    <script src="/lab/ds/provenance.js?v=1" defer></script>
+    <script src="/lab/ds/studies.js?v=1" defer></script>
     <script src="/lab/ds/fields.js?v=1" defer></script>
     <script src="/lab/ds/lab-thrust.js?v=1" defer></script>
+    <script src="/lab/ds/tables.js?v=1" defer></script>
   </body>
 </html>

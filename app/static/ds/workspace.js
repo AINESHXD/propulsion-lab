@@ -163,12 +163,30 @@
       }
     };
 
+    if (window.DASStudy) cfg.views.splice(cfg.views.findIndex((v) => v.group === 'Reference'), 0, {id: 'study', label: 'Notebook', nodes: [{node: window.DASStudy.node}]});
     // ---- layout state
     const DEF = {preset: 'engineering', view: cfg.views[0].id, tab: cfg.analysis[0].id, max: null, swap: false, ...PRESETS.engineering, ...(cfg.layout ?? {})};
     const L = {...DEF, ...store.get(`${K}layout`, {})};
     if (!cfg.views.some((v) => v.id === L.view)) L.view = DEF.view;
     if (!cfg.analysis.some((v) => v.id === L.tab)) L.tab = DEF.tab;
     L.max = null;
+    // what the address asks for is shown, but does not become the reader's saved layout until they change it themselves
+    const E = window.DASEngines ?? {asked: {}, notes: [], list: {}, open: null, find: async () => null, unchanged: () => false};
+    const lent = {};
+    const lend = (o) => {
+      for (const [k, v] of Object.entries(o)) if (!(k in lent)) lent[k] = [v, L[k]];
+      Object.assign(L, o);
+    };
+    if (E.asked.layout) {
+      if (PRESETS[E.asked.layout]) {
+        const {label, note, split, ...p} = PRESETS[E.asked.layout];
+        lend({...p, preset: E.asked.layout, split: null});
+      } else E.notes.push(`There is no layout called ${E.asked.layout}. Your own is shown.`);
+    }
+    if (E.asked.view) {
+      if (cfg.views.some((v) => v.id === E.asked.view)) lend({view: E.asked.view});
+      else E.notes.push(`${cfg.name} has no view called ${E.asked.view}.`);
+    }
 
     const root = el('div', {class: 'wk', 'data-lab': cfg.lab});
     const top = el('header', {class: 'wk-top'});
@@ -315,6 +333,7 @@
     const narrow = () => innerWidth < 900;
     const keep = () => {
       const {max, ...rest} = L;
+      for (const [k, [v, own]] of Object.entries(lent)) if (rest[k] === v) rest[k] = own;
       store.set(`${K}layout`, rest);
     };
     const ease = () => {
@@ -481,6 +500,14 @@
     function open3d(v) {
       if (!v.src || v.frame) return;
       const wait = el('div', {class: 'wk-wait'});
+      // a still of the same engine, or of the nearest kind, which then says so
+      let still = null;
+      const paint = (v.paint = () => {
+        still = v.still?.() ?? null;
+        wait.style.backgroundImage = still ? `linear-gradient(rgba(7,9,12,.35),rgba(7,9,12,.35)),url(/lab/previews/${still.id}.webp?v=1)` : '';
+        const of = wait.querySelector('.of');
+        if (of) of.textContent = still ? (still.like ? `The picture is a similar engine, the ${still.name}.` : `The picture is the ${still.name}.`) : '';
+      });
       const load = () => {
         wait.innerHTML = '<p>Loading the 3D model</p><div class="bar"><i></i></div>';
         v.frame?.remove();
@@ -511,10 +538,11 @@
       const fail = (why) => {
         v.frame?.remove();
         wait.innerHTML = '';
-        wait.append(el('p', {}, `${why} Every number and chart works without it.`), el('button', {class: 'wk-btn line', type: 'button', onclick: load}, 'Try again'));
+        wait.append(el('p', {}, `${why} Every number and chart works without it. `, el('span', {class: 'of'})), el('button', {class: 'wk-btn line', type: 'button', onclick: load}, 'Try again'));
         v.box.append(wait);
+        paint();
       };
-      if (v.poster) wait.style.backgroundImage = `linear-gradient(rgba(7,9,12,.35),rgba(7,9,12,.35)),url(${v.poster})`;
+      paint();
       v.box.append(wait);
       const gl = document.createElement('canvas').getContext('webgl2');
       if (!gl) fail('This browser cannot draw 3D (no WebGL2).');
@@ -545,10 +573,29 @@
     let proj = {id: null, name: 'Untitled'};
     let baseline = store.get(`${K}baseline`, null);
     const snap = () => JSON.stringify(cfg.state.get());
+    /** the solved quantities, each with the kind of number it is */
+    const results = () => (cfg.results?.() ?? []).map((r) => ({...r, origin: window.DASProvenance?.of(cfg.lab, r.id).kind ?? 'Calculated'}));
+    let study = null;
     const projBtn = el('button', {class: 'wk-btn wk-proj', type: 'button', title: 'Projects', onclick: () => openMenu(projBtn, projectMenu())});
     const undoBtn = el('button', {class: 'wk-btn', type: 'button', 'aria-label': 'Undo', title: 'Undo (Ctrl Z)', html: icon.undo, onclick: () => step(-1)});
     const redoBtn = el('button', {class: 'wk-btn', type: 'button', 'aria-label': 'Redo', title: 'Redo (Ctrl Shift Z)', html: icon.redo, onclick: () => step(1)});
-    const dirty = () => saved !== null && hist[at] !== saved;
+    const dirty = () => saved !== null && (hist[at] !== saved || !!study?.dirty());
+    // work that was never saved is set aside, not written over, when something else is opened
+    const kept = () => store.get(`${K}kept`, []);
+    const setAside = (a) => {
+      if (!a?.state || kept().some((k) => JSON.stringify(k.state) === JSON.stringify(a.state))) return;
+      store.set(`${K}kept`, [a, ...kept()].slice(0, 5));
+    };
+    const openKept = (a) => {
+      proj = {id: a.id, name: a.name};
+      E.open = null;
+      address(null);
+      return apply1(JSON.stringify(a.state)).then(() => {
+        busy = false;
+        store.set(`${K}kept`, kept().filter((k) => k.at !== a.at));
+        commit();
+      });
+    };
     const paintProj = () => {
       projBtn.replaceChildren(el('b', {}, proj.name), el('span', {}, proj.id ? (dirty() ? 'Edited' : 'Saved') : dirty() ? 'Not saved' : ''));
       undoBtn.disabled = at <= 0;
@@ -590,7 +637,7 @@
     lScroll.addEventListener('click', later);
 
     const projects = () => store.get(`${K}projects`, []);
-    const record = (name, id) => ({schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, updated: Date.now(), state: cfg.state.get(), summary: cfg.results?.() ?? [], baseline, view3d: take3d()});
+    const record = (name, id) => ({schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, updated: Date.now(), state: cfg.state.get(), summary: results() ?? [], baseline, study: study?.get() ?? null, view3d: take3d()});
     const write = (list) => {
       if (store.set(`${K}projects`, list)) return true;
       toast('This browser would not store the project (storage is full or blocked). Export it to a file instead.', [['Export file', exportFile]], 9000);
@@ -606,6 +653,7 @@
       else list.push(rec);
       if (!write(list)) return;
       saved = hist[at];
+      study?.kept();
       localStorage.removeItem(`${K}autosave`);
       paintProj();
       toast(`Saved ${proj.name} in this browser`);
@@ -632,6 +680,7 @@
       view3d = p.view3d ?? null;
       owed = !!view3d;
       store.set(`${K}baseline`, baseline);
+      study?.set(p.study);
       await apply1(JSON.stringify(p.state));
       setTimeout(restore3d, 1500);
       hist = [snap()];
@@ -640,6 +689,100 @@
       paintProj();
       paintBaseline();
     };
+    // ---- named engines: the address says which one is open, so a refresh, a shared link and the back button return to it
+    const address = (id, push = false) => {
+      const q = new URLSearchParams(location.search);
+      for (const k of ['view', 'layout', 'station', 'units', 'v']) q.delete(k);
+      id ? q.set('engine', id) : q.delete('engine');
+      const to = `${location.pathname}${q.size ? `?${q}` : ''}`;
+      if (to !== location.pathname + location.search || location.hash.startsWith('#p=')) history[push ? 'pushState' : 'replaceState'](null, '', to);
+    };
+    const openEngine = async (id, push = true) => {
+      const was = E.open;
+      const e = await E.find(id);
+      if (!e) {
+        E.open = was;
+        return say();
+      }
+      if (hist[at] !== saved && saved !== null) setAside({at: Date.now(), name: proj.name, id: proj.id, state: JSON.parse(hist[at])});
+      busy = true;
+      proj = {id: null, name: e.name};
+      try {
+        await cfg.openEngine(e);
+      } finally {
+        setTimeout(() => {
+          busy = false;
+          hist = [snap()];
+          at = 0;
+          saved = hist[0];
+          paintProj();
+          paint();
+        }, 450);
+      }
+      if (push) address(id, true);
+      paintProj();
+      paint();
+    };
+    const pickEngine = () => {
+      const find = el('input', {type: 'text', placeholder: 'Find an engine', 'aria-label': 'Find an engine'});
+      const box = el('div', {class: 'wk-engines'});
+      const {shut} = dialog('Open an engine', el('div', {}, find, el('p', {style: 'margin:10px 0'}, 'Inputs are public figures where the reference notes give them and estimates elsewhere. The geometry is representative. None of these is a manufacturer\u2019s model.'), box));
+      const draw = () => {
+        const t = find.value.trim().toLowerCase();
+        const hit = Object.entries(E.list).filter(([, e]) => `${e.name} ${e.about} ${e.family}`.toLowerCase().includes(t));
+        box.replaceChildren(...(hit.length ? hit.map(([id, e]) => el('button', {class: 'wk-btn', type: 'button', 'aria-current': E.open?.id === id ? 'true' : null, onclick: () => (shut(), openEngine(id))}, el('b', {}, e.name), el('span', {}, e.about))) : [el('p', {}, Object.keys(E.list).length ? 'No engine matches.' : 'The list of engines could not be loaded.')]));
+      };
+      find.oninput = draw;
+      find.onkeydown = (e) => e.key === 'Enter' && box.querySelector('button')?.click();
+      draw();
+      find.focus();
+    };
+    const copyLink = async () => {
+      const s = btoa(unescape(encodeURIComponent(JSON.stringify(cfg.state.get())))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const plain = E.open && (cfg.changedEngine ? !cfg.changedEngine() : true);
+      const url = `${location.origin}${location.pathname}${plain ? `?engine=${E.open.id}` : `#p=${s}`}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast(plain ? `Link to ${E.open.name} copied` : 'Link to this setup copied. It holds every input.');
+      } catch {
+        dialog('Link to this setup', el('div', {}, el('input', {type: 'text', readonly: true, value: url, 'aria-label': 'Link'})), [['Close', () => {}]]);
+      }
+    };
+    /** a setup carried in the address itself; checked like a project file before anything is applied */
+    const fromLink = () => {
+      const m = /(?:^#|&)p=([\w-]+)/.exec(location.hash);
+      if (!m) return null;
+      try {
+        const s = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+        const bad = !s || typeof s !== 'object' ? 'it holds no inputs' : cfg.state.check?.(s);
+        if (bad) throw new Error(bad);
+        return s;
+      } catch (e) {
+        E.notes.push(`The setup in this link could not be read${/JSON|atob|URI|decode/i.test(e.message) ? '' : `: ${e.message}`}. The laboratory opened with its own starting engine.`);
+        return null;
+      }
+    };
+    /** anything the address asked for that could not be given */
+    const say = () => {
+      if (!E.notes.length) return;
+      toast(E.notes.splice(0).join(' '), [['Choose an engine', pickEngine], ['Close', () => {}]], 14000);
+    };
+    addEventListener('popstate', () => {
+      const id = new URLSearchParams(location.search).get('engine');
+      if (id === (E.open?.id ?? null) || !hist.length) return;
+      if (id) openEngine(id, false);
+      else if (E.plain) {
+        if (hist[at] !== saved && saved !== null) setAside({at: Date.now(), name: proj.name, id: proj.id, state: JSON.parse(hist[at])});
+        E.open = null;
+        proj = {id: null, name: 'Untitled'};
+        apply1(JSON.stringify(E.plain)).then(() => setTimeout(() => {
+          hist = [snap()];
+          at = 0;
+          saved = hist[0];
+          paintProj();
+        }, 500));
+      }
+    });
     const guard = (run) => (dirty() ? dialog('Unsaved changes', el('p', {}, `${proj.name} has changes that are not saved. Opening another project replaces them.`), [['Cancel', () => {}], ['Discard and continue', run], ['Save first', () => (proj.id ? (save(), run()) : saveAs()), true]]) : run());
     const exportFile = () => {
       download(`${slug(proj.name === 'Untitled' ? cfg.engine() : proj.name)}.daslab.json`, JSON.stringify({...record(proj.name === 'Untitled' ? cfg.engine() : proj.name, proj.id), exported: new Date().toISOString(), units: 'SI', solver: cfg.solver?.() ?? null}, null, 2), 'application/json');
@@ -659,7 +802,7 @@
       if (p.lab !== cfg.lab) throw new Error(`That is a ${LAB_NAMES[p.lab] ?? 'different'} project. Open it in that laboratory.`);
       const bad = cfg.state.check?.(p.state);
       if (bad) throw new Error(bad);
-      return {schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: null, name: String(p.name ?? 'Imported').slice(0, 80), state: p.state, summary: Array.isArray(p.summary) ? p.summary : [], baseline: p.baseline?.results ? p.baseline : null, view3d: ['az', 'el', 'k'].every((k) => Number.isFinite(p.view3d?.[k])) ? p.view3d : null};
+      return {schema: SCHEMA, app: 'DAS LABS', lab: cfg.lab, id: null, name: String(p.name ?? 'Imported').slice(0, 80), state: p.state, summary: Array.isArray(p.summary) ? p.summary : [], baseline: p.baseline?.results ? p.baseline : null, study: study ? study.clean(p.study) : null, view3d: ['az', 'el', 'k'].every((k) => Number.isFinite(p.view3d?.[k])) ? p.view3d : null};
     };
     const importFile = () => {
       const f = el('input', {type: 'file', accept: '.json,application/json'});
@@ -741,13 +884,18 @@
       return [
         {label: 'New from defaults', run: () => guard(async () => {
           proj = {id: null, name: 'Untitled'};
-          await apply1(first);
-          hist = [first];
+          study?.set(null);
+          const plain = E.plain ? JSON.stringify(E.plain) : first;
+          E.open = null;
+          address(null);
+          await apply1(plain);
+          hist = [plain];
           at = 0;
-          saved = first;
+          saved = plain;
           localStorage.removeItem(`${K}autosave`);
           paintProj();
         })},
+        ...(cfg.openEngine ? [{label: 'Open an engine', run: pickEngine}] : []),
         {label: 'Save', keys: 'Ctrl S', run: save}, {label: 'Save as', run: saveAs}, {label: 'All projects', run: manage}, '-',
         {label: 'Import project file', run: importFile}, {label: 'Export project file', run: exportFile}, '-',
         {label: 'Set as baseline', note: 'compare against this', run: setBaseline}, {label: 'Clear baseline', disabled: !baseline, run: () => {
@@ -756,6 +904,7 @@
           paintBaseline();
         }},
         ...(baseline ? [{label: 'Return to baseline inputs', run: () => apply1(JSON.stringify(baseline.state)).then(later)}] : []),
+        ...(kept().length ? ['-', {heading: 'Set aside, not saved'}, ...kept().map((k) => ({label: k.name, note: when(k.at), run: () => guard(() => openKept(k))}))] : []),
         ...(recent.length ? ['-', {heading: 'Recent'}, ...recent.map((p) => ({label: p.name, note: when(p.updated), run: () => guard(() => openProject(p))}))] : []),
       ];
     };
@@ -764,7 +913,7 @@
     const baseBox = el('div', {class: 'panel', hidden: true});
     rScroll.append(baseBox);
     const setBaseline = () => {
-      const r = cfg.results?.() ?? [];
+      const r = results() ?? [];
       if (!r.length) return toast('Solve the engine first; the baseline keeps its results.');
       baseline = {name: cfg.engine(), at: Date.now(), state: cfg.state.get(), results: r};
       store.set(`${K}baseline`, baseline);
@@ -772,7 +921,7 @@
       toast('Baseline set. The results panel now shows the change from it.');
     };
     const paintBaseline = () => {
-      const now = cfg.results?.() ?? [];
+      const now = results() ?? [];
       baseBox.hidden = !baseline || !now.length;
       if (baseBox.hidden) return;
       const rows = deltaRows(baseline.results, now);
@@ -780,13 +929,62 @@
         el('table', {class: 'wk-tbl'}, el('thead', {html: '<tr><th>Quantity</th><th class="r">Baseline</th><th class="r">Now</th><th class="r">Change</th></tr>'}), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c, i) => el('td', {class: i ? 'r' : ''}, c)))))));
     };
 
+    // ---- the inspector: every figure of the results panel opens what it is and where it comes from, and can be pinned to the top
+    let pins = store.get(`${K}pins`, []);
+    const pinBox = el('div', {class: 'panel wk-pins', hidden: true});
+    rScroll.prepend(pinBox);
+    const labelOf = (n) => {
+      const c = (n.querySelector('.k') ?? n.firstElementChild)?.cloneNode(true);
+      c?.querySelectorAll('.info,button,.unit,small').forEach((x) => x.remove());
+      return (c?.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    };
+    const tiles = () => [...rScroll.querySelectorAll('.metric,.rows .row,.row')].filter((n) => !pinBox.contains(n) && n.getClientRects().length);
+    const names = (r) => [r.label, ...(cfg.aliases?.[r.id] ?? [])].map((x) => x.toLowerCase());
+    const shownAs = (r, all = tiles()) => {
+      const t = all.find((n) => names(r).includes(labelOf(n)));
+      const v = t && (t.querySelector('.v,strong') ?? t.lastElementChild)?.cloneNode(true);
+      v?.querySelectorAll('.wk-src').forEach((x) => x.remove());
+      return v?.textContent.trim().replace(/(\d)([a-zA-Z])/g, '$1 $2') || `${fmtN(r.value, r.digits)} ${r.unit ?? ''}`.trim();
+    };
+    const source = (r) => window.DASProvenance.open(cfg.lab, r, {engine: cfg.engine(), model: cfg.fidelity(), solver: cfg.solver?.(), solved: S.solved?.toLocaleTimeString('en-GB'), family: cfg.family?.(), value: shownAs(r), pinned: pins.includes(r.id), pin: () => {
+      pins = pins.includes(r.id) ? pins.filter((x) => x !== r.id) : [...pins, r.id];
+      store.set(`${K}pins`, pins);
+      inspect();
+    }});
+    const inspect = () => {
+      views['3d']?.paint?.(); // a different engine, a different still
+      const all = results();
+      const seen = tiles();
+      for (const n of seen) {
+        const r = all.find((x) => names(x).includes(labelOf(n)));
+        const old = n.querySelector(':scope .wk-src');
+        if (!r) {
+          old?.remove();
+          continue;
+        }
+        if (old) old.r = r;
+        else {
+          const b = el('button', {class: 'wk-src', type: 'button', onclick: () => source(b.r)});
+          b.r = r;
+          (n.querySelector('.k') ?? n.firstElementChild).append(b);
+        }
+        const b = old ?? n.querySelector(':scope .wk-src');
+        b.textContent = /Calculated|Derived/.test(r.origin) ? '···' : `${r.origin} ···`;
+        b.title = `${r.origin}. ${window.DASProvenance.KINDS[r.origin]}`;
+        b.setAttribute('aria-label', `${r.label}: ${r.origin.toLowerCase()}. Show where it comes from`);
+      }
+      const mine = pins.map((id) => all.find((r) => r.id === id)).filter(Boolean);
+      pinBox.hidden = !mine.length;
+      pinBox.replaceChildren(el('div', {class: 'panel-heading'}, el('h2', {}, 'Pinned')), ...mine.map((r) => el('button', {class: 'wk-pin', type: 'button', onclick: () => source(r)}, el('span', {}, r.label), el('b', {}, shownAs(r, seen)))));
+    };
+
     // ---------------------------------------------------------------- top bar and status bar
     const meta = el('div', {class: 'wk-meta wide-only'});
     const labMenu = () => [{heading: 'Laboratories'}, ...[['PropulsionLab', '/lab/', 'propulsion'], ['PistonLab', '/piston/', 'piston'], ['ThrustLab', '/thrust/', 'thrust', 'in development']].map(([label, href, id, note]) => ({label, note, href, radio: true, checked: id === cfg.lab})), '-', ...cfg.links.map(([label, href]) => ({label, href}))];
-    const exportMenu = () => [...cfg.exports().map((x) => (x === '-' ? x : {...x})), '-', {label: 'Results, CSV', run: () => {
-      const r = cfg.results?.() ?? [];
+    const exportMenu = () => [...cfg.exports().map((x) => (x === '-' ? x : {...x})), '-', ...(study ? [{label: 'Engineering report, PDF', run: () => study.report()}] : []), {label: 'Results, CSV', run: () => {
+      const r = results() ?? [];
       download(`${slug(cfg.engine())}-results.csv`, `Quantity,Value,Unit,Origin\n${r.map((q) => `"${q.label}",${q.value},${q.unit ?? ''},${q.origin ?? 'Calculated'}`).join('\n')}\n`, 'text/csv');
-    }}, {label: 'Project file, JSON', run: exportFile}, {label: 'Charts as SVG or PNG', keys: 'Ctrl K', run: () => window.DASWorkstation?.open('export')}];
+    }}, {label: 'Project file, JSON', run: exportFile}, {label: 'Copy a link to this setup', run: copyLink}, {label: 'Charts as SVG or PNG', keys: 'Ctrl K', run: () => window.DASWorkstation?.open('export')}];
     const layoutMenu = () => {
       const mine = store.get(`${K}layouts`, []);
       return [
@@ -856,7 +1054,8 @@
     const paint = () => {
       const eng = cfg.engine();
       meta.innerHTML = '';
-      meta.append(el('b', {}, eng), el('span', {class: 'opt'}, cfg.fidelity()));
+      if (eng !== proj.name) meta.append(el('b', {}, eng));
+      meta.append(el('span', {class: 'opt'}, cfg.fidelity()));
       sUnit.innerHTML = `Units <b>${units ? units.textContent.replace(/.*:\s*/, '') : 'SI'}</b>`;
       sSolved.innerHTML = S.solved && cfg.changed?.() ? 'Inputs changed, <b>run to update</b>' : S.solved ? `Last solved <b>${S.solved.toLocaleTimeString('en-GB')}</b>` : 'Not solved yet';
       sFid.textContent = cfg.fidelity();
@@ -953,7 +1152,8 @@
         {group: 'Project', name: 'Import project file', run: importFile}, {group: 'Project', name: 'Export project file', run: exportFile}, {group: 'Project', name: 'Set baseline', run: setBaseline},
         ...projects().map((p) => ({group: 'Saved project', name: p.name, run: () => guard(() => openProject(p))})),
         ...exportMenu().filter((x) => x !== '-' && !x.keys).map((x) => ({group: 'Export', name: x.label, run: x.run})),
-        ...(cfg.results?.() ?? []).map((q) => ({group: 'Result', name: `${q.label}: ${fmtN(q.value, q.digits)} ${q.unit ?? ''}`, run: () => reveal(q.node?.() ?? rScroll.firstElementChild)})),
+        ...(results() ?? []).map((q) => ({group: 'Result', name: `${q.label}: ${fmtN(q.value, q.digits)} ${q.unit ?? ''}`, run: () => reveal(q.node?.() ?? rScroll.firstElementChild)})),
+        ...(cfg.openEngine ? [{group: 'Engine', name: 'Open an engine', run: pickEngine}, ...Object.entries(E.list).map(([id, e]) => ({group: 'Engine', name: `${e.name}, ${e.about}`, run: () => openEngine(id)}))] : []),
         ...(window.DASFields?.commands(lScroll, reveal) ?? []), ...(cfg.commands?.() ?? []),
       ]);
       WS.present = () => usePreset(L.preset === 'presentation' ? 'engineering' : 'presentation');
@@ -976,12 +1176,37 @@
       if (n) reveal(n);
     }
     let first = null;
+    let met = false; // the named engine has been on screen: until then the lab is still on its way to it
     const onSolve = () => {
       S.solved = new Date();
+      // choosing another kind of engine by hand leaves the named one
+      if (E.open && !met) met = !cfg.sameEngine || cfg.sameEngine(E.open);
+      if (first !== null && met && !busy && E.open && cfg.sameEngine && !cfg.sameEngine(E.open)) {
+        E.open = null;
+        if (proj.id === null) proj.name = 'Untitled';
+        address(null);
+        paintProj();
+      }
+      if (E.open && !met) return;
       if (first === null) {
         first = snap();
+        if (E.open) proj.name = E.open.name;
+        const sent = fromLink();
+        if (sent) apply1(JSON.stringify(sent)).then(() => setTimeout(() => {
+          hist = [snap()];
+          at = 0;
+          saved = hist[0];
+          paintProj();
+        }, 500));
+        if (E.asked.station != null && !cfg.setStation?.(E.asked.station)) E.notes.push(`This engine has no station ${E.asked.station}.`);
+        if (E.asked.units && !/^(SI|US)$/.test(E.asked.units)) E.notes.push(`There is no unit system called ${E.asked.units}.`);
+        setTimeout(say, 400);
         const auto = store.get(`${K}autosave`, null);
-        if (auto && !location.hash && JSON.stringify(auto.state) !== first) toast(`Unsaved work from ${when(auto.at)}: ${auto.name}`, [['Restore', () => {
+        if (auto && (E.open || location.hash) && JSON.stringify(auto.state) !== first) {
+          setAside(auto);
+          localStorage.removeItem(`${K}autosave`);
+          toast(`Your unsaved work from ${when(auto.at)} is kept in the project menu.`, [['Open it', () => openKept(kept()[0])], ['Close', () => {}]], 12000);
+        } else if (auto && !location.hash && JSON.stringify(auto.state) !== first) toast(`Unsaved work from ${when(auto.at)}: ${auto.name}`, [['Restore', () => {
           proj = {id: auto.id, name: auto.name};
           apply1(JSON.stringify(auto.state)).then(() => {
             busy = false;
@@ -993,27 +1218,31 @@
       later();
       paint();
       paintBaseline();
+      setTimeout(inspect, 40);
+      study?.solved();
       Promise.resolve(cfg.onSolved?.(live())).then(restore3d);
     };
     addEventListener('das:solved', onSolve);
     // the first solve can come back before this shell is ready to hear about it
-    setTimeout(() => !S.solved && cfg.results?.().length && onSolve());
+    setTimeout(() => !S.solved && results().length && onSolve());
     if (pill) new MutationObserver(paint).observe(pill, {childList: true, characterData: true, subtree: true});
     if (units) units.addEventListener('click', () => setTimeout(() => {
       paint();
       paintBaseline();
+      inspect();
     }, 30));
-    const api = {show, showTab, reveal, spot, seen, usePreset, save, step, openProject, check, live, toast, dialog, openMenu, layout: L, views, analysis: an, root,
+    const api = {show, showTab, reveal, spot, seen, usePreset, save, step, openProject, openEngine, pickEngine, copyLink, check, live, toast, dialog, openMenu, layout: L, views, analysis: an, root,
       /** name the thing the user picked, from any view; the status bar and the 3D model follow */
       select(name) {
         S.selected = name || 'Nothing selected';
         paint();
       }, refresh: paint, snapshot: () => cfg.state.get(), state: () => ({hist: hist.length, at, proj, dirty: dirty(), baseline})};
     window.WK = api;
+    api.study = study = window.DASStudy?.start(api, cfg, {results, record: () => record(proj.name, proj.id), engine: () => cfg.engine(), solver: () => cfg.solver?.() ?? '', apply: (s) => apply1(JSON.stringify(s)), solved: () => S.solved, setBaseline}) ?? null;
     setTimeout(() => root.classList.add('solved'), 4000); // whatever the first solve did, the panels show
     cfg.onMount?.(api);
     dispatchEvent(new CustomEvent('das:workspace'));
     return api;
   }
-  window.DASWorkspace = {mount, el, toast, openMenu, dialog, download, slug, icon};
+  window.DASWorkspace = {mount, store, el, toast, openMenu, dialog, download, slug, icon};
 })();

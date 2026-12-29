@@ -79,7 +79,8 @@ def test_the_propulsionlab_console_redirects_phones_to_m() -> None:
     # /m is the PropulsionLab phone console. The ?nomobile escape hatch stops
     # it being a dead end for anyone who wants the desktop console anyway.
     html = (_ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
-    assert 'location.replace("/m")' in html
+    # the engine asked for in the address goes along with the visitor
+    assert 'location.replace("/m" + location.search + location.hash)' in html
     assert "nomobile" in html
 
 

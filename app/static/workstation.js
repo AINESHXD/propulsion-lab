@@ -167,7 +167,7 @@ body.present .workspace,body.present .console-grid,body.present .layout{grid-tem
       }});
     });
     document.querySelectorAll('main canvas').forEach(function (c) {
-      var gl = c.id === 'cfd' || c.id === 'engineViewerCanvas';
+      var gl = c.id === 'cfd';
       if (shown(c) && !gl && c.width > 40) out.push({group: 'Export chart (PNG)', name: chartName(c), run: function () {
         savePNG(c);
       }});

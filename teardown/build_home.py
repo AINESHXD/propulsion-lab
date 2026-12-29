@@ -28,6 +28,11 @@ ENGINES = {"jet": ("jetlab", "cfm56", api.simulate_turbofan), "piston": ("piston
            "rocket": ("thrustlab", "merlin1d", api.thrust_simulate)}
 
 
+# where the film puts each solved station: its number in the solver, and the part between it and the next one
+PLACES = {"Inlet": (0, "Inlet"), "Fan face": (2, "Fan"), "Core inlet": (13, "Compressor"), "Compressor exit": (3, "Combustor"), "Turbine inlet": (4, "HP turbine"),
+          "LP turbine inlet": (45, "LP turbine"), "Turbine exit": (5, "Nozzle"), "Core nozzle exit": (9, "")}
+
+
 def _short(v):
     """Six significant figures: more than the drawing can show, and half the bytes."""
 
@@ -58,7 +63,14 @@ def words(solved: dict) -> dict[str, str]:
     """Everything on the page that a solver produced. tests/test_home.py checks it against the solvers."""
 
     # the jet: the solved stations, and where the gas clip shows each of them
-    stations = [{"name": s["label"], "x": s["x"], "T": round(s["Tt"], 1), "p": round(s["Pt"] / 1e5, 3)}
+    table = solved["jet"]["output"]["station_table"].values()
+
+    def number(s: dict) -> int:
+        """The solver's station with this state. Where two share one, the names decide: the inlet and the fan face are 0 and 2."""
+        same = [t["station"] for t in table if abs(t["stagnation_temperature_K"] - s["Tt"]) < 0.01 and abs(t["stagnation_pressure_Pa"] / s["Pt"] - 1) < 1e-4]
+        return next((n for n in same if n == PLACES[s["label"]][0]), same[0])
+
+    stations = [{"name": s["label"], "part": PLACES[s["label"]][1], "n": number(s), "x": s["x"], "T": round(s["Tt"], 1), "p": round(s["Pt"] / 1e5, 3)}
                 for s in json.loads(FILMED.read_text(encoding="utf-8"))]
     # the piston engine: pressure against volume for the closed part of the cycle, every third degree
     trace = solved["piston"]["output"]["trace"]

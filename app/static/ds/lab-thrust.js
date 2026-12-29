@@ -14,6 +14,7 @@
     return f === 'liquid' ? `${page()}?embed=ws#g=${T.liquid.preset() ?? 'merlin1d'}` : `${page()}?embed=ws#m=${f}:${cur().preset() ?? 'first'}`;
   };
   let ws = null;
+  const E = window.DASEngines;
   const log = (lo, hi) => ({toValue: (v) => Math.exp(Math.log(lo) + (v / 1000) * Math.log(hi / lo)), fromValue: (x) => (1000 * Math.log(x / lo)) / Math.log(hi / lo)});
   const waitFor = (ok) => new Promise((go) => {
     const t0 = Date.now();
@@ -33,7 +34,7 @@
     right: [res('liquid', '#limitBanner'), res('liquid', '#liquidResults .model-status'), res('liquid', '#metrics'), res('solid', '#sWarn'), res('solid', '#sMetrics'), res('hybrid', '#hWarn'), res('hybrid', '#hMetrics'), res('electric', '#eMetrics'), ...rows],
     views: [
       {id: 'flow', label: 'Exhaust flow', nodes: flow},
-      {id: '3d', label: '3D', src: src3d, poster: '/lab/home/rocket-entry-wide.webp?v=2', title: 'The engine in 3D', onReady: (live, w) => {
+      {id: '3d', label: '3D', src: src3d, still: () => { const id = cur().preset(); const e = E.list[id ?? {liquid: 'merlin1d', solid: 'rsrm', hybrid: 'htpb-large', electric: 'spt100'}[T.family?.() ?? 'liquid']]; return e ? {id: Object.keys(E.list).find((k) => E.list[k] === e), name: e.name, like: !id} : null; }, title: 'The engine in 3D', onReady: (live, w) => {
         w.addEventListener('das:pick', (e) => ws.select(e.detail?.name));
         w.addEventListener('das:station3d', (e) => ws.select(`${e.detail.label}, ${Math.round(e.detail.T)} K`));
         return link(live);
@@ -45,6 +46,18 @@
     analysis: [{id: 'chart', label: 'Performance', nodes: chart}, {id: 'cycle', label: 'Engine cycle', cls: 'liquid-only', nodes: [cyc]}],
     researchSplit: 'validation',
     engine: () => cur()?.name() ?? 'Rocket engine',
+    family: () => T.family(),
+    openEngine: async (e) => {
+      if (T.family() !== e.family) {
+        T.setFamily(e.family);
+        await waitFor(() => T[e.family].result());
+      }
+      T[e.family].load(e.id);
+      await waitFor(() => T[e.family].preset() === e.id);
+    },
+    // a change to a preset turns it into a custom engine, which is no longer the named one
+    sameEngine: (e) => T.family() === e.family && T[e.family].preset() === e.id,
+    changedEngine: () => cur()?.preset() !== E.open?.id,
     fidelity: () => cur()?.result()?.model_status?.fidelity_label ?? 'Level 1: variable properties or equilibrium tables',
     solver: () => window.DAS_VERSION ?? '',
     warnings: () => [$('#limitBanner'), $('#sWarn'), $('#hWarn')],
@@ -60,8 +73,10 @@
         ['m', 'Propellant flow', r.mass_flow_kg_s, 'kg/s', 2], ['tc', 'Chamber temperature', r.chamber.chamber_temperature_K, 'K', 0], ['cs', 'c*', r.chamber.cstar_m_s, 'm/s', 0], ['me', 'Exit Mach number', r.chamber.exit_mach, '', 3], ['pe', 'Exit pressure', r.chamber.exit_pressure_Pa / 1e3, 'kPa', 2]]
         : f === 'electric' ? [['f', 'Thrust', r.thrust_N * 1e3, 'mN', 2], ['isp', 'Isp', r.isp_s, 's', 0], ['p', 'Input power', r.power_W / 1e3, 'kW', 3], ['eta', 'Efficiency', r.efficiency * 100, '%', 1], ['dv', 'Delta-v', r.delta_v_m_s / 1e3, 'km/s', 3]]
           : [['i', 'Total impulse', r.total_impulse_Ns, 'N s', 0], ['tb', 'Burn time', r.burn_time_s, 's', 2], ['fa', 'Average thrust', r.average_thrust_N, 'N', 1], ['fp', 'Peak thrust', r.peak_thrust_N, 'N', 1], ['pp', 'Peak pressure', r.peak_pressure_Pa / 1e6, 'MPa', 3], ['isp', 'Delivered Isp', r.isp_s, 's', 1]];
-      return q.filter((x) => x[2] != null && isFinite(x[2])).map(([id, label, value, unit, digits]) => ({id: `${f}.${id}`, label, value, unit, digits, origin: 'Calculated'}));
+      return q.filter((x) => x[2] != null && isFinite(x[2])).map(([id, label, value, unit, digits]) => ({id: `${f}.${id}`, label, value, unit, digits}));
     },
+    aliases: {'liquid.tc': ['Chamber temp'], 'liquid.me': ['Exit Mach'], 'liquid.pe': ['Exit pressure']},
+    request: () => (cur()?.result() ? {route: T.family() === 'liquid' ? '/thrust/simulate' : `/thrust/${T.family()}`, input: cur().input()} : null),
     state: {
       get: () => ({family: T.family(), ...cur().get()}),
       set: async (s) => {

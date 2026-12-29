@@ -1089,13 +1089,15 @@ const ENVS = Object.fromEntries(Object.entries(ENVIRONMENTS).map(([id, e]) => [i
   requestAnimationFrame(loop);
   // the console's engine, solved again here with the same inputs
   let sent = location.hash.includes('e=') ? JSON.stringify(custom?.body ?? null) : '';
-  const showConsoleEngine = (body, name) => {
-    const key = JSON.stringify(body);
+  // `like` is the gallery engine the console opened, whose block and valve train are then drawn
+  const showConsoleEngine = (body, name, like) => {
+    const key = JSON.stringify(body) + (like ?? '');
     if (key === sent) return;
     sent = key;
     takeOver();
-    const same = current?.id === 'custom' && E;
-    custom = {id: 'custom', name, sub: 'from the PistonLab console', body, hardware: {}};
+    const base = GALLERY.find((x) => x.id === like);
+    const same = current?.id === 'custom' && current.like === like && E;
+    custom = {id: 'custom', like, name, sub: base ? base.car : 'from the PistonLab console', body, hardware: base?.hardware ?? {}};
     overrides = {};
     if (same) {
       current = custom;

@@ -13,9 +13,13 @@
   }});
   let ws = null;
   let linking = false;
+  // the engine opened by name: whether it is still that one, and whether its inputs were touched
+  const E = window.DASEngines;
+  const own = () => (E.open?.family === P.engine() ? E.open : null);
+  const name3d = () => (own() ? `${own().name}${E.unchanged(P.solvedInput()) ? '' : ', changed'}` : `${P.label()} from the console`);
   const link = (live) => {
     if (!live?.J || !P.result()) return;
-    return live.showConsoleEngine(P.engine(), P.solvedInput(), `${P.label()} from the console`);
+    return live.showConsoleEngine(P.engine(), P.solvedInput(), name3d(), own()?.id, !!own() && E.unchanged(P.solvedInput()));
   };
   const table = () => Object.values(P.result()?.station_table ?? {});
   const heat = (s) => s.stagnation_temperature_K ?? s.Tt_K;
@@ -63,7 +67,7 @@
     right: [{sel: `${TJ} > .results-panel`, mirror: TJ}, {sel: `${ADV} > .results-panel`, mirror: ADV}],
     views: [
       {id: 'engine', label: 'Engine', nodes: ['.viewer-panel']},
-      {id: '3d', label: '3D', src: () => `/jet/3d/?embed=ws#g=${ENGINE[P.engine()] ?? 'cfm56'}`, poster: '/lab/home/jet-entry-wide.webp?v=2', title: 'The engine in 3D',
+      {id: '3d', label: '3D', src: () => `/jet/3d/?embed=ws#g=${own()?.id ?? ENGINE[P.engine()] ?? 'cfm56'}`, still: () => (own() ? {id: own().id, name: own().name} : {id: ENGINE[P.engine()], name: E.list[ENGINE[P.engine()]]?.name ?? P.label(), like: true}), title: 'The engine in 3D',
         onReady: (live, w) => {
           w.addEventListener('das:pick', (e) => {
             if (e.detail) behind(live);
@@ -85,7 +89,16 @@
       {id: 'sweep', label: 'Parameter sweep', nodes: ['.sweep-panel', '.advanced-sweep-panel']},
     ],
     researchSplit: 'graphs',
-    engine: () => P.label(),
+    engine: () => (own() ? `${own().name}${E.unchanged(P.input()) ? '' : ', changed'}` : P.label()),
+    family: () => P.engine(),
+    openEngine: (e) => P.setState(P.engineState(e)),
+    sameEngine: (e) => e.family === P.engine(),
+    changedEngine: () => !E.unchanged(P.input()),
+    setStation: (n) => {
+      const s = table().find((x) => String(x.station) === String(n));
+      if (s) P.setStation(s.station);
+      return !!s;
+    },
     fidelity: () => P.result()?.model_status?.fidelity_label ?? 'Level 0: constant properties, ideal components',
     changed: () => !!P.solvedInput() && JSON.stringify(P.input()) !== JSON.stringify(P.solvedInput()),
     solver: () => window.DAS_VERSION ?? '',
@@ -97,12 +110,14 @@
       const q = [['thrust', 'Net thrust', r.thrust_kN, 'kN', 2], ['tsfc', 'TSFC', r.TSFC_kg_per_kN_hr, 'kg/(kN h)', 2], ['st', 'Specific thrust', r.specific_thrust_N_per_kg_s, 'N s/kg', 1], ['far', 'Fuel-air ratio', r.fuel_air_ratio, '', 5],
         ['wf', 'Fuel flow', r.fuel_flow_kg_s, 'kg/s', 3], ['v9', 'Exit velocity', r.exit_velocity_m_s, 'm/s', 1], ['eth', 'Thermal efficiency', r.thermal_efficiency_estimate == null ? null : r.thermal_efficiency_estimate * 100, '%', 2],
         ['ep', 'Propulsive efficiency', r.propulsive_efficiency_estimate == null ? null : r.propulsive_efficiency_estimate * 100, '%', 2], ['eo', 'Overall efficiency', r.overall_efficiency_estimate == null ? null : r.overall_efficiency_estimate * 100, '%', 2], ['psh', 'Shaft power', r.shaft_power_kW, 'kW', 0]];
-      return q.filter((x) => x[2] != null).map(([id, label, value, unit, digits]) => ({id, label, value, unit, digits, origin: 'Calculated'}));
+      return q.filter((x) => x[2] != null).map(([id, label, value, unit, digits]) => ({id, label, value, unit, digits}));
     },
+    aliases: {eo: ['Overall η'], eth: ['Thermal η'], ep: ['Propulsive η']},
+    request: () => (P.solvedInput() ? {route: `/simulate/${P.engine()}`, input: P.solvedInput()} : null),
     state: {get: P.getState, set: P.setState, check: (s) => (typeof s.tj === 'object' && (s.e == null || ENGINE[s.e]) ? null : 'The engine in that file is not one PropulsionLab knows.')},
     exports: () => [
       {label: 'Station table, CSV', run: () => $(P.engine() === 'turbojet' ? '#exportStationCsvButton' : '#exportAdvancedStationCsvButton')?.click()},
-      {label: 'Report, PDF', run: () => $('#downloadReportButton').click()}, {label: 'Python script', run: () => $('#exportPythonButton').click()},
+      {label: 'Python script', run: () => $('#exportPythonButton').click()},
       {label: 'Copy link to this engine', run: () => $(P.engine() === 'turbojet' ? '#shareLinkButton' : '#shareAdvancedLinkButton')?.click()}],
     links: [['3D viewer', '/jet/3d/'], ['Inverse solver', '/lab/inverse.html'], ['Validation', '/validation/'], ['Methodology', '/lab/methodology.html'], ['API reference', '/docs'], ['DAS LABS home', '/']],
     help: [{label: 'Guided tour', run: () => $('#tutorialButton')?.click()}, {label: 'User manual', run: () => ws.show('manual')}, {label: 'Methodology', href: '/lab/methodology.html'}, {label: 'Validation', href: '/validation/'}],

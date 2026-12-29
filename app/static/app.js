@@ -242,7 +242,7 @@ const apiStatus = $("#apiStatus");
 const stationTableBody = $("#stationTableBody");
 const warningsBox = $("#warnings");
 const stationCanvas = $("#stationCanvas");
-const engineViewerCanvas = $("#engineViewerCanvas");
+const engineSection = $("#engineSection");
 const stationInspector = $("#stationInspector");
 const nozzlePanel = $("#nozzlePanel");
 const advancedEngineForm = $("#advancedEngineForm");
@@ -265,7 +265,6 @@ let lastResult = null;
 let lastInputs = null; // the inputs lastResult was solved from
 let lastSweepPayload = null;
 let activeStation = null;
-let engineViewerHitRegions = [];
 
 /* ------------------------------------------------------------ *
  *  3. RESTRAINED COLOR PALETTE                                  *
@@ -673,10 +672,16 @@ async function applySharedState(state) {
   return true;
 }
 
+/** The state that opens one engine of ds/engines.json. Its input is complete, so nothing of an earlier engine is left in it. */
+function engineState(entry) {
+  return entry.family === "turbojet" ? { e: "turbojet", tj: entry.input } : { e: entry.family, tj: readFormInput(), adv: entry.input };
+}
+
 /* What the workspace shell reads and writes: the inputs, the last result, the picked station. */
 window.PropulsionLab = {
   getState: buildShareState,
   setState: applySharedState,
+  engineState,
   engine: () => selectedEngine,
   label: () => engineLabels[selectedEngine],
   result: () => lastResult,
@@ -867,7 +872,7 @@ function stationByNumber(stationNumber) {
 function updateStationInspector(stationNumber = activeStation) {
   const station = stationByNumber(stationNumber);
   if (!station) {
-    stationInspector.textContent = "Hover a station or section to inspect the local cycle state.";
+    stationInspector.textContent = "Choose a station or a part to read the state there.";
     return;
   }
   stationInspector.replaceChildren();
@@ -895,7 +900,7 @@ function setActiveStation(stationNumber) {
   activeStation = next;
   updateStationInspector(next);
   syncStationHighlights();
-  drawEngineCrossSection();
+  sectionDrawing?.pick(next);
   const picked = stationByNumber(next);
   window.DASPlot.cursor("station", next);
   window.dispatchEvent(new CustomEvent("das:station", { detail: { station: next, name: picked ? `Station ${next}, ${picked.name}` : "" } }));
@@ -941,7 +946,9 @@ function updateNozzlePanel(result) {
 
 function fillStationTable(tableBody, stationTable) {
   tableBody.replaceChildren();
-  for (const station of Object.values(stationTable).sort((a, b) => a.station - b.station)) {
+  // as the gas meets them, not by number: station 13 is ahead of 3, and 45 ahead of 5
+  const flow = [0, 2, 13, 3, 4, 45, 5, 7, 9, 19, 29];
+  for (const station of Object.values(stationTable).sort((a, b) => flow.indexOf(a.station) - flow.indexOf(b.station))) {
     const row = document.createElement("tr");
     row.dataset.station = String(station.station);
     const cells = [
@@ -1001,250 +1008,52 @@ function exportStationCsv(stationTable, filename) {
 }
 
 /* ------------------------------------------------------------ *
- *  16. CROSS-SECTION VIEWER (calm technical drawing)             *
+ *  16. CROSS-SECTION VIEWER (ds/schematic.js draws it)           *
  * ------------------------------------------------------------ */
 
+const sectionPrefs = (() => {
+  try { return { view: "detailed", shade: "", ...JSON.parse(localStorage.getItem("pl_section") || "{}") }; }
+  catch { return { view: "detailed", shade: "" }; }
+})();
+let sectionDrawing = null;
+
 function drawEngineCrossSection() {
-  const { context: ctx, width, height } = canvasScale(engineViewerCanvas);
-  ctx.clearRect(0, 0, width, height);
-
-  const centerY = height * 0.5;
-  const x = (r) => width * r;
-  const yTop = (r) => centerY - height * r;
-  const yBot = (r) => centerY + height * r;
-
-  const profiles = {
-    turbojet:  { start: 0.07, end: 0.94, maxRadius: 0.22, midRadius: 0.17, exitRadius: 0.075 },
-    turbofan:  { start: 0.06, end: 0.95, maxRadius: 0.28, midRadius: 0.21, exitRadius: 0.085 },
-    turboprop: { start: 0.08, end: 0.93, maxRadius: 0.18, midRadius: 0.14, exitRadius: 0.05 },
-    ramjet:    { start: 0.07, end: 0.94, maxRadius: 0.2,  midRadius: 0.19, exitRadius: 0.12 },
-    scramjet:  { start: 0.06, end: 0.96, maxRadius: 0.17, midRadius: 0.13, exitRadius: 0.15 },
-  };
-  const sectionMap = {
-    turbojet: [
-      ["Inlet",      0.08, 0.24],
-      ["Compressor", 0.24, 0.48],
-      ["Combustor",  0.48, 0.64],
-      ["Turbine",    0.64, 0.78],
-      ["Nozzle",     0.78, 0.94],
-    ],
-    turbofan: [
-      ["Fan",          0.07, 0.22],
-      ["Bypass / core",0.22, 0.43],
-      ["Compressor",   0.43, 0.55],
-      ["Combustor",    0.55, 0.68],
-      ["Turbine",      0.68, 0.8],
-      ["Nozzle",       0.8,  0.95],
-    ],
-    turboprop: [
-      ["Inlet",        0.08, 0.22],
-      ["Gearbox",      0.22, 0.36],
-      ["Compressor",   0.36, 0.52],
-      ["Combustor",    0.52, 0.66],
-      ["Turbine",      0.66, 0.81],
-      ["Exhaust",      0.81, 0.93],
-    ],
-    ramjet: [
-      ["Diffuser",   0.07, 0.38],
-      ["Combustor",  0.38, 0.7],
-      ["Nozzle",     0.7,  0.94],
-    ],
-    scramjet: [
-      ["Compression inlet", 0.06, 0.34],
-      ["Isolator",          0.34, 0.48],
-      ["Combustor",         0.48, 0.75],
-      ["Expansion nozzle",  0.75, 0.96],
-    ],
-  };
-  const sectionStations = {
-    turbojet: { Inlet: 2, Compressor: 3, Combustor: 4, Turbine: 5, Nozzle: 9 },
-    turbofan: { Fan: 13, "Bypass / core": 13, Compressor: 3, Combustor: 4, Turbine: 5, Nozzle: 9 },
-    turboprop: { Inlet: 2, Gearbox: 5, Compressor: 3, Combustor: 4, Turbine: 5, Exhaust: 9 },
-    ramjet: { Diffuser: 2, Combustor: 4, Nozzle: 9 },
-    scramjet: { "Compression inlet": 2, Isolator: 3, Combustor: 4, "Expansion nozzle": 9 },
-  };
-  const stationMarkerMap = {
-    turbojet:  [[0,0.05],[2,0.24],[3,0.48],[4,0.64],[5,0.78],[9,0.94]],
-    turbofan:  [[0,0.05],[2,0.2],[13,0.36],[3,0.55],[4,0.68],[5,0.8],[9,0.95]],
-    turboprop: [[0,0.05],[2,0.22],[3,0.52],[4,0.66],[5,0.81],[9,0.93]],
-    ramjet:    [[0,0.05],[2,0.38],[4,0.7],[9,0.94]],
-    scramjet:  [[0,0.05],[2,0.34],[3,0.48],[4,0.75],[9,0.96]],
-  };
-  const architectureInfo = {
-    turbojet: {
-      path:  "0 ambient → 2 inlet → 3 compressor → 4 combustor → 5 turbine → 9 nozzle",
-      use:   "Use the station path to connect cycle jumps to thrust, TSFC, and nozzle choking.",
-      check: "Watch compressor PR, turbine inlet temperature, and nozzle state.",
-    },
-    turbofan: {
-      path:  "0 → 2 inlet → 13 fan / bypass · core 3 → 4 → 5 → 9 / 19 nozzles",
-      use:   "Use it to separate core thrust from bypass-flow effects.",
-      check: "Watch bypass ratio, fan PR, and core nozzle choking.",
-    },
-    turboprop: {
-      path:  "0 → 2 inlet → 3 compressor → 4 combustor → 5 power turbine → exhaust",
-      use:   "Shaft power dominates over residual jet thrust.",
-      check: "Watch propeller work fraction, shaft power, residual nozzle velocity.",
-    },
-    ramjet: {
-      path:  "0 freestream → 2 diffuser → 4 combustor → 9 nozzle",
-      use:   "Ram compression without rotating machinery.",
-      check: "Watch Mach, inlet recovery, and combustor pressure loss.",
-    },
-    scramjet: {
-      path:  "0 hypersonic → 2 inlet → 3 isolator → 4 combustor → 9 nozzle",
-      use:   "Supersonic-combustion architecture.",
-      check: "Watch Mach, combustor Mach, inlet recovery, and expansion nozzle.",
-    },
-  };
-
-  const profile = profiles[selectedEngine] || profiles.turbojet;
-  const sections = sectionMap[selectedEngine] || sectionMap.turbojet;
-  const info = architectureInfo[selectedEngine] || architectureInfo.turbojet;
-  const stationFor = sectionStations[selectedEngine] || sectionStations.turbojet;
-  const stationMarkers = stationMarkerMap[selectedEngine] || stationMarkerMap.turbojet;
-  engineViewerHitRegions = [];
-
-  /* ===== nacelle silhouette ===== */
-  function silhouettePath() {
-    const path = new Path2D();
-    path.moveTo(x(profile.start), centerY);
-    path.bezierCurveTo(
-      x(profile.start + 0.08), yTop(profile.maxRadius * 0.85),
-      x(profile.start + 0.24), yTop(profile.maxRadius),
-      x(0.5), yTop(profile.midRadius));
-    path.bezierCurveTo(
-      x(0.7), yTop(profile.midRadius * 0.95),
-      x(profile.end - 0.08), yTop(profile.exitRadius),
-      x(profile.end), centerY);
-    path.bezierCurveTo(
-      x(profile.end - 0.08), yBot(profile.exitRadius),
-      x(0.7), yBot(profile.midRadius * 0.95),
-      x(0.5), yBot(profile.midRadius));
-    path.bezierCurveTo(
-      x(profile.start + 0.24), yBot(profile.maxRadius),
-      x(profile.start + 0.08), yBot(profile.maxRadius * 0.85),
-      x(profile.start), centerY);
-    path.closePath();
-    return path;
+  const named = window.DASEngines?.open?.family === selectedEngine ? window.DASEngines.open : null;
+  const input = lastResult ? lastInputs : selectedEngine === "turbojet" ? readFormInput() : {};
+  sectionDrawing = window.DASSchematic.draw(engineSection, {
+    family: selectedEngine, input: input || {}, hardware: named?.hardware ?? null, name: named?.name,
+    table: lastResult?.station_table ?? null, station: activeStation, ...sectionPrefs, onPick: setActiveStation,
+  });
+  const { note, typical, scale, staged } = sectionDrawing;
+  $("#sectionNote").textContent = `Representative geometry, not to scale. ${!staged ? "" : typical ? "Typical stage counts. " : `Stage counts of the ${named.name}. `}${note}.`;
+  const key = $("#sectionKey");
+  key.hidden = !scale;
+  if (scale) {
+    key.querySelector("i").style.background = scale.css;
+    key.querySelector("b").textContent = `${scale.name}, ${scale.unit}${scale.log ? ", logarithmic" : ""}`;
+    key.querySelector("span").textContent = scale.lo;
+    key.querySelector("em").textContent = scale.hi;
   }
-  const shell = silhouettePath();
+}
 
-  /* ===== subtle section bands ===== */
-  ctx.save();
-  ctx.clip(shell);
-  for (const [label, startR, endR] of sections) {
-    const stationNumber = stationFor[label];
-    const isActive = Number(stationNumber) === Number(activeStation);
-    const region = {
-      label, station: stationNumber,
-      x0: x(startR), x1: x(endR),
-      y0: yTop(profile.maxRadius), y1: yBot(profile.maxRadius),
-    };
-    engineViewerHitRegions.push(region);
-
-    ctx.fillStyle = isActive
-      ? "rgba(255, 255, 255, 0.06)"
-      : "rgba(255, 255, 255, 0.012)";
-    ctx.fillRect(
-      x(startR), yTop(profile.maxRadius),
-      x(endR - startR), height * profile.maxRadius * 2);
-
-    // thin vertical divider on the right edge
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x(endR), yTop(profile.maxRadius));
-    ctx.lineTo(x(endR), yBot(profile.maxRadius));
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  /* ===== nacelle outline ===== */
-  ctx.strokeStyle = "rgba(244, 244, 245, 0.62)";
-  ctx.lineWidth = 1;
-  ctx.stroke(shell);
-
-  /* ===== centerline ===== */
-  ctx.beginPath();
-  ctx.moveTo(x(profile.start + 0.02), centerY);
-  ctx.lineTo(x(profile.end - 0.02), centerY);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-  ctx.setLineDash([2.4, 3]);
-  ctx.lineWidth = 0.75;
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  /* ===== section labels ===== */
-  ctx.font = "500 10.5px 'Inter', system-ui";
-  ctx.textAlign = "center";
-  for (const [label, startR, endR] of sections) {
-    const stationNumber = stationFor[label];
-    const isActive = Number(stationNumber) === Number(activeStation);
-    const labelX = x((startR + endR) / 2);
-    const labelWidth = x(endR - startR);
-    if (labelWidth < 70) continue;
-    ctx.fillStyle = isActive ? "rgba(244, 244, 245, 0.95)" : "rgba(244, 244, 245, 0.55)";
-    ctx.fillText(label.toUpperCase(), labelX, centerY + 4);
-  }
-  ctx.textAlign = "left";
-
-  /* ===== station axis below ===== */
-  const axisY = yBot(profile.maxRadius * 1.32);
-  ctx.beginPath();
-  ctx.moveTo(x(profile.start - 0.02), axisY);
-  ctx.lineTo(x(profile.end + 0.02), axisY);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
-  ctx.lineWidth = 0.75;
-  ctx.stroke();
-
-  /* ===== station markers ===== */
-  ctx.font = "500 10px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.textAlign = "center";
-  for (const [stationNumber, ratio] of stationMarkers) {
-    const markerX = x(ratio);
-    const isActive = Number(stationNumber) === Number(activeStation);
-    // leader from engine to axis
-    ctx.beginPath();
-    ctx.moveTo(markerX, yBot(profile.maxRadius));
-    ctx.lineTo(markerX, axisY);
-    ctx.strokeStyle = isActive ? "rgba(244, 244, 245, 0.9)" : "rgba(255, 255, 255, 0.16)";
-    ctx.lineWidth = isActive ? 1 : 0.75;
-    ctx.stroke();
-
-    // marker
-    ctx.beginPath();
-    ctx.arc(markerX, axisY, isActive ? 4 : 3, 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? "#f4f4f5" : palette.surface;
-    ctx.fill();
-    ctx.strokeStyle = isActive ? "#f4f4f5" : "rgba(255, 255, 255, 0.32)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // station number
-    ctx.fillStyle = isActive ? "rgba(244, 244, 245, 0.95)" : "rgba(244, 244, 245, 0.48)";
-    ctx.fillText(String(stationNumber), markerX, axisY + 18);
-  }
-  ctx.textAlign = "left";
-
-  /* ===== legend insights ===== */
-  const legend = document.querySelector("#engineViewerLegend");
-  legend.replaceChildren();
-  const insights = [
-    ["Station path", info.path],
-    ["How to read this", info.use],
-    ["What to check", info.check],
-  ];
-  for (const [label, value] of insights) {
-    const item = document.createElement("article");
-    item.className = "viewer-insight";
-    const title = document.createElement("span");
-    title.textContent = label;
-    const body = document.createElement("strong");
-    body.textContent = value;
-    item.append(title, body);
-    legend.append(item);
-  }
+document.querySelectorAll("[data-section-view]").forEach((b) => {
+  b.setAttribute("aria-pressed", String(b.dataset.sectionView === sectionPrefs.view));
+  b.addEventListener("click", () => {
+    sectionPrefs.view = b.dataset.sectionView;
+    document.querySelectorAll("[data-section-view]").forEach((q) => q.setAttribute("aria-pressed", String(q === b)));
+    keepSection();
+  });
+});
+$("#sectionShade").value = sectionPrefs.shade;
+$("#sectionShade").addEventListener("change", (e) => { sectionPrefs.shade = e.target.value; keepSection(); });
+$("#sectionSave").addEventListener("click", () => {
+  if (!sectionDrawing) return;
+  window.DASWorkspace.download(`${selectedEngine}-section.svg`, window.DASSchematic.toFile(sectionDrawing.svg), "image/svg+xml");
+});
+window.addEventListener("das:solved", drawEngineCrossSection);
+function keepSection() {
+  try { localStorage.setItem("pl_section", JSON.stringify(sectionPrefs)); } catch { /* storage blocked */ }
+  drawEngineCrossSection();
 }
 
 /* ------------------------------------------------------------ *
@@ -1811,7 +1620,6 @@ function selectEngine(engineType) {
   $("#downloadReportButton").disabled = false;
   $("#downloadReportButton").textContent = `Download ${engineLabels[engineType].toLowerCase()} PDF`;
   $("#reportStatus").textContent = "";
-  drawEngineCrossSection();
   if (engineType !== "turbojet") renderAdvancedInputs();
   // Drop the previous engine's cycle result so the Graphs tab does not show
   // stations from a different architecture (e.g. fan 13 / bypass 19 / LPT 45
@@ -1820,6 +1628,7 @@ function selectEngine(engineType) {
     lastResult = null;
     updateGraphCanvases();
   }
+  drawEngineCrossSection();
 }
 
 /* ------------------------------------------------------------ *
@@ -2746,19 +2555,6 @@ $("#runCompareButton").addEventListener("click", async () => {
   catch (error) { $("#compareCards").textContent = error.message; }
 });
 
-engineViewerCanvas.addEventListener("mousemove", (event) => {
-  const rect = engineViewerCanvas.getBoundingClientRect();
-  const px = event.clientX - rect.left;
-  const py = event.clientY - rect.top;
-  const hit = engineViewerHitRegions.find(
-    (r) => px >= r.x0 && px <= r.x1 && py >= r.y0 && py <= r.y1,
-  );
-  engineViewerCanvas.style.cursor = hit?.station ? "pointer" : "default";
-  if (hit?.station && Number(hit.station) !== Number(activeStation)) {
-    setActiveStation(hit.station);
-  }
-});
-
 form.addEventListener("input", (event) => {
   const field = event.target;
   if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
@@ -2851,14 +2647,6 @@ document.getElementById("heroSweepButton")?.addEventListener("click", async () =
   }
 });
 
-let resizeTimer = null;
-window.addEventListener("resize", () => {
-  if (resizeTimer) window.clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(() => {
-    drawEngineCrossSection();
-  }, 220);
-});
-
 /* ------------------------------------------------------------ *
  *  28. BOOT (no overlay, direct fade-in via CSS)                *
  * ------------------------------------------------------------ */
@@ -2874,7 +2662,12 @@ async function boot() {
     // If the URL carries a shared scenario, restore it; otherwise boot the
     // default turbojet cycle + sweep.
     const shared = readSharedStateFromUrl();
-    if (shared && (await applySharedState(shared))) {
+    const named = shared ? null : await window.DASEngines?.find();
+    if (window.DASEngines) window.DASEngines.plain = buildShareState();
+    if (named) {
+      await applySharedState(engineState(named));
+      if (selectedEngine === "turbojet") await runSweep();
+    } else if (shared && (await applySharedState(shared))) {
       if (selectedEngine === "turbojet") await runSweep();
     } else {
       selectEngine("turbojet");

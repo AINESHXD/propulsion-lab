@@ -605,13 +605,18 @@ button.unit-toggle:hover { color: var(--text); border-color: var(--line-2); }
   gap: 12px;
 }
 
-#engineViewerCanvas {
-  width: 100%;
-  height: auto;
-  display: block;
-  background: var(--surface);
-  border-radius: 6px;
-}
+.engine-section { min-height: 170px; }
+.engine-section svg { display: block; width: 100%; height: 100%; }
+.section-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: var(--text-2); }
+.section-bar label { display: flex; align-items: center; gap: 8px; }
+.section-bar select { width: auto; }
+.section-key { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.section-key[hidden] { display: none; }
+.section-key b { font-weight: 500; }
+.section-key i { width: 110px; height: 8px; border-radius: 2px; }
+.section-key em { font-style: normal; }
+.section-save { margin-left: auto; }
+.section-note { margin: 0; font-size: 12.5px; color: var(--text-3); }
 .station-inspector {
   display: flex;
   flex-wrap: wrap;
@@ -2765,3 +2770,8 @@ a:focus-visible,
 /* a sign beside every warning, so its level does not rest on colour */
 .warning-item span::before, .limit b::before, .bd-warn b::before { content: "\25B2\00A0"; font-size: .8em; }
 .warning-item.critical span::before, .limit.warning b::before, .bd-warn.warning b::before { content: "\25C6\00A0"; }
+.section-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; }
+.section-seg button, .section-save { appearance: none; background: none; border: 0; color: var(--text-2); font: inherit; min-height: 28px; padding: 0 11px; border-radius: 4px; cursor: pointer; }
+.section-seg button:hover, .section-save:hover { color: var(--text); }
+.section-seg [aria-pressed="true"] { background: var(--surface-3, rgba(255, 255, 255, 0.09)); color: var(--text); }
+.section-save { border: 1px solid var(--line); }

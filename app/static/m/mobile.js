@@ -588,7 +588,7 @@
     card.append(el("div", "m-metric-label", label));
     const val = el("div", "m-metric-value");
     val.append(document.createTextNode(num));
-    if (unit) val.append(Object.assign(el("span", "m-metric-unit"), { textContent: unit }));
+    if (unit && num !== "n/a") val.append(Object.assign(el("span", "m-metric-unit"), { textContent: ` ${unit}` }));
     card.append(val);
     return card;
   }
@@ -1017,6 +1017,31 @@
     });
   }
 
+  /** /m?engine=cfm56, the same links as the desktop console: open that engine and solve it */
+  async function openLinked() {
+    const id = new URLSearchParams(location.search).get("engine");
+    if (!id) return;
+    let engine = null;
+    try {
+      engine = (await (await fetch("/lab/ds/engines.json?v=1")).json()).propulsion[id];
+    } catch {
+      setStatus("The list of engines could not be loaded", "error");
+      return;
+    }
+    if (!engine || !ENGINES[engine.family]) {
+      setStatus(`There is no engine called ${id} here`, "error");
+      return;
+    }
+    selectEngine(engine.family);
+    state.working[engine.family] = { ...ENGINES[engine.family].defaults, ...engine.input };
+    state.activePreset[engine.family] = null;
+    buildFields();
+    buildPresets();
+    $("#designTitle").textContent = `${engine.name} design point`;
+    await runSimulation();
+    if (state.lastResult) setStatus(`${engine.name} solved`, "ok");
+  }
+
   async function pingApi() {
     try {
       const res = await fetch("/api");
@@ -1035,7 +1060,7 @@
     buildPresets();
     buildSweepControls();
     bindEvents();
-    pingApi();
+    pingApi().then(openLinked);
     loadPresets();
   }
 

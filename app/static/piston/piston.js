@@ -63,7 +63,7 @@ function setKey(key, val) {
   const el = document.querySelector(`[data-key="${key}"]`);
   if (!el) return;
   if (STRING_KEYS.has(key)) el.value = val;
-  else el.value = el.dataset.scale ? val / parseFloat(el.dataset.scale) : val;
+  else el.value = el.dataset.scale ? Number((val / parseFloat(el.dataset.scale)).toPrecision(12)) : typeof val === "boolean" ? Number(val) : val;
 }
 
 /** Load a freshly built engine into the console and re-solve it. */
@@ -133,7 +133,7 @@ function applyPreset(name) {
     const el = document.querySelector(`[data-key="${key}"]`);
     if (!el) continue;
     if (STRING_KEYS.has(key)) el.value = val;
-    else el.value = el.dataset.scale ? val / parseFloat(el.dataset.scale) : val;
+    else el.value = el.dataset.scale ? Number((val / parseFloat(el.dataset.scale)).toPrecision(12)) : val;
   }
   document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("is-active", b.dataset.preset === name));
   updateReadouts();
@@ -158,7 +158,7 @@ function applyEngineType(type) {
     const el = document.querySelector(`[data-key="${key}"]`);
     if (!el) continue;
     if (STRING_KEYS.has(key)) el.value = val;
-    else el.value = el.dataset.scale ? val / parseFloat(el.dataset.scale) : val;
+    else el.value = el.dataset.scale ? Number((val / parseFloat(el.dataset.scale)).toPrecision(12)) : val;
   }
   document.querySelectorAll(".preset").forEach((b) => b.classList.remove("is-active"));
   updateReadouts();
@@ -291,7 +291,7 @@ function renderResult(r) {
   // limit banner
   const banner = document.getElementById("limitBanner");
   banner.innerHTML = (r.operating_warnings || [])
-    .map((w) => `<div class="limit ${w.severity}"><b>${w.kind.replace("_", " ")}</b><span>${w.message}</span></div>`)
+    .map((w) => `<div class="limit ${w.severity}"><b>${w.kind[0].toUpperCase()}${w.kind.slice(1).replaceAll("_", " ")}</b><span>${w.message}</span></div>`)
     .join("");
   window.renderModelStatus && window.renderModelStatus(banner, r.model_status);
 
@@ -1464,6 +1464,26 @@ window.PistonLab = {
     syncEngineType();
     return solve();
   },
+  /** open an engine of ds/engines.json: every input it has, exactly, and its own crank and bank layout */
+  openEngine: (entry) => {
+    for (const [k, v] of Object.entries(entry.input)) {
+      const el = document.querySelector(`[data-key="${k}"]`);
+      if (!el || v == null) continue;
+      if (el.type === "range") el.step = el.dataset.step ??= el.step;   // the slider's own step, unless this value falls between two
+      setKey(k, v);
+      if (el.type === "range" && Math.abs(Number(el.value) * (parseFloat(el.dataset.scale) || 1) - v) > 1e-9 * Math.abs(v || 1)) {
+        el.step = "any";
+        setKey(k, v);
+      }
+    }
+    builderExtras = { layout: entry.input.layout, valve_timing: entry.input.valve_timing, valve_geometry: entry.input.valve_geometry };
+    const card = document.getElementById("configCard");
+    if (card) card.hidden = true;
+    document.querySelectorAll(".preset").forEach((b) => b.classList.remove("is-active"));
+    updateReadouts();
+    syncEngineType();
+    return solve();
+  },
   result: () => lastResult,
   input: readInputs,
   setMode,
@@ -1597,6 +1617,9 @@ export function startPiston() {
   setMode(localStorage.getItem(MODE_KEY) || "enthusiast");
   syncEngineType();
   updateReadouts();
-  solve();
+  const E = window.DASEngines;
+  if (E) E.plain = window.PistonLab.getState();
+  if (E?.asked.engine) E.find().then((entry) => (entry ? window.PistonLab.openEngine(entry) : solve()));
+  else solve();
   requestAnimationFrame(animFrame);   // start the live engine
 }

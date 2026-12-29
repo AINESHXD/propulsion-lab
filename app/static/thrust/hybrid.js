@@ -44,6 +44,7 @@
       foot(); mark(); solve();
     },
     result: () => last && last.r, input: () => last && last.b,
+    load: (id) => loadPreset(presets.find((p) => p.id === id)),
     name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom hybrid motor", preset: () => presetId,
   };
   const foot = () => { $("hFoot").textContent = cat.fuels.find((f) => f.id === $("hPair").value)?.source ?? ""; };

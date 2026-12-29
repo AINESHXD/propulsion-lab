@@ -24,7 +24,7 @@
               "(max-width: 760px), (max-height: 500px) and (pointer: coarse)"
             ).matches
           ) {
-            location.replace("/m");
+            location.replace("/m" + location.search + location.hash);
           }
         } catch (e) {}
       })();
@@ -361,12 +361,20 @@
           <h2 class="section-title" id="viewerHeading">Hover any section to inspect the local state.</h2>
         </div>
         <div class="panel viewer-panel">
-          <canvas id="engineViewerCanvas" width="1180" height="280"
-                  aria-label="Selected engine cross-section"></canvas>
-          <div id="stationInspector" class="station-inspector">
-            Hover a station or section to inspect the local cycle state.
+          <div class="section-bar">
+            <div class="section-seg" role="group" aria-label="Drawing">
+              <button type="button" data-section-view="detailed">Detailed</button>
+              <button type="button" data-section-view="simple">Simplified</button>
+            </div>
+            <label>Shade the gas path <select id="sectionShade"><option value="">None</option><option value="T">Total temperature</option><option value="p">Total pressure</option></select></label>
+            <span id="sectionKey" class="section-key" hidden><b></b><span></span><i></i><em></em></span>
+            <button type="button" id="sectionSave" class="section-save">Save SVG</button>
           </div>
-          <div id="engineViewerLegend" class="viewer-legend"></div>
+          <div id="engineSection" class="engine-section"></div>
+          <p id="sectionNote" class="section-note"></p>
+          <div id="stationInspector" class="station-inspector">
+            Choose a station or a part to read the state there.
+          </div>
         </div>
       </section>
 
@@ -1742,7 +1750,9 @@
 
     <script src="/lab/model-status.js?v=20270102"></script>
     <script src="/lab/level1-compare.js?v=20270102"></script>
-    <script src="/lab/ds/plot.js?v=1"></script>
+    <script src="/lab/ds/plot.js?v=2"></script>
+    <script src="/lab/ds/engines.js?v=1" data-lab="propulsion"></script>
+    <script src="/lab/ds/schematic.js?v=1"></script>
     <script src="/lab/app.js?v=20270102"></script>
     <script src="/lab/tour.js?v=20270102"></script>
     <script src="/lab/help.js?v=20270102"></script>
@@ -1794,7 +1804,10 @@
     </script>
     <script src="/lab/workstation.js?v=20270102" defer></script>
     <script src="/lab/ds/workspace.js?v=1" defer></script>
+    <script src="/lab/ds/provenance.js?v=1" defer></script>
+    <script src="/lab/ds/studies.js?v=1" defer></script>
     <script src="/lab/ds/fields.js?v=1" defer></script>
     <script src="/lab/ds/lab-propulsion.js?v=1" defer></script>
+    <script src="/lab/ds/tables.js?v=1" defer></script>
   </body>
 </html>

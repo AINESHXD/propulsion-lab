@@ -7,6 +7,8 @@
              marks?: [{x, label}], points?: [{x, y, axis?, label?, color?}], bands?: [{lo: [[x,y]], hi: [[x,y]], color, name}],
              link?: 'name', onPick?(t), origin?: 'Calculated', note?, empty?: 'text',
              rows?: true  a bar each way from zero for every x.cats entry, one per series, drawn lying down}
+   A series with scatter: true is separate cases, not a curve: shape 'circle' | 'square' | 'triangle', names: [case names],
+   err: [half-width of each error bar]. xq: {label, unit} on the spec names what x is in the tooltip.
    A series with quiet: true is background (a map's speed lines): the cursor does not read it.
    Points on charts with the same `link` share a cursor: t is the point's third value, or its x.
    Every number drawn is one the caller passed in. Nothing is smoothed or filled between them except the straight segments. */
@@ -35,6 +37,18 @@
     for (let e = Math.floor(Math.log10(a)); e <= Math.ceil(Math.log10(b)); e++) for (const k of b / a > 1e3 ? [1] : [1, 2, 5]) if (k * 10 ** e >= a * 0.999 && k * 10 ** e <= b * 1.001) out.push(k * 10 ** e);
     return out.length > 1 ? out : linTicks(a, b, 4);
   };
+  /** a curve read at x by the straight line between its two nearest points; null outside it */
+  const between = (pts, x) => {
+    const v = pts.filter((p) => p[1] != null && isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+    const i = v.findIndex((p) => p[0] >= x);
+    if (i < 0) return null;
+    if (v[i][0] === x) return v[i][1];
+    if (!i) return null;
+    const [a, b] = [v[i - 1], v[i]];
+    return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  };
+  const mark = (shape, x, y, r, style) => (shape === 'square' ? `<rect x="${(x - r * 0.88).toFixed(1)}" y="${(y - r * 0.88).toFixed(1)}" width="${(r * 1.76).toFixed(1)}" height="${(r * 1.76).toFixed(1)}" ${style}/>`
+    : shape === 'triangle' ? `<path d="M${x.toFixed(1)} ${(y - r * 1.15).toFixed(1)}l${(r * 1.1).toFixed(1)} ${(r * 1.95).toFixed(1)}h${(-r * 2.2).toFixed(1)}Z" ${style}/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" ${style}/>`);
   const resolve = (c, at) => {
     const m = /^var\((--[\w-]+)\)$/.exec(c ?? '');
     return m ? getComputedStyle(at).getPropertyValue(m[1]).trim() || '#888' : c;
@@ -82,23 +96,46 @@
     }
 
     set(spec) {
-      const was = this.spec;
+      const was = this.raw;
+      this.raw = spec;
       if (was && (was.x.label !== spec.x.label || was.title !== spec.title || was.series.length !== spec.series.length)) {
         this.view = null;
         this.limits = {};
         this.base = null;
+        this.diff = null;
+        this.notes = [];
+        if (was.x.label !== spec.x.label || was.title !== spec.title) this.refs = null;
         this.off.clear();
         this.log = {};
       }
-      this.spec = spec;
+      this.derive();
       if (!this.over) this.t = spec.hold ?? null;
       this.render();
+    }
+
+    /** what is drawn: the caller's spec, with any measured points laid over it, or as a difference from the baseline curves */
+    derive() {
+      const s = this.raw;
+      let series = s.series;
+      let y = s.y;
+      if (this.diff && this.base) {
+        const pct = this.diff === 'percent';
+        series = series.filter((q) => !q.prev && this.base.some((b) => b.name === q.name)).map((q) => {
+          const b = this.base.find((c) => c.name === q.name);
+          return {...q, pts: q.pts.map((p) => {
+            const v = between(b.pts, p[0]);
+            return [p[0], p[1] == null || v == null || (pct && v === 0) ? null : pct ? (100 * (p[1] - v)) / Math.abs(v) : p[1] - v, p[2]];
+          })};
+        });
+        y = s.y.map((o) => ({label: `${o.label}, change from baseline`, unit: pct ? '%' : o.unit, zero: true}));
+      } else if (this.refs) series = [...series, this.refs];
+      this.spec = series === s.series ? s : {...s, series, y, bands: this.diff ? [] : s.bands, points: this.diff ? [] : s.points};
     }
 
     ranges() {
       const s = this.spec;
       const shown = s.series.filter((q) => !this.off.has(q.name));
-      const pool = [...shown, ...(this.base ?? []).filter((q) => !this.off.has(q.name))];
+      const pool = [...shown, ...(this.diff ? [] : this.base ?? []).filter((q) => !this.off.has(q.name))];
       const fin = (a) => a.filter((v) => v != null && isFinite(v));
       const fit = (vals, o, log) => {
         let v = fin(vals);
@@ -217,7 +254,7 @@
       g += `<g clip-path="url(#${id})">`;
       for (const b of s.bands ?? []) g += `<path d="${path([...b.lo, ...[...b.hi].reverse()], 0, true)}" fill="${col(b.color)}" fill-opacity=".1"/>`;
       for (const k of s.marks ?? []) if (k.x != null && isFinite(X(k.x))) g += `<line x1="${f(X(k.x))}" x2="${f(X(k.x))}" y1="${m.t}" y2="${H - m.b}" stroke="${T.faint}" stroke-dasharray="3 4"/>${k.label ? `<text x="${f(X(k.x) + (X(k.x) > W - m.r - 90 ? -5 : 5))}" y="${m.t + 10}" text-anchor="${X(k.x) > W - m.r - 90 ? 'end' : 'start'}" fill="${T.dim}">${esc(k.label)}</text>` : ''}`;
-      for (const q of this.base ?? []) if (!this.off.has(q.name)) g += `<path d="${path(q.pts, q.axis ?? 0, q.loop)}" fill="none" stroke="${col(q.color)}" stroke-width="1.2" stroke-dasharray="2 4" stroke-opacity=".75"/>`;
+      for (const q of this.diff ? [] : this.base ?? []) if (!this.off.has(q.name)) g += `<path d="${path(q.pts, q.axis ?? 0, q.loop)}" fill="none" stroke="${col(q.color)}" stroke-width="1.2" stroke-dasharray="2 4" stroke-opacity=".75"/>`;
       for (const q of s.series) {
         if (this.off.has(q.name)) continue;
         const ax = q.axis ?? 0;
@@ -229,6 +266,19 @@
             const y0 = Y[ax](Math.max(R.y[ax][0], 0));
             const y = Y[ax](p[1]);
             g += `<rect x="${f(X(p[0]) - w / 2)}" y="${f(Math.min(y, y0))}" width="${f(w)}" height="${f(Math.abs(y0 - y))}" fill="${col(q.colors?.[i] ?? q.color)}"/><text x="${f(X(p[0]))}" y="${f(p[1] < 0 ? y + 13 : y - 5)}" text-anchor="middle" fill="${T.ink}">${esc(num(p[1]))}</text>`;
+          });
+          continue;
+        }
+        if (q.scatter) {
+          q.pts.forEach((p, i) => {
+            const [px, py] = [X(p[0]), Y[ax](p[1])];
+            if (p[1] == null || !isFinite(px) || !isFinite(py)) return;
+            const e = q.err?.[i];
+            if (e > 0) {
+              const [a, b] = [Y[ax](p[1] + e), Y[ax](p[1] - e)];
+              g += `<path d="M${f(px)} ${f(a)}V${f(b)}M${f(px - 4)} ${f(a)}h8M${f(px - 4)} ${f(b)}h8" fill="none" stroke="${c}" stroke-width="1.2"/>`;
+            }
+            g += mark(q.shape, px, py, q.r ?? 4.2, `fill="${c}" stroke="${T.bg}" stroke-width="1.2"`);
           });
           continue;
         }
@@ -250,12 +300,18 @@
         const flip = px > W - m.r - 12 - String(p.label).length * 7;
         g += `<text x="${f(px + (flip ? -6 : 6))}" y="${f(ly)}"${flip ? ' text-anchor="end"' : ''} fill="${T.ink}">${esc(p.label)}</text>`;
       }
+      for (const n of this.notes ?? []) {
+        const [px, py] = [X(n.x), Y[0](n.y)];
+        const flip = px > W - m.r - 20 - n.text.length * 6;
+        g += `<path d="M${f(px)} ${f(py)}l${flip ? -10 : 10} -16" stroke="${T.ink}" stroke-width="1" fill="none"/><circle cx="${f(px)}" cy="${f(py)}" r="2.6" fill="${T.ink}"/><text x="${f(px + (flip ? -13 : 13))}" y="${f(py - 18)}"${flip ? ' text-anchor="end"' : ''} fill="${T.ink}">${esc(n.text)}</text>`;
+      }
       g += '</g>';
       if (file) {
         let x = m.l;
         const keys = [...s.series.filter((q) => !this.off.has(q.name) && !q.bars), ...(this.base ? [{name: 'Dotted: baseline', color: 'var(--text-3)'}] : [])];
         for (const q of keys) {
-          g += `<line x1="${x}" x2="${x + 14}" y1="${H - 10}" y2="${H - 10}" stroke="${col(q.color)}" stroke-width="2"${q.dash || q.prev ? ' stroke-dasharray="4 3"' : ''}/><text x="${x + 19}" y="${H - 6}" fill="${T.dim}">${esc(q.name)}</text>`;
+          g += q.scatter ? mark(q.shape, x + 7, H - 10, 4, `fill="${col(q.color)}"`) + `<text x="${x + 19}" y="${H - 6}" fill="${T.dim}">${esc(q.name)}</text>`
+            : `<line x1="${x}" x2="${x + 14}" y1="${H - 10}" y2="${H - 10}" stroke="${col(q.color)}" stroke-width="2"${q.dash || q.prev ? ' stroke-dasharray="4 3"' : ''}/><text x="${x + 19}" y="${H - 6}" fill="${T.dim}">${esc(q.name)}</text>`;
           x += 34 + q.name.length * 6;
         }
         const st = window.WK?.state?.() ?? {};
@@ -270,6 +326,7 @@
       if (W < 40 || H < 40) return;
       const s = this.spec;
       const any = s.series.some((q) => q.pts.some((p) => p[1] != null && isFinite(p[1])));
+      if (any && !s.rows) this.last = this.lead()?.pts.find((p) => p[1] != null && isFinite(p[1])) ?? null;
       this.box.classList.toggle('none', !any);
       if (!any) {
         this.key.replaceChildren();
@@ -278,7 +335,7 @@
       }
       this.in.innerHTML = this.svg(W, H);
       this.in.setAttribute('aria-label', `${s.title ?? 'Chart'}. ${s.rows ? s.x.cats.map((c, i) => `${c}: ${s.series.map((q) => `${q.name.toLowerCase()} ${num(q.pts.find((p) => p[0] === i)?.[1], 3)}`).join(', ')}`).join('. ') : `${s.series.map((q) => q.name).join(', ')} against ${s.x.label}. Arrow keys read the points, plus and minus zoom, zero resets.`}`);
-      const sig = JSON.stringify([s.series.map((q) => [q.name, q.color, q.dash, q.prev]), [...this.off], !!this.base, !!this.view]);
+      const sig = JSON.stringify([s.series.map((q) => [q.name, q.color, q.dash, q.prev, q.shape]), [...this.off], !!this.base, !!this.view]);
       if (sig !== this.sig) {
         this.sig = sig;
         this.legend();
@@ -287,12 +344,12 @@
     }
 
     legend() {
-      const kids = this.spec.series.filter((q) => !q.bars).map((q) => {
+      const kids = this.spec.series.filter((q) => !q.bars && !(q.scatter && this.spec.series.length === 1)).map((q) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('aria-pressed', String(!this.off.has(q.name)));
         b.title = 'Show or hide this curve';
-        b.innerHTML = `<svg width="16" height="8" aria-hidden="true"><line x2="16" y1="4" y2="4" stroke="${q.color}" stroke-width="2"${q.dash || q.prev ? ' stroke-dasharray="4 3"' : ''}/></svg>${esc(q.name)}`;
+        b.innerHTML = `<svg width="16" height="10" aria-hidden="true">${q.scatter ? mark(q.shape, 8, 5, 4, `fill="${q.color}"`) : `<line x2="16" y1="5" y2="5" stroke="${q.color}" stroke-width="2"${q.dash || q.prev ? ' stroke-dasharray="4 3"' : ''}/>`}</svg>${esc(q.name)}`;
         b.onclick = () => {
           this.off.has(q.name) ? this.off.delete(q.name) : this.off.size < this.spec.series.length - 1 && this.off.add(q.name);
           this.render();
@@ -332,12 +389,18 @@
       this.render();
     }
 
+    /** separate cases only: the nearest one is read by itself, not every curve at one x */
+    scat() {
+      return this.spec.series.some((q) => q.scatter) && this.spec.series.every((q) => q.scatter || q.quiet);
+    }
+
     lead() {
       return this.spec.series.find((q) => !this.off.has(q.name) && !q.prev && !q.quiet) ?? this.spec.series[0];
     }
 
     /** the point the cursor is on, for every visible curve */
     at(t) {
+      if (this.scat() && this.hit) return [{...this.hit, d: 0}];
       return this.spec.series.filter((q) => !this.off.has(q.name) && !q.quiet).map((q) => {
         let best = null;
         let d0 = Infinity;
@@ -371,6 +434,17 @@
       if (!tip) return;
       const s = this.spec;
       const x0 = hits[0].p[0];
+      if (this.scat()) {
+        const {q, p} = hits[0];
+        const k = q.pts.indexOf(p);
+        const u = (o) => (o.unit ? ` ${o.unit}` : '');
+        this.tip.innerHTML = `<b>${esc(q.names?.[k] ?? q.name)}</b><div>${esc(s.xq?.label ?? s.x.label)}<span>${esc(num(x0))}${esc(u(s.xq ?? s.x))}</span></div><div>${esc(s.y[0].label)}<span>${esc(num(p[1]))}${esc(u(s.y[0]))}</span></div>${q.err?.[k] ? `<div>Reported spread<span>\u00b1 ${esc(num(q.err[k]))}${esc(u(s.y[0]))}</span></div>` : ''}${s.more ? esc(s.more(q, k)) : ''}`;
+        this.tip.hidden = false;
+        const bw = this.tip.offsetWidth;
+        this.tip.style.left = `${Math.max(4, x + bw + 18 > W ? x - bw - 12 : x + 12)}px`;
+        this.tip.style.top = `${this.in.offsetTop + m.t + 4}px`;
+        return;
+      }
       this.tip.innerHTML = `<b>${esc(s.x.cats ? `${s.x.label} ${s.x.cats[x0]}` : `${s.x.label} ${num(x0)}${s.x.unit ? ` ${s.x.unit}` : ''}`)}</b>${hits.map((h) => `<div><i style="background:${h.q.color}"></i>${esc(h.q.name)}<span>${esc(num(h.p[1]))} ${esc(s.y[h.q.axis ?? 0].unit ?? '')}</span></div>`).join('')}`;
       this.tip.hidden = false;
       const bw = this.tip.offsetWidth;
@@ -399,6 +473,17 @@
         return {x: un(this.R.x, this.log.x, (px - m.l) / pw), y: this.R.y.map((r, i) => un(r, this.log[`y${i}`], (H - m.b - py) / ph))};
       };
       const nearest = (px, py) => {
+        if (this.scat()) {
+          const {X, Y} = this.geo;
+          let d0 = 40;
+          this.hit = null;
+          for (const q of this.spec.series) if (q.scatter && !this.off.has(q.name)) for (const p of q.pts) {
+            const d = p[1] == null ? Infinity : Math.hypot(X(p[0]) - px, Y[q.axis ?? 0](p[1]) - py);
+            if (d < d0) [d0, this.hit] = [d, {q, p}];
+          }
+          if (!this.hit) this.share(null);
+          return this.hit && this.hit.p[0];
+        }
         const q = this.lead();
         const {X, Y} = this.geo;
         let best = null;
@@ -469,10 +554,11 @@
       this.in.addEventListener('keydown', (e) => {
         if (!ready() || e.ctrlKey || e.metaKey || e.altKey) return;
         const pts = this.lead().pts.filter((p) => p[1] != null && isFinite(p[1]) && !Number.isNaN(p[2]));
-        const k = pts.findIndex((p) => (p[2] ?? p[0]) === this.t);
+        const k = this.scat() ? pts.indexOf(this.hit?.p) : pts.findIndex((p) => (p[2] ?? p[0]) === this.t);
         const go = {ArrowRight: k + 1, ArrowLeft: k < 0 ? pts.length - 1 : k - 1, Home: 0, End: pts.length - 1}[e.key];
         if (go != null) {
           const p = pts[Math.max(0, Math.min(pts.length - 1, go))];
+          if (this.scat()) this.hit = {q: this.lead(), p};
           this.share(p[2] ?? p[0], true);
         } else if (e.key === '+' || e.key === '=') this.zoom(0.7);
         else if (e.key === '-') this.zoom(1 / 0.7);
@@ -499,13 +585,91 @@
         if (!s.x.cats) items.push(sw('x', 'Logarithmic x axis', pos((p) => p[0])));
         s.y.forEach((o, i) => items.push(sw(`y${i}`, `Logarithmic ${s.y.length > 1 ? o.label.toLowerCase() : 'y'} axis`, pos((p, q) => ((q.axis ?? 0) === i ? p[1] : null)))));
         items.push({label: this.base ? 'Clear the baseline curves' : 'Keep these curves as a baseline', run: () => {
-          this.base = this.base ? null : s.series.filter((q) => !q.prev).map((q) => ({...q, pts: q.pts.map((p) => [...p])}));
-          this.render();
+          this.base = this.base ? null : s.series.filter((q) => !q.prev && q !== this.refs).map((q) => ({...q, pts: q.pts.map((p) => [...p])}));
+          this.diff = null;
+          this.derive();
+          this.reset();
         }});
+        if (this.base && !s.series.some((q) => q.loop)) for (const [k, label] of [[null, 'Values'], ['units', 'Difference from the baseline'], ['percent', 'Difference from the baseline, %']]) items.push({label, radio: true, checked: (this.diff ?? null) === k, run: () => {
+          this.diff = k;
+          this.derive();
+          this.reset();
+        }});
+        if (!s.x.cats && !this.diff && !this.scat()) items.push({label: this.refs ? 'Remove the measured points' : 'Lay measured points over it', run: () => {
+          if (!this.refs) return this.askRefs();
+          this.refs = null;
+          this.derive();
+          this.reset();
+        }});
+        if (!s.x.cats) items.push({label: 'Write a note on the chart', run: () => this.askNote()}, ...(this.notes?.length ? [{label: 'Remove the notes', run: () => {
+          this.notes = [];
+          this.render();
+        }}] : []));
       }
       items.push(...(s.rows ? [] : ['-']), {heading: 'Export'}, {label: 'Data, CSV', run: () => this.csv()}, {label: 'Vector, SVG on white', run: () => this.file('svg', 'light')}, {label: 'Vector, SVG on dark', run: () => this.file('svg', 'dark')},
         {label: 'Image, PNG on white', note: '3200 px wide', run: () => this.file('png', 'light')}, {label: 'Image, PNG on dark', note: '3200 px wide', run: () => this.file('png', 'dark')});
       W.openMenu(btn, items);
+    }
+
+    askNote() {
+      const {el, dialog} = window.DASWorkspace;
+      const L = this.lead();
+      const mid = L.pts[Math.floor(L.pts.length / 2)];
+      const inp = (name, value) => el('input', {type: 'text', name, value});
+      const f = el('div', {class: 'dp-lim'}, el('fieldset', {}, el('legend', {}, 'Where the note points'), el('label', {}, this.spec.x.label, inp('x', num(this.last?.[0] ?? mid[0]).replace(/,/g, ''))), el('label', {}, this.spec.y[0].label, inp('y', num(this.last?.[1] ?? mid[1]).replace(/,/g, '')))),
+        el('label', {}, 'Note', el('input', {type: 'text', name: 'text', maxlength: '60'})), el('p', {class: 'dp-err', role: 'alert'}));
+      const val = (n) => f.querySelector(`[name=${n}]`).value.trim();
+      dialog('Write a note on the chart', f, [['Cancel', () => {}], ['Add', () => {
+        const n = {x: Number(val('x')), y: Number(val('y')), text: val('text')};
+        if (!n.text || !isFinite(n.x) || !isFinite(n.y)) {
+          f.querySelector('.dp-err').textContent = 'A note needs a place and some text.';
+          return false;
+        }
+        (this.notes ??= []).push(n);
+        this.render();
+      }, true]]);
+    }
+
+    /** measured points typed or loaded by the reader: x, y and, if known, the spread of y. They stay in this page. */
+    askRefs() {
+      const {el, dialog} = window.DASWorkspace;
+      const s = this.spec;
+      const t = el('textarea', {rows: '8', 'aria-label': 'Measured points', placeholder: '2000, 385, 9\n2500, 378, 7', style: 'width:100%;font:13px var(--font-mono);background:var(--bg);color:var(--text);border:1px solid var(--line-strong);border-radius:4px;padding:8px'});
+      const file = el('input', {type: 'file', accept: '.csv,.txt,text/csv,text/plain', 'aria-label': 'Load a CSV file'});
+      file.onchange = async () => (t.value = (await file.files[0].text()).slice(0, 200000));
+      const name = el('input', {type: 'text', value: 'Measured', maxlength: '40'});
+      const err = el('p', {class: 'dp-err', role: 'alert'});
+      dialog('Lay measured points over the chart', el('div', {class: 'dp-lim'}, el('p', {}, `One point on each line: ${s.x.label.toLowerCase()}${s.x.unit ? ` in ${s.x.unit}` : ''}, then ${s.y[0].label.toLowerCase()}${s.y[0].unit ? ` in ${s.y[0].unit}` : ''}, then its spread if you know it. The points stay in this browser.`), t, file, el('label', {}, 'Name', name), err), [['Cancel', () => {}], ['Show', () => {
+        const rows = t.value.split(/\r?\n/).map((l) => l.trim().split(/[,;\t]+|\s{1,}/).filter(Boolean).map(Number)).filter((v) => v.length >= 2 && v.every(isFinite));
+        if (!rows.length) {
+          err.textContent = 'No line held two numbers.';
+          return false;
+        }
+        this.refs = {name: name.value.trim() || 'Measured', color: 'var(--text)', scatter: true, shape: 'square', pts: rows.map((v) => [v[0], v[1]]), err: rows.map((v) => v[2] ?? 0), measured: true};
+        this.derive();
+        this.reset();
+        this.score();
+      }, true]]);
+    }
+
+    /** the first curve read at each measured x, and how far off it is; the statistics are the site's own */
+    async score() {
+      const {el, dialog} = window.DASWorkspace;
+      const L = this.lead();
+      const cases = this.refs.pts.map((p) => ({name: `${this.spec.x.label} ${num(p[0])}`, reference: p[1], predicted: between(L.pts, p[0])}));
+      const out = cases.filter((c) => c.predicted == null).length;
+      const use = cases.filter((c) => c.predicted != null);
+      if (!use.length) return window.DASWorkspace.toast('No measured point falls inside the range of the curve, so there is nothing to compare.', [], 6000);
+      try {
+        const r = await fetch('/validation/compare', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({cases: use})});
+        if (!r.ok) throw new Error();
+        const j = await r.json();
+        const row = (k) => (j.statistics[k] == null ? null : el('tr', {}, el('td', {}, j.names[k].name), el('td', {class: 'r'}, `${num(j.statistics[k], 3)} ${j.names[k].unit || this.spec.y[0].unit || ''}`)));
+        dialog(`${L.name} against ${this.refs.name}`, el('div', {}, el('p', {}, `${use.length} ${use.length === 1 ? 'point' : 'points'} compared. The curve is read between its own points by straight lines.${out ? ` ${out} outside its range left out.` : ''}`),
+          el('table', {}, el('tbody', {}, ...['mspe', 'mape', 'mdape', 'maxape', 'rmse', 'mae'].map(row).filter(Boolean)))), [['Close', () => {}]]);
+      } catch {
+        window.DASWorkspace.toast('The comparison could not be calculated. The points are on the chart.', [], 6000);
+      }
     }
 
     askLimits() {
@@ -544,7 +708,7 @@
       const q = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
       const u = (o) => `${o.label}${o.unit ? ` (${o.unit})` : ''}`;
       const out = [['Curve', u(s.x), 'Value', 'Unit', 'Origin'].map(q).join(',')];
-      for (const [set, tag] of [[s.series, ''], [this.base ?? [], ', baseline']]) for (const c of set) for (const p of c.pts) if (p[0] != null) out.push([c.name + tag, s.x.cats ? s.x.cats[p[0]] : p[0], p[1] ?? '', s.y[c.axis ?? 0].unit ?? '', s.origin ?? 'Calculated'].map(q).join(','));
+      for (const [set, tag] of [[s.series, ''], [this.base ?? [], ', baseline']]) for (const c of set) for (const [k, p] of c.pts.entries()) if (p[0] != null) out.push([(c.names?.[k] ? `${c.name}: ${c.names[k]}` : c.name) + tag, s.x.cats ? s.x.cats[p[0]] : p[0], p[1] ?? '', s.y[c.axis ?? 0].unit ?? '', c.measured ? 'Measured, supplied by the reader' : s.origin ?? 'Calculated'].map(q).join(','));
       window.DASWorkspace.download(`${this.name()}.csv`, `${out.join('\n')}\n`, 'text/csv');
     }
 

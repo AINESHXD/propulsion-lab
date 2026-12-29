@@ -311,7 +311,9 @@
     let seen = false;
     try { seen = localStorage.getItem(SEEN_KEY) === "1"; } catch (e) { /* ignore */ }
     // Wait for the boot screen and the first solve, or the tour rings empty cards.
-    if (!seen) setTimeout(start, 2200);
+    // a link that names an engine or carries a setup opens that, not the tour; the tour stays under Help
+    const sent = /[?&](engine|view|layout)=/.test(location.search) || location.hash.length > 1;
+    if (!seen && !sent) setTimeout(start, 2200);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

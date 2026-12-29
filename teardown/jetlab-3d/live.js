@@ -1114,15 +1114,16 @@ const ENVS = Object.fromEntries(Object.entries(ENVIRONMENTS).map(([id, e]) => [i
   // nothing about stage counts, blade counts or shaft speeds.
   const LAYOUT = {turbojet: 'j85', turbofan: 'cfm56', turboprop: 'turboprop', ramjet: 'ramjet', scramjet: 'scramjet'};
   let sent = '';
-  const showConsoleEngine = (family, input, name) => {
-    const key = family + JSON.stringify(input);
-    const base = GALLERY.find((x) => x.id === LAYOUT[family]);
+  // `like` is the gallery engine the console opened, whose layout is then its own; `exact` says its inputs are untouched.
+  const showConsoleEngine = (family, input, name, like, exact) => {
+    const key = family + JSON.stringify(input) + like;
+    const base = GALLERY.find((x) => x.id === like && x.family === family) ?? GALLERY.find((x) => x.id === LAYOUT[family]);
     if (key === sent || !base) return;
     sent = key;
     takeOver();
-    const same = current?.id === 'console' && current.family === family && J;
-    const g = {id: 'console', family, name, sub: `drawn on the ${base.name} layout`, body: input, borrowed: true,
-      hardware: {...base.hardware, note: `Your cycle, drawn on the ${base.name} layout: stage counts, blade counts, shaft speeds and overall diameter are that engine’s.`}};
+    const same = current?.id === 'console' && current.family === family && current.like === base.id && J;
+    const g = {id: 'console', like: base.id, family, name, sub: exact ? base.sub : `drawn on the ${base.name} layout`, body: input, borrowed: !exact,
+      hardware: exact ? base.hardware : {...base.hardware, note: `Your cycle, drawn on the ${base.name} layout: stage counts, blade counts, shaft speeds and overall diameter are that engine’s.`}};
     overrides = {};
     if (same) {
       current = g;

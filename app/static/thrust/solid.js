@@ -102,6 +102,7 @@
       mark(); showKind(); solve();
     },
     result: () => last && last.r, input: () => last && last.b,
+    load: (id) => loadPreset(presets.find((p) => p.id === id)),
     name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom solid motor", preset: () => presetId,
   };
   window.ThrustState.family = () => family;

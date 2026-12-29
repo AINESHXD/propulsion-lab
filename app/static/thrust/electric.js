@@ -44,6 +44,7 @@
       mark(); solve();
     },
     result: () => last && last.r, input: () => last && last.b,
+    load: (id) => loadPreset(presets.find((p) => p.id === id)),
     name: () => presets.find((p) => p.id === presetId)?.name ?? "Custom thruster", preset: () => presetId,
   };
   const mark = () => [...$("ePresets").children].forEach((b) => b.classList.toggle("is-active", b.dataset.id === presetId));
