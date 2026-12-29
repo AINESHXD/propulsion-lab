@@ -48,7 +48,7 @@
     { sel: "#modeToggle", title: "Two depths",
       body: "Enthusiast keeps it to the essentials. Engineer adds the valve-timing controls, the indicated-to-brake split, the energy balance and the crank-resolved analysis." },
     { center: true, title: "That's the tour",
-      body: "Replay it any time from Tutorial up top. Go build an engine." },
+      body: "Replay it any time from Help, up top. Go build an engine." },
   ];
 
   let steps = ALL_STEPS, i = 0, active = false, els = null;

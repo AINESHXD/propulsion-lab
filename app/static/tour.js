@@ -18,7 +18,7 @@
     { sel: "#presetSelect", title: "Or start from a real one",
       body: "Load a known engine like the CFM56 or J85 as your starting point, then change whatever you want." },
     { sel: "#simulationForm", title: "Set the design point",
-      body: "Altitude, speed, pressure ratio, turbine temperature, efficiencies. Nothing's hidden, hover a “?” if a field is new to you." },
+      body: "Altitude, speed, pressure ratio, turbine temperature, efficiencies. A note under a field gives its usual range." },
     { sel: "#runSimulationButton", title: "Run it",
       body: "Solves the whole cycle in a few milliseconds, and re-runs on its own as you edit the inputs." },
     { sel: ".results-panel .metric-grid", title: "The headline numbers",
@@ -30,15 +30,15 @@
     { sel: "#emissionsPanel", title: "Emissions",
       body: "A real NOx and CO estimate from combustion chemistry, plus the ICAO landing-takeoff total. Push the pressure ratio up and watch NOx climb." },
     { sel: ".wk-tabs", title: "Go further",
-      body: "Sweep a parameter, compare engines, run them off-design, fly a mission, read a compressor map, or optimize the design. Each tab has an “ⓘ” that explains it." },
+      body: "Graphs draws the cycle, Notebook keeps your runs, and Studies compares engines, runs them off-design, flies a mission, reads a compressor map or optimises the design." },
     { sel: '.wk-tabs [aria-controls="wk-v-3d"]', title: "See it in 3D",
       body: "Real engines built part by part from the cycle: cut them open, explode them, and watch the flow and the flame." },
-    { sel: 'a[href="/lab/inverse.html"]', title: "Work backwards",
+    { sel: '.wk-menu a[href="/lab/inverse.html"]', menu: '[aria-label="Laboratories and pages"]', title: "Work backwards",
       body: "Feed in what you can measure on a real engine (thrust, fuel flow, flight condition) and solve for the internal efficiencies you cannot." },
     { sel: "#shareLinkButton", title: "Share and export",
-      body: "Your setup lives in the URL. You can also export a Python script or a PDF." },
+      body: "The link carries your whole setup. Export, up top, has a Python script and a PDF report." },
     { center: true, title: "That's the tour",
-      body: "Replay it anytime from Tutorial up top. Go build something." },
+      body: "Replay it any time from Help, up top. Go build something." },
   ];
 
   let i = 0, active = false, els = null;
@@ -50,11 +50,11 @@
         opacity:0;transition:opacity .25s ease;pointer-events:auto;}
       #tourBackdrop.in{opacity:1;}
       #tourBackdrop.clear{background:transparent;}      /* element steps: ring does the dimming */
-      #tourHi{position:fixed;z-index:9001;border-radius:5px;pointer-events:none;opacity:0;
+      #tourHi{position:fixed;z-index:9401;border-radius:5px;pointer-events:none;opacity:0;
         box-shadow:0 0 0 9999px rgba(7,8,11,.72),0 0 0 1.5px rgba(140, 184, 232,.95),0 0 30px rgba(140, 184, 232,.5);
         transition:opacity .2s ease;}
       #tourHi.show{opacity:1;}
-      #tourTip{position:fixed;z-index:9002;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
+      #tourTip{position:fixed;z-index:9402;left:50%;bottom:30px;transform:translateX(-50%) translateY(8px);
         width:400px;max-width:calc(100vw - 28px);
         background:linear-gradient(180deg,rgba(22,24,30,.98),rgba(14,16,20,.99));
         border:1px solid rgba(255,255,255,.13);border-radius:6px;padding:18px 20px 15px;
@@ -158,7 +158,16 @@
 
   // In the workspace a target may sit in another view, a closed panel or behind a chart: the shell brings it out.
   let shown = null;
-  const find = (sel) => (shown = window.WK ? window.WK.spot(sel) : document.querySelector(sel));
+  const find = (step) => {
+    if (step.menu) {                               // it stands in a menu: open that, and point into it
+      document.querySelector(step.menu)?.click();
+      return (shown = document.querySelector(step.sel));
+    }
+    return (shown = window.WK ? window.WK.spot(step.sel) : document.querySelector(step.sel));
+  };
+  const closeMenu = () => document.querySelector(".wk-menu")?.shut?.(false);
+  // a click beside the menu closes it, as it should; the step then opens it again
+  const keepMenu = (e) => { if (e.isTrusted && active && STEPS[i].menu && !shown?.isConnected) place(STEPS[i]); };
 
   function ring(target) {
     const r = window.WK ? window.WK.seen(target) : target.getBoundingClientRect(), pad = 6;
@@ -180,7 +189,8 @@
     tip.querySelector("[data-back]").style.visibility = i === 0 ? "hidden" : "visible";
     tip.querySelector("[data-next]").textContent = i === STEPS.length - 1 ? "Done" : "Next";
 
-    const target = step.center ? null : find(step.sel);
+    closeMenu();
+    const target = step.center ? null : find(step);
     const r0 = target && target.getBoundingClientRect();
     // No target, or a hidden/zero-size one, show a centred card, never a corner ring.
     if (!target || !r0 || (r0.width === 0 && r0.height === 0)) {
@@ -237,6 +247,7 @@
     addEventListener("resize", reposition);
     addEventListener("scroll", reposition, true);   // keep the ring on the element when the user scrolls
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("click", keepMenu);
     go(0);
   }
 
@@ -247,6 +258,8 @@
     removeEventListener("resize", reposition);
     removeEventListener("scroll", reposition, true);
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("click", keepMenu);
+    closeMenu();
     if (els) {
       els.backdrop.classList.remove("in");
       els.tip.classList.remove("show");

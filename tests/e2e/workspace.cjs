@@ -333,11 +333,13 @@ const results = [];
           const q = hi.getBoundingClientRect();
           const c = tip.getBoundingClientRect();
           const hid = Math.max(0, Math.min(q.right, c.right) - Math.max(q.left, c.left)) * Math.max(0, Math.min(q.bottom, c.bottom) - Math.max(q.top, c.top)) / (q.width * q.height);
-          return {title: tip.querySelector('h3').textContent, on: hi.classList.contains('show'), hid, w: q.width, h: q.height, in: q.top > -8 && q.left > -8 && q.right < innerWidth + 8 && q.bottom < innerHeight + 8, last: /Done/.test(tip.querySelector('[data-next]').textContent)};
+          return {title: tip.querySelector('h3').textContent, step: /^step/i.test(tip.querySelector('.eyebrow').textContent), on: hi.classList.contains('show'), hid, w: q.width, h: q.height, in: q.top > -8 && q.left > -8 && q.right < innerWidth + 8 && q.bottom < innerHeight + 8, last: /Done/.test(tip.querySelector('[data-next]').textContent)};
         }, T[1]);
         if (!r) break;
         if (r.on) pointed++;
-        if (r.on && (r.w < 20 || r.h < 20 || !r.in || r.hid > 0.1)) bad.push(r);
+        // every numbered step has something to point at: a step without a ring dims the page for nothing
+        if (r.step !== r.on) bad.push(r);
+        else if (r.on && (r.w < 20 || r.h < 20 || !r.in || r.hid > 0.1)) bad.push(r);
         if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/tour-${lab}-${i}.png`});
         await p.keyboard.press('ArrowRight');
         if (r.last) break;
