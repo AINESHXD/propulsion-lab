@@ -84,7 +84,7 @@ def test_duplicate_addresses_point_at_one_canonical() -> None:
 def test_home_links_the_3d_viewers_and_case_studies() -> None:
     html = (STATIC_PATH / "portal.html").read_text(encoding="utf-8")
     for href in ("/jet/3d/", "/piston/3d/", "/lab/case-studies/"):
-        assert f'href="{href}"' in html
+        assert re.search(rf'href="{re.escape(href)}["#]', html), href
     assert len(re.findall(r"<h1[\s>]", html)) == 1
 
 

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <!-- Written by scripts/build_pages.py. Edit scripts/pages/documentation.html, not this file. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07090c" />
+    <title>Documentation: links, project files, exports and API | DAS LABS</title>
+    <meta name="description" content="How to use the DAS LABS engine simulators: links to a chosen engine, project files, studies, exports, report PDFs, chart tools and the API." />
+    <link rel="canonical" href="https://daslabs.uk/documentation/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DAS LABS" />
+    <meta property="og:title" content="Documentation: links, project files, exports and API | DAS LABS" />
+    <meta property="og:description" content="How to use the DAS LABS engine simulators: links to a chosen engine, project files, studies, exports, report PDFs, chart tools and the API." />
+    <meta property="og:url" content="https://daslabs.uk/documentation/" />
+    <meta property="og:image" content="https://daslabs.uk/lab/assets/og/daslabs.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Documentation: links, project files, exports and API | DAS LABS","url":"https://daslabs.uk/documentation/","description":"How to use the DAS LABS engine simulators: links to a chosen engine, project files, studies, exports, report PDFs, chart tools and the API.","isPartOf":{"@type":"WebSite","name":"DAS LABS","url":"https://daslabs.uk/"},"author":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]}}</script>
+    <link rel="stylesheet" href="/lab/ds/page.css?v=1" />
+    <script src="/lab/launch.js?v=20260606-launch" defer></script>
+    <link rel="icon" href="/lab/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site"><a href="/" aria-label="DAS LABS home"><img src="/lab/assets/das_labs_logo_dark.png?v=1" width="822" height="116" alt="DAS LABS" /></a><nav aria-label="Site"><details><summary>Laboratories</summary><div><a href="/lab/">PropulsionLab<small>Jet engines</small></a><a href="/piston/">PistonLab<small>Petrol and diesel engines</small></a><a href="/thrust/">ThrustLab<small>Rockets, in development</small></a></div></details><a href="/research/">Research</a><a href="/validation/">Validation</a><a href="/lab/methodology.html">Methodology</a><a href="/lab/case-studies/">Case studies</a><a href="/learn/">Exercises</a><a href="/documentation/" aria-current="page">Documentation</a><a href="/docs">API</a><a href="/changelog/">Changelog</a></nav></header>
+    <main id="main">
+      <h1>Documentation</h1>
+      <p class="lead">How the laboratories work, what their files hold, and how to open one on a particular engine.</p>
+      <ol class="toc"><li><a href="#start">First solution</a></li><li><a href="#results">Reading a result</a></li><li><a href="#links">Links</a></li><li><a href="#notebook">Notebook</a></li><li><a href="#files">Files and exports</a></li><li><a href="#charts">Charts</a></li><li><a href="#keys">Keyboard</a></li><li><a href="#api">API</a></li><li><a href="#limits">Limits</a></li></ol>
+
+      <h2 id="start">First solution</h2>
+      <p>Open <a href="/lab/">PropulsionLab</a>, <a href="/piston/">PistonLab</a> or <a href="/thrust/">ThrustLab</a>. Inputs are on the left, the engine and its charts in the middle, results on the right. To start from a real engine choose one from the engine list; its geometry is representative and any value that is not published is a typical one.</p>
+      <p>ThrustLab is in development: it can be used, and its checks are still being extended.</p>
+
+      <h2 id="results">Reading a result</h2>
+      <p>The three dots beside a value open its record: how it was obtained, with which model and assumptions, its unrounded value, how that quantity has been compared with real engines, and the sources. Each value has one of these labels.</p>
+      <dl class="facts">
+        <div><h3>Measured</h3><p>Taken from a test, with its source.</p></div>
+        <div><h3>Published reference</h3><p>Quoted by a maker or publication.</p></div>
+        <div><h3>Calculated</h3><p>Solved by the model from the inputs.</p></div>
+        <div><h3>Derived</h3><p>Arithmetic on calculated values, with no further physics.</p></div>
+        <div><h3>Interpolated</h3><p>Read between solved or tabulated points.</p></div>
+        <div><h3>Assumed</h3><p>A typical value entered or built in.</p></div>
+        <div><h3>Representative</h3><p>Geometry of the right kind, not the maker's drawing.</p></div>
+        <div><h3>Illustrative</h3><p>Drawn to explain, with no calculation behind it.</p></div>
+      </dl>
+      <p>The status line says when a solution failed, or when an input left the range a model covers. A point that does not converge is reported as failed, not replaced by the last good one.</p>
+
+      <h2 id="links">Links</h2>
+      <p>The project menu copies a link to what is on screen. You can also write one:</p>
+      <div class="scroll" style="max-height:none"><table><thead><tr><th scope="col">Part</th><th scope="col">Does</th><th scope="col">Example</th></tr></thead><tbody>
+        <tr><th scope="row">engine</th><td>Opens a named engine</td><td><a href="/lab/?engine=cfm56">/lab/?engine=cfm56</a></td></tr>
+        <tr><th scope="row">view</th><td>Opens a view, such as 3d, graphs or study</td><td><a href="/piston/?engine=f136&amp;view=3d">/piston/?engine=f136&amp;view=3d</a></td></tr>
+        <tr><th scope="row">station</th><td>Selects a station (PropulsionLab)</td><td><a href="/lab/?engine=cfm56&amp;station=3">/lab/?engine=cfm56&amp;station=3</a></td></tr>
+        <tr><th scope="row">units</th><td>si or us (PropulsionLab)</td><td><a href="/lab/?engine=ge90&amp;units=us">/lab/?engine=ge90&amp;units=us</a></td></tr>
+        <tr><th scope="row">record, model</th><td>Opens a validation record</td><td><a href="/validation/?record=jet-tsfc-l0&amp;model=variable">/validation/?record=jet-tsfc-l0&amp;model=variable</a></td></tr>
+      </tbody></table></div>
+      <p>An engine or view that does not exist gives a notice and opens the laboratory normally. If you had unsaved work, it is set aside and listed in the project menu.</p>
+
+      <h2 id="notebook">Notebook</h2>
+      <p>Record a solution to keep it with its inputs, solver version and warnings. Choose one as the baseline to compare the others against. Enter reference values with their stated range to see errors, and write the conclusion beside the evidence. Runs from an older solver version stay as they were; you can solve one again beside the old result.</p>
+
+      <h2 id="files">Files and exports</h2>
+      <p>Projects and studies are stored in this browser only. Clearing site data removes them, so export anything you want to keep.</p>
+      <div class="scroll" style="max-height:none"><table><thead><tr><th scope="col">File</th><th scope="col">Holds</th></tr></thead><tbody>
+        <tr><th scope="row">Project, JSON</th><td>Inputs, layout, notebook, solver version</td></tr>
+        <tr><th scope="row">Study, JSON</th><td>Question, runs with inputs and results, reference values, notes</td></tr>
+        <tr><th scope="row">Study, CSV</th><td>Results of every run</td></tr>
+        <tr><th scope="row">Study, Python</th><td>A script that solves every run again and prints it beside the recorded value</td></tr>
+        <tr><th scope="row">Report, PDF</th><td>Inputs, results, figures, assumptions, limits, comparisons and references</td></tr>
+        <tr><th scope="row">Chart</th><td>PNG, SVG or its data, on a light or dark ground</td></tr>
+      </tbody></table></div>
+
+      <h2 id="charts">Charts</h2>
+      <p>Move along a chart to read it. Drag to zoom, double-click to return. The menu on each chart sets the limits, holds them while you change an input, switches an axis to logarithmic, shows the difference from the baseline and saves the chart.</p>
+
+      <h2 id="keys">Keyboard</h2>
+      <p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> in a laboratory to find any command, and <kbd>?</kbd> for the list of shortcuts. On the home page, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move between solved stations.</p>
+
+      <h2 id="api">API</h2>
+      <p>Everything the pages show comes from public endpoints, described with their units and limits in the <a href="/docs">API reference</a>. No key is needed. A minimal call:</p>
+      <pre class="eq">curl -X POST https://daslabs.uk/simulate/turbojet \
+  -H "Content-Type: application/json" \
+  -d '{"altitude_m": 10000, "mach": 0.8, "compressor_pressure_ratio": 12}'</pre>
+
+      <h2 id="limits">Limits</h2>
+      <p>These are reduced-order models for learning and early studies. They are not a substitute for a manufacturer's data, a test or a detailed analysis, and must not be used to certify, operate or repair an engine. The <a href="/lab/methodology.html">methodology</a> gives each model's assumptions and the <a href="/validation/">validation centre</a> its measured errors.</p>
+    </main>
+    <footer class="site-foot"><span>DAS LABS, by Ainesh Das</span><a href="https://www.linkedin.com/in/ainesh-das/" target="_blank" rel="noopener">LinkedIn</a><a href="https://www.instagram.com/das.labs/" target="_blank" rel="noopener">Instagram</a><a href="/lab/privacy.html">Privacy</a></footer>
+  </body>
+</html>

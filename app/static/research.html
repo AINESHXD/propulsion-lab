@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <!-- Written by scripts/build_pages.py. Edit scripts/pages/research.html, not this file. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07090c" />
+    <title>Research library: datasets, sources and engine studies | DAS LABS</title>
+    <meta name="description" content="Compare your own measurements with a model, keep engine studies with their inputs and results, and see every dataset and source DAS LABS uses." />
+    <link rel="canonical" href="https://daslabs.uk/research/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DAS LABS" />
+    <meta property="og:title" content="Research library: datasets, sources and engine studies | DAS LABS" />
+    <meta property="og:description" content="Compare your own measurements with a model, keep engine studies with their inputs and results, and see every dataset and source DAS LABS uses." />
+    <meta property="og:url" content="https://daslabs.uk/research/" />
+    <meta property="og:image" content="https://daslabs.uk/lab/assets/og/daslabs.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Research library: datasets, sources and engine studies | DAS LABS","url":"https://daslabs.uk/research/","description":"Compare your own measurements with a model, keep engine studies with their inputs and results, and see every dataset and source DAS LABS uses.","isPartOf":{"@type":"WebSite","name":"DAS LABS","url":"https://daslabs.uk/"},"author":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]}}</script>
+    <link rel="stylesheet" href="/lab/ds/page.css?v=1" />
+    <link rel="stylesheet" href="/lab/ds/workspace.css?v=2" />
+    <script src="/lab/launch.js?v=20260606-launch" defer></script>
+    <script src="/lab/ds/plot.js?v=2" defer></script>
+    <script src="/lab/ds/workspace.js?v=2" defer></script>
+    <script src="/lab/ds/research.js?v=1" defer></script>
+    <link rel="icon" href="/lab/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/lab/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site"><a href="/" aria-label="DAS LABS home"><img src="/lab/assets/das_labs_logo_dark.png?v=1" width="822" height="116" alt="DAS LABS" /></a><nav aria-label="Site"><details><summary>Laboratories</summary><div><a href="/lab/">PropulsionLab<small>Jet engines</small></a><a href="/piston/">PistonLab<small>Petrol and diesel engines</small></a><a href="/thrust/">ThrustLab<small>Rockets, in development</small></a></div></details><a href="/research/" aria-current="page">Research</a><a href="/validation/">Validation</a><a href="/lab/methodology.html">Methodology</a><a href="/lab/case-studies/">Case studies</a><a href="/learn/">Exercises</a><a href="/documentation/">Documentation</a><a href="/docs">API</a><a href="/changelog/">Changelog</a></nav></header>
+    <main id="main">
+      <h1>Research</h1>
+      <p class="lead">Tools for using the models in a study, the datasets behind the comparisons, and every source with how far it has been checked.</p>
+
+      <h2>Run a study</h2>
+      <p>Each laboratory has a notebook. It records solutions with their inputs, sets them side by side, compares them with values you enter from a paper or a test, and keeps your notes. A study stays in your browser until you export it as data, a script that repeats every run, or a PDF report.</p>
+      <p class="bar"><a class="btn" href="/lab/?view=study">Jet engine study</a><a class="btn" href="/piston/?view=study">Piston engine study</a><a class="btn" href="/thrust/?view=study">Rocket study</a></p>
+
+      <h2 id="compare">Compare your own measurements</h2>
+      <p>One case to a line: a name, the measured value, the calculated value. The page works out the same statistics as the validation centre. The rows are sent to the calculation and not stored.</p>
+      <form id="pairsForm">
+        <label for="pairs" class="cap">Cases</label>
+        <textarea id="pairs" rows="7" spellcheck="false" placeholder="Case A, 101.2, 98.7&#10;Case B, 88.4, 90.1"></textarea>
+        <p class="bar"><button class="btn" type="submit">Compare</button><label class="btn">Open a CSV file<input type="file" id="pairsFile" accept=".csv,.txt,.tsv,text/csv" class="away" /></label></p>
+        <p class="cap" id="pairsSaid" role="status"></p>
+      </form>
+      <div id="pairsOut"></div>
+
+      <h2 id="datasets">Datasets</h2>
+      <div class="scroll" style="max-height:none"><table>
+        <thead><tr><th scope="col">Dataset</th><th scope="col">What it holds</th><th scope="col">Terms</th><th scope="col">Download</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Turbofan take-off fuel consumption</th><td>26 certified engines: rated thrust, fuel flow, bypass and pressure ratio from the ICAO databank, with both models' answers</td><td>Published facts; engine UIDs kept so each can be looked up</td><td><a href="/validation/benchmarks/jet-tsfc-l0.csv">Constant gas</a>, <a href="/validation/benchmarks/jet-tsfc-l1.csv">variable gas</a></td></tr>
+          <tr><th scope="row">Honda GX160 on ethanol</th><td>Ten dynamometer points, 2,000 to 4,000 rpm at two compression ratios, with standard deviations</td><td>CC BY-NC 4.0, Torres and others, 2024</td><td><a href="/validation/benchmarks/piston-gx160-bsfc.csv">Fuel consumption</a>, <a href="/validation/benchmarks/piston-gx160-torque.csv">torque</a></td></tr>
+          <tr><th scope="row">Liquid rocket specific impulse</th><td>Seven engines, vacuum and sea level. Only the RS-25 figure has been traced to its maker's page</td><td>Published figures</td><td><a href="/validation/benchmarks/rocket-isp-vacuum.csv">Vacuum</a>, <a href="/validation/benchmarks/rocket-isp-sea_level.csv">sea level</a></td></tr>
+        </tbody>
+      </table></div>
+      <p>All records, with their assumptions and what each does not show: <a href="/validation/benchmarks">JSON</a>.</p>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li>Compressor and turbine maps are synthetic. A measured map with its corrected flow, pressure ratio and efficiency would let the matching be tested.</li>
+        <li>PistonLab has been compared with one engine, and its torque reads high. Valve timing and sizes were not reported for that engine, so the cause is suspected and not proved.</li>
+        <li>The scramjet's inlet recovery differs from the relation usually derived from kinetic-energy efficiency. It is unchanged until a source that settles it has been read.</li>
+        <li>No nozzle or plume flow field has been compared with a measurement.</li>
+      </ul>
+      <p>If you have measurements that would answer one of these, <a href="mailto:aineshdas120706@gmail.com">write to Ainesh Das</a>.</p>
+
+      <h2 id="sources">Sources</h2>
+      <p>A source marked "read" was opened and the values used were checked in it. "Record confirmed" means the publication was found in a catalogue but its text was not read.</p>
+      <div class="bar"><input type="search" id="sourceFind" aria-label="Search the sources" placeholder="Search title, author or use" /><select id="sourceState" class="sel" aria-label="How far it was checked"><option value="">Any state</option><option value="read">Read</option><option value="record">Record confirmed</option><option value="named">Not checked</option></select><span class="faint" id="sourceCount" role="status"></span></div>
+      <div class="scroll" style="margin-top:12px"><table id="sourceTable"><thead><tr><th scope="col">Source</th><th scope="col">Used for</th><th scope="col">Laboratory</th><th scope="col">Kind</th><th scope="col">Checked</th></tr></thead><tbody>
+<tr id="ref-icao-edb" data-status="read"><th scope="row"><a href="https://www.easa.europa.eu/en/domains/environment/icao-aircraft-engine-emissions-databank" target="_blank" rel="noopener">ICAO Aircraft Engine Emissions Databank</a><br /><small class="faint">ICAO, hosted by EASA. Online databank</small></th><td>Rated thrust and take-off fuel flow of 26 turbofans, and their bypass and pressure ratios</td><td>PropulsionLab</td><td>Measured (certification tests)</td><td>Read</td></tr>
+<tr id="ref-nist69" data-status="read"><th scope="row"><a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&amp;Mask=2" target="_blank" rel="noopener">NIST Chemistry WebBook, SRD 69: ethanol, methanol and water</a><br /><small class="faint">NIST. Online database, Condensed phase and gas phase thermochemistry data</small></th><td>Heating values of ethanol and methanol</td><td>PistonLab</td><td>Published reference</td><td>Read</td></tr>
+<tr id="ref-torres2024" data-status="read"><th scope="row"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11033082/" target="_blank" rel="noopener">Performance and emissions data of an internal combustion engine operating with different ethanol/water mixtures and compression ratios</a><br /><small class="faint">Darlan Jorge Gil Torres, André de Souza Mendes, Cyro Albuquerque. Data in Brief 54, 110390, 2024, Tables 1 to 4, 6, 8, 12 and 16; sections 4.2 to 4.4</small></th><td>Torque, fuel flow, ignition timing and exhaust temperature of a Honda GX160 at 5 speeds and 2 compression ratios</td><td>PistonLab</td><td>Measured</td><td>Read</td></tr>
+<tr id="ref-l3h-rs25" data-status="read"><th scope="row"><a href="https://www.l3harris.com/all-capabilities/rs-25-engine" target="_blank" rel="noopener">RS-25 Engine</a><br /><small class="faint">L3Harris Technologies (Aerojet Rocketdyne). Manufacturer&#x27;s page, Specific impulse, 109 % power level</small></th><td>RS-25 vacuum and sea-level specific impulse</td><td>ThrustLab</td><td>Manufacturer&#x27;s figure</td><td>Read</td></tr>
+<tr id="ref-rogers2005" data-status="read"><th scope="row"><a href="https://www.nakka-rocketry.net/burnrate.html" target="_blank" rel="noopener">The Solid Rocket Motor, Part 6: Erosive Burning Design Criteria for High Power and Experimental/Amateur Solid Rocket Motors</a><br /><small class="faint">C. E. Rogers. High Power Rocketry, January 2005, 2005, Table 3 and the criteria after it</small></th><td>Core mass flux limits in the erosive burning check</td><td>ThrustLab</td><td>Published reference</td><td>Read</td></tr>
+<tr id="ref-woschni1967" data-status="record"><th scope="row"><a href="https://doi.org/10.4271/670931" target="_blank" rel="noopener">A Universally Applicable Equation for the Instantaneous Heat Transfer Coefficient in the Internal Combustion Engine</a><br /><small class="faint">G. Woschni. SAE Technical Paper 670931, 1967</small></th><td>Form of the wall heat transfer correlation</td><td>PistonLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-deb2002" data-status="record"><th scope="row"><a href="https://doi.org/10.1109/4235.996017" target="_blank" rel="noopener">A fast and elitist multiobjective genetic algorithm: NSGA-II</a><br /><small class="faint">K. Deb, A. Pratap, S. Agarwal, T. Meyarivan. IEEE Transactions on Evolutionary Computation 6(2), 182-197, 2002</small></th><td>The optimiser&#x27;s algorithm</td><td>PropulsionLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-efron1979" data-status="record"><th scope="row"><a href="https://doi.org/10.1214/aos/1176344552" target="_blank" rel="noopener">Bootstrap Methods: Another Look at the Jackknife</a><br /><small class="faint">B. Efron. The Annals of Statistics 7(1), 1-26, 1979</small></th><td>Resampled intervals on the error statistics</td><td>All</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-tm4513" data-status="record"><th scope="row"><a href="https://ntrs.nasa.gov/citations/19940013151" target="_blank" rel="noopener">Coefficients for calculating thermodynamic and transport properties of individual species</a><br /><small class="faint">Bonnie J. McBride, Sanford Gordon, Martin A. Reno. NASA TM-4513, 1993</small></th><td>Temperature-dependent specific heat, enthalpy and entropy in the Level 1 jet cycles</td><td>PropulsionLab, ThrustLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-rp1311" data-status="record"><th scope="row"><a href="https://ntrs.nasa.gov/citations/19950013764" target="_blank" rel="noopener">Computer program for calculation of complex chemical equilibrium compositions and applications. Part 1: Analysis</a><br /><small class="faint">Sanford Gordon, Bonnie J. McBride. NASA RP-1311, 1994</small></th><td>The equilibrium method the rocket tables follow, in Cantera&#x27;s implementation</td><td>ThrustLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-chenflynn1965" data-status="record"><th scope="row"><a href="https://doi.org/10.4271/650733" target="_blank" rel="noopener">Development of a Single Cylinder Compression Ignition Research Engine</a><br /><small class="faint">Simon K. Chen, Patrick F. Flynn. SAE Technical Paper 650733, 1965</small></th><td>Form of the friction correlation</td><td>PistonLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-sun2020" data-status="record"><th scope="row"><a href="https://doi.org/10.3390/aerospace7080104" target="_blank" rel="noopener">OpenAP: An Open-Source Aircraft Performance Model for Air Transportation Studies and Simulations</a><br /><small class="faint">Junzi Sun, Jacco M. Hoekstra, Joost Ellerbroek. Aerospace 7(8), 104, 2020</small></th><td>Machine-readable copy of the ICAO databank</td><td>PropulsionLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-roache1994" data-status="record"><th scope="row"><a href="https://doi.org/10.1115/1.2910291" target="_blank" rel="noopener">Perspective: A Method for Uniform Reporting of Grid Refinement Studies</a><br /><small class="faint">P. J. Roache. Journal of Fluids Engineering 116(3), 405-413, 1994</small></th><td>Background on reporting step-size and grid refinement</td><td>All</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-spt100-ntrs" data-status="record"><th scope="row"><a href="https://ntrs.nasa.gov/citations/19940020707" target="_blank" rel="noopener">Power Electronics Development for the SPT-100 Thruster</a><br /><small class="faint">NASA. NASA technical report, NTRS 19940020707, Abstract</small></th><td>SPT-100 at 1.35 kW and up to 1,600 s</td><td>ThrustLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-toro1994" data-status="record"><th scope="row"><a href="https://doi.org/10.1007/BF01414629" target="_blank" rel="noopener">Restoration of the contact surface in the HLL-Riemann solver</a><br /><small class="faint">E. F. Toro, M. Spruce, W. Speares. Shock Waves 4(1), 25-34, 1994</small></th><td>The HLLC flux in the nozzle flow solver</td><td>ThrustLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-hyndman1996" data-status="record"><th scope="row"><a href="https://doi.org/10.1080/00031305.1996.10473566" target="_blank" rel="noopener">Sample Quantiles in Statistical Packages</a><br /><small class="faint">Rob J. Hyndman, Yanan Fan. The American Statistician 50(4), 361-365, 1996</small></th><td>Naming of the quantile definition (type 7)</td><td>All</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-spearman1904" data-status="record"><th scope="row"><a href="https://doi.org/10.2307/1412159" target="_blank" rel="noopener">The Proof and Measurement of Association between Two Things</a><br /><small class="faint">C. Spearman. The American Journal of Psychology 15(1), 72, 1904</small></th><td>Rank correlation</td><td>All</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-ussa1976" data-status="record"><th scope="row"><a href="https://ntrs.nasa.gov/citations/19770009539" target="_blank" rel="noopener">U.S. Standard Atmosphere, 1976</a><br /><small class="faint">NOAA, NASA, USAF. NASA TM-X-74335, 1976</small></th><td>Background for the standard atmosphere; the code uses the ISA relations, equal to it below 32 km</td><td>PropulsionLab, ThrustLab</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-oberkampf2002" data-status="record"><th scope="row"><a href="https://doi.org/10.1016/S0376-0421(02)00005-2" target="_blank" rel="noopener">Verification and validation in computational fluid dynamics</a><br /><small class="faint">William L. Oberkampf, Timothy G. Trucano. Progress in Aerospace Sciences 38(3), 209-272, 2002</small></th><td>Background on the difference between verification and validation</td><td>All</td><td>Published reference</td><td>Record confirmed, text not read</td></tr>
+<tr id="ref-mattingly" data-status="named"><th scope="row">Elements of Gas Turbine Propulsion<br /><small class="faint">J. D. Mattingly. Textbook</small></th><td>Constant-ratio off-design matching and efficiency definitions</td><td>PropulsionLab</td><td>Unverified</td><td>Not checked</td></tr>
+<tr id="ref-goebel" data-status="named"><th scope="row">Fundamentals of Electric Propulsion<br /><small class="faint">D. M. Goebel, I. Katz. Textbook</small></th><td>Typical ion and Hall thruster efficiencies</td><td>ThrustLab</td><td>Unverified</td><td>Not checked</td></tr>
+<tr id="ref-heywood" data-status="named"><th scope="row">Internal Combustion Engine Fundamentals<br /><small class="faint">John B. Heywood. Textbook, 2nd edition</small></th><td>Design limits named by the feasibility check</td><td>PistonLab</td><td>Unverified</td><td>Not checked</td></tr>
+<tr id="ref-sutton" data-status="named"><th scope="row">Rocket Propulsion Elements<br /><small class="faint">G. P. Sutton, O. Biblarz. Textbook</small></th><td>Typical c* efficiency by propellant pair</td><td>ThrustLab</td><td>Unverified</td><td>Not checked</td></tr>
+      </tbody></table></div>
+
+      <h2>Cite DAS LABS</h2>
+      <p>Give the address, the date you used it and the solver version, which is printed on every report and export. The models are not peer reviewed. For example:</p>
+      <p class="eq">Das, A. DAS LABS engine simulators, solver version 0.2.0. https://daslabs.uk/, accessed [date].</p>
+    </main>
+    <footer class="site-foot"><span>DAS LABS, by Ainesh Das</span><a href="https://www.linkedin.com/in/ainesh-das/" target="_blank" rel="noopener">LinkedIn</a><a href="https://www.instagram.com/das.labs/" target="_blank" rel="noopener">Instagram</a><a href="/lab/privacy.html">Privacy</a></footer>
+  </body>
+</html>
