@@ -58,6 +58,28 @@ const results = [];
       const r = await check().catch((e) => ({out: e.message}));
       results.push(['jet accessories', id, r.n === 7 && !r.out, JSON.stringify(r)]);
     }
+    // the gas can be followed through the whole core: in every tenth of its length most streaks lie in the opened
+    // quarter, not round the closed side where the rotors' swirl used to leave them
+    for (const id of ['cfm56', 'gtf', 'j85', 'turboprop']) {
+      await p.evaluate((g) => (location.hash = `g=${g}`), id);
+      await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => {
+        let core = null;
+        LIVE.st.eng.root.traverse((o) => o.userData.pick?.meta.stream === 'core' && (core = o));
+        const at = core.geometry.attributes.aA.data.array;
+        const [z0, z1] = [LIVE.J.coreStations[0].z, LIVE.J.coreStations.at(-1).z];
+        const n = Array(10).fill(0);
+        const open = Array(10).fill(0);
+        for (let i = 0; i < at.length; i += 72) {
+          const k = Math.min(9, Math.max(0, Math.floor(((z0 - at[i + 2]) / (z0 - z1)) * 10)));
+          const a = Math.atan2(at[i + 1], at[i]);
+          n[k]++;
+          if (a > 0 && a < Math.PI / 2) open[k]++;
+        }
+        return n.map((q, k) => +(open[k] / Math.max(1, q)).toFixed(2));
+      }).catch((e) => e.message);
+      results.push(['jet gas path', id, Array.isArray(r) && r.every((q) => q > 0.6), JSON.stringify(r)]);
+    }
     const {body} = require('../../teardown/jetlab-3d/gallery.json')[0];
     for (const [what, set] of [['low bypass', {bypass_ratio: 0.4}], ['high bypass', {bypass_ratio: 14}], ['low pressure ratio', {compressor_pressure_ratio: 6}]]) {
       await p.evaluate(([q, n]) => LIVE.showConsoleEngine('turbofan', q, n), [{...body, ...set}, what]);

@@ -369,7 +369,9 @@ export function makeJet(family, input, out, hw) {
   };
   // turbulence intensity (rms fluctuation over mean speed), typical values by region: a clean inlet, blade-row wakes,
   // the combustor's primary zone, the turbines, a free jet's shear layer
-  J.tu = (z) => {
+  J.tu = (z, key = 'core') => {
+    // the bypass air passes beside the core's machinery, not through it: the fan's wakes, then a clean duct
+    if (key === 'bypass') return z <= 0 && J.ogv && z >= J.ogv.z - J.ogv.chord ? 0.05 : 0.02;
     if (J.combustor && z <= J.combustor.z0 && z >= J.combustor.z1) return 0.22;
     if (J.afterburner && z <= J.afterburner.z0 && z >= J.afterburner.z1) return 0.18;
     for (const m of J.modules) if (z <= m.z0 && z >= m.z1) return /t$/.test(m.kind) ? 0.08 : 0.05;

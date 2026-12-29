@@ -2123,17 +2123,56 @@ export function buildEngine(J) {
   // eddies read at this scale). All of it is a pure function of time.
   const flows = [];
   const K = 12;
+  // A streak has a coloured core and a dark edge, so it reads against bright metal as well as against the dark.
+  const streakMat = new THREE.ShaderMaterial({
+    uniforms: {uRes: {value: new THREE.Vector2(1600, 900)}, uW: {value: 0.0021}},
+    vertexShader: `attribute vec2 aCorner; attribute vec3 aA, aB; attribute vec4 aCa, aCb; uniform vec2 uRes; uniform float uW;
+      varying vec4 vC; varying float vS;
+      void main() {
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(aA, 1.0); vec4 b = projectionMatrix * modelViewMatrix * vec4(aB, 1.0);
+        vec4 p = mix(a, b, aCorner.x); vC = mix(aCa, aCb, aCorner.x); vS = aCorner.y;
+        if (min(a.w, b.w) < 1e-4 || max(aCa.a, aCb.a) < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        vec2 d = (b.xy / b.w - a.xy / a.w) * uRes; float l = length(d); d = l > 1e-4 ? d / l : vec2(1.0, 0.0);
+        float w = max(1.6, uW * uRes.y) * (0.45 + 0.55 * vC.a);
+        p.xy += vec2(-d.y, d.x) * aCorner.y * w * 2.0 / uRes * p.w;
+        gl_Position = p;
+      }`,
+    fragmentShader: `varying vec4 vC; varying float vS;
+      void main() {
+        float s = abs(vS); float core = 1.0 - smoothstep(0.42, 0.66, s); float a = vC.a * (1.0 - smoothstep(0.7, 1.0, s));
+        gl_FragColor = vec4(vC.rgb * core, a * mix(0.6, 1.0, core));
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  // The flow is the same all the way round, so a tracer the blades have carried out of the opened sector is as good as
+  // one coming in at its other side. Showing that one keeps the sector full from inlet to exhaust: followed round the
+  // back, most of the air left the open quarter in the compressor and hardly any was seen in the turbines.
+  const SECTOR = CUT === 'half' ? [-Math.PI / 2 - 0.12, Math.PI + 0.24] : [-0.12, Math.PI / 2 + 0.24];
+  // how many turns of the sector the last tracer() call had made, to tell a trail that crosses its edge
+  let lap = 0;
   {
     const g = grp('flow', 'flow');
     const stream = (key, path, sts, n, angle0, angle1) => {
       const pos = new Float32Array(n * K * 2 * 3);
       const col = new Float32Array(n * K * 2 * 4);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
-      const lm = new THREE.LineBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending});
-      const lines = new THREE.LineSegments(geo, lm);
+      // one flat ribbon per trail segment, widened on screen by the shader. The corners live in aCorner and position
+      // stays at zero, so a pass that swaps the material (depth, normals) draws nothing for them.
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+      geo.setAttribute('aCorner', new THREE.BufferAttribute(new Float32Array([0, -1, 1, -1, 1, 1, 0, 1]), 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const pB6 = new THREE.InstancedInterleavedBuffer(pos, 6, 1).setUsage(THREE.DynamicDrawUsage);
+      const cB8 = new THREE.InstancedInterleavedBuffer(col, 8, 1).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aA', new THREE.InterleavedBufferAttribute(pB6, 3, 0));
+      geo.setAttribute('aB', new THREE.InterleavedBufferAttribute(pB6, 3, 3));
+      geo.setAttribute('aCa', new THREE.InterleavedBufferAttribute(cB8, 4, 0));
+      geo.setAttribute('aCb', new THREE.InterleavedBufferAttribute(cB8, 4, 4));
+      geo.instanceCount = n * K;
+      const lines = new THREE.Mesh(geo, streakMat);
       lines.frustumCulled = false;
+      lines.userData.spark = true;
+      lines.renderOrder = 6;
+      lines.onBeforeRender = (r) => r.getDrawingBufferSize(streakMat.uniforms.uRes.value);
       add(g, lines, 'flow', {stream: key});
       const ph = new Float32Array(n);
       const th = new Float32Array(n);
@@ -2148,12 +2187,11 @@ export function buildEngine(J) {
       }
       flows.push({lines, pos, col, geo, path, sts, n, ph, th, uu, nz, key});
     };
-    const a0 = -0.2;
-    const a1 = Math.PI / 2 + 0.2;
+    // the tracers keep to the part of the engine the cut opens: see SECTOR in tracer()
     const nT = (n) => Math.round(n * DET);
     if (fam === 'scramjet') stream('core', J.paths.core, J.coreStations, nT(700), 0, 1);
-    else stream('core', J.paths.core, J.coreStations, nT(fam === 'turbofan' ? 520 : 700), a0, a1);
-    if (J.paths.bypass) stream('bypass', J.paths.bypass, J.bypassStations, nT(520), a0, a1);
+    else stream('core', J.paths.core, J.coreStations, nT(fam === 'turbofan' ? 620 : 700), 0, SECTOR[1]);
+    if (J.paths.bypass) stream('bypass', J.paths.bypass, J.bypassStations, nT(480), 0, SECTOR[1]);
   }
   const cTmp = new THREE.Color();
   /** temperature to colour: cold air blue-grey, warming through white to the flame's orange */
@@ -2173,14 +2211,16 @@ export function buildEngine(J) {
     const z = path.zAt(tau);
     const st = J.at(z, sts);
     const h = st.rt - st.rh;
-    const tu = 3 * J.tu(z);
+    const tu = 3 * J.tu(z, F.key);
     // the energetic eddies turn over a few times per transit (fine scales ride on top), on the tracer's own clock
     const x = (mod(tau, path.T) / path.T) * 9;
     const r = st.rh + h * Math.min(0.97, Math.max(0.03, F.uu[i] + tu * eddy(F.nz, i * 6, x)));
     if (fam === 'scramjet') {
       out.set((F.th[i] - 0.5) * J.particleWidth * 0.9, r, z);
     } else {
-      const a = F.th[i] + path.thAt(z) + (tu * h * eddy(F.nz, i * 6 + 3, x * 1.3)) / Math.max(0.02 * D, r);
+      const raw = F.th[i] + path.thAt(z) + (tu * h * eddy(F.nz, i * 6 + 3, x * 1.3)) / Math.max(0.02 * D, r);
+      lap = Math.floor(raw / SECTOR[1]);
+      const a = SECTOR[0] + raw - lap * SECTOR[1];
       out.set(r * Math.cos(a), r * Math.sin(a), z);
     }
     return st;
@@ -2214,32 +2254,34 @@ export function buildEngine(J) {
         let st = tracer(F, i, t, pA);
         for (let k = 0; k < K; k++) {
           const z0 = pA.z;
+          const l0 = lap;
           tracer(F, i, t - (k + 1) * dt, pB);
           // a tracer that has just wrapped from the exit back to the inlet leaves no streak across the engine
-          const wrap = pB.z < z0 - 0.2 * D;
+          // and neither does one that leaves the sector at one side and is taken up at the other
+          const wrap = pB.z < z0 - 0.2 * D || lap !== l0;
           flowColor(st, cTmp);
-          const f0 = wrap ? 0 : 0.75 * (1 - k / K);
-          const f1 = wrap ? 0 : 0.75 * (1 - (k + 1) / K);
+          const f0 = wrap ? 0 : 1 - k / K;
+          const f1 = wrap ? 0 : 1 - (k + 1) / K;
           pos[o++] = pA.x;
           pos[o++] = pA.y;
           pos[o++] = pA.z;
           pos[o++] = pB.x;
           pos[o++] = pB.y;
           pos[o++] = pB.z;
-          col[c++] = cTmp.r * f0;
-          col[c++] = cTmp.g * f0;
-          col[c++] = cTmp.b * f0;
+          col[c++] = cTmp.r;
+          col[c++] = cTmp.g;
+          col[c++] = cTmp.b;
           col[c++] = f0;
-          col[c++] = cTmp.r * f1;
-          col[c++] = cTmp.g * f1;
-          col[c++] = cTmp.b * f1;
+          col[c++] = cTmp.r;
+          col[c++] = cTmp.g;
+          col[c++] = cTmp.b;
           col[c++] = f1;
           pA.copy(pB);
           if (k === 0) st = J.at(pB.z, F.sts);
         }
       }
-      F.geo.attributes.position.needsUpdate = true;
-      F.geo.attributes.color.needsUpdate = true;
+      F.geo.attributes.aA.data.needsUpdate = true;
+      F.geo.attributes.aCa.data.needsUpdate = true;
     }
   };
 
