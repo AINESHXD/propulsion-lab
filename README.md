@@ -75,7 +75,9 @@ JS + Canvas/SVG with no build step, served by FastAPI from `app/static/`.
   zone, then grow Zeldovich NO kinetically; an axially-discretised dilution PFR for CO
   burnout) reports NOx / CO / HC emission indices in g/kg fuel, plus an engine-coupled
   ICAO landing–takeoff NOx estimate (`Dp/Foo`). NOx is calibrated to modern-combustor
-  take-off levels; it degrades to a P3–T3 correlation without Cantera.
+  take-off levels. Without Cantera the same network is read from a table
+  (`scripts/build_emissions_table.py`). CO is the ideal-mixing value and reads far below real
+  engines (`scripts/study_co_emissions.py`).
 - **Sensitivity analysis (turbojet + turbofan)** — tornado charts ranking each design
   input by its Δ-impact on thrust / TSFC / specific thrust / overall efficiency, computed
   by central differencing around the current design point.
@@ -301,7 +303,7 @@ The DAS LABS dashboard is served by FastAPI static files from `app/static/`.
 pytest
 ```
 
-1,383 tests. The suite covers each engine solver, off-design matching, mission integration,
+1,402 tests. The suite covers each engine solver, off-design matching, mission integration,
 the real-gas path, the cycle diagrams, the Python export, the conservation-law checks, the
 certified-engine validation and its intervals, every PistonLab sub-model, the PistonLab
 step-size convergence study, and the routing and accessibility floors of the phone console.

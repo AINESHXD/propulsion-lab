@@ -757,8 +757,8 @@ class EmissionsOutput(BaseModel):
     """Emission indices (g pollutant / kg fuel) and supporting detail."""
 
     ei_nox_g_per_kg: float
-    ei_co_g_per_kg: float
-    ei_hc_g_per_kg: float
+    ei_co_g_per_kg: float | None = Field(default=None, description="Ideal-mixing value, far below real engines. Null where only the NOx correlation is available.")
+    ei_hc_g_per_kg: float | None = None
     ei_co2_g_per_kg: float
     ei_h2o_g_per_kg: float
     soot_proxy: float

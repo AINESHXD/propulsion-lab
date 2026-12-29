@@ -28,7 +28,7 @@
     { sel: "#cycleInsights", title: "In plain English",
       body: "The same numbers, explained, what the compressor's doing, whether the nozzle's choked, and why." },
     { sel: "#emissionsPanel", title: "Emissions",
-      body: "A real NOx and CO estimate from combustion chemistry, plus the ICAO landing-takeoff total. Push the pressure ratio up and watch NOx climb." },
+      body: "A NOx estimate from combustion chemistry, plus the ICAO landing-takeoff total. Push the pressure ratio up and watch NOx climb." },
     { sel: ".wk-tabs", title: "Go further",
       body: "Graphs draws the cycle, Notebook keeps your runs, and Studies compares engines, runs them off-design, flies a mission, reads a compressor map or optimises the design." },
     { sel: '.wk-tabs [aria-controls="wk-v-3d"]', title: "See it in 3D",

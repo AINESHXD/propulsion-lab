@@ -35,16 +35,27 @@ calibrated and validated on; CO and unburned-HC are reported as lower-fidelity
 secondary estimates, and soot is a qualitative proxy (GRI-Mech 3.0 has no soot
 chemistry).
 
-Without Cantera the module falls back to a documented P3–T3 NOx correlation so
-callers always get a number.
+CO is not calibrated to anything, and it reads low. The network mixes perfectly and
+starts from equilibrium, so it has none of the unmixed or quenched gas a real combustor
+has. At take-off it gives about a twenty-fifth of what certified engines measure, and it
+rises with inlet temperature where they fall. The comparison is
+``scripts/study_co_emissions.py`` (docs/platform/data/co_databank.json).
+
+Without Cantera the same network is read from a table built with it
+(``scripts/build_emissions_table.py``), so a machine without Cantera gives the same
+answer. The table holds the default settings and methane only. Anything else falls
+back to a P3–T3 NOx correlation, which has nothing to say about CO or unburned fuel.
 """
 
 from __future__ import annotations
 
+import gzip
+import json
 import math
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Final
+from pathlib import Path
+from typing import Any, Final
 
 from app.engine_core.gas_service import is_cantera_available
 
@@ -56,6 +67,8 @@ except ImportError:                 # pragma: no cover
 
 # Air composition shared with gas_service (mole basis).
 _AIR_X: Final[str] = "O2:0.21, N2:0.79"
+ATM_PA: Final[float] = 101325.0
+TABLE: Final[Path] = Path(__file__).resolve().parent / "data" / "emissions_table.json.gz"
 
 # Default calibration of the reactor network. ``phi_primary`` is chosen so that
 # EINOx at takeoff-class inlet conditions sits inside the ICAO databank band.
@@ -63,6 +76,11 @@ PHI_PRIMARY_DEFAULT: Final[float] = 0.73
 TAU_PRIMARY_S_DEFAULT: Final[float] = 0.002
 TAU_SECONDARY_S_DEFAULT: Final[float] = 0.004
 N_DILUTION_DEFAULT: Final[int] = 6
+
+_CO_NOTE: Final[str] = (
+    "CO is the ideal-mixing value, not an estimate for an engine. Certified engines measure far more: 0.5 g/kg at take-off "
+    "and 23 g/kg at idle (medians of 26 turbofans), where this network gives about 0.02 and under 4."
+)
 
 # N-bearing pollutant species reset to zero before the kinetic NO clock starts.
 _NOX_RESET_SPECIES: Final[tuple[str, ...]] = (
@@ -85,8 +103,8 @@ class EmissionResult:
     """Emission indices (g pollutant / kg fuel) and supporting detail."""
 
     ei_nox_g_per_kg: float
-    ei_co_g_per_kg: float
-    ei_hc_g_per_kg: float
+    ei_co_g_per_kg: float | None            # None: this method cannot give it
+    ei_hc_g_per_kg: float | None
     ei_co2_g_per_kg: float
     ei_h2o_g_per_kg: float
     soot_proxy: float                       # 0 (clean) .. 1 (sooty), qualitative
@@ -94,7 +112,7 @@ class EmissionResult:
     phi_primary: float
     phi_overall: float
     fuel: str
-    source: str                             # "reactor-network" or "correlation"
+    source: str                             # "reactor-network", "reactor-network-table" or "correlation"
     axial_profile: list[AxialPoint] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -211,12 +229,77 @@ def combustor_emissions(
             tau_secondary_s,
             max(1, int(n_dilution)),
         )
+    if (fuel, phi_primary, tau_primary_s, tau_secondary_s, n_dilution) == (
+        "CH4", PHI_PRIMARY_DEFAULT, TAU_PRIMARY_S_DEFAULT, TAU_SECONDARY_S_DEFAULT, N_DILUTION_DEFAULT,
+    ):
+        read = network_from_table(combustor_inlet_temperature_K, combustor_inlet_pressure_Pa, fuel_air_ratio)
+        if read is not None:
+            return read
     return _correlation_fallback(
         combustor_inlet_temperature_K,
         combustor_inlet_pressure_Pa,
         phi_overall,
         fuel,
         phi_primary,
+    )
+
+
+@lru_cache(maxsize=1)
+def _table() -> dict[str, Any]:
+    with gzip.open(TABLE, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _bracket(grid: list[float], x: float) -> tuple[int, float]:
+    """The interval of ``grid`` that holds ``x``, and how far along it ``x`` lies."""
+
+    i = 0
+    while i < len(grid) - 2 and x > grid[i + 1]:
+        i += 1
+    return i, (x - grid[i]) / (grid[i + 1] - grid[i])
+
+
+def network_from_table(T3_K: float, P_Pa: float, far_overall: float) -> EmissionResult | None:
+    """The reactor network at its default settings, read from the table; None outside the table."""
+
+    t = _table()
+    far_pz = t["phi_primary"] * t["far_stoichiometric"]
+    p_atm = P_Pa / ATM_PA
+    grid = t["far_share_of_primary"]
+    rich = far_overall >= far_pz                 # no dilution air: the last column, see below
+    share = grid[-1] if rich else min(grid[-2], far_overall / far_pz)
+    axes = (t["T3_K"], t["p_atm"], grid)
+    if not all(g[0] <= x <= g[-1] for g, x in zip(axes, (T3_K, p_atm, share), strict=True)):
+        return None
+    i, a = _bracket(axes[0], T3_K)
+    j, b = _bracket([math.log(p) for p in axes[1]], math.log(p_atm))
+    k, c = _bracket([math.log(f) for f in axes[2]], math.log(share))
+    out = [0.0] * len(t["columns"])
+    for di, wi in ((0, 1.0 - a), (1, a)):
+        for dj, wj in ((0, 1.0 - b), (1, b)):
+            for dk, wk in ((0, 1.0 - c), (1, c)):
+                w = wi * wj * wk
+                for n, v in enumerate(t["values"][i + di][j + dj][k + dk]):
+                    out[n] += w * v
+    # past the primary zone's own mixture the network's composition is fixed and only the gas per kg of fuel changes
+    scale = (1.0 + 1.0 / far_overall) / (1.0 + 1.0 / (grid[-1] * far_pz)) if rich else 1.0
+    notes = ["Read from a table of the reactor network, solved with Cantera beforehand."]
+    if rich:
+        notes.append("Overall mixture is richer than the primary zone; no dilution air added.")
+    notes.append(_CO_NOTE)
+    return EmissionResult(
+        ei_nox_g_per_kg=math.exp(out[0]) * scale,
+        ei_co_g_per_kg=math.exp(out[1]) * scale,
+        ei_hc_g_per_kg=0.0,                      # the network starts from equilibrium: under 1e-9 everywhere in the table
+        ei_co2_g_per_kg=out[2] * scale,
+        ei_h2o_g_per_kg=out[3] * scale,
+        soot_proxy=_soot_proxy(t["phi_primary"], P_Pa),
+        primary_zone_temperature_K=out[4],
+        phi_primary=t["phi_primary"],
+        phi_overall=far_overall / t["far_stoichiometric"],
+        fuel="CH4",
+        source="reactor-network-table",
+        notes=notes,
     )
 
 
@@ -314,8 +397,7 @@ def _reactor_network(
 
     if ei_nox > 45.0:
         notes.append("EINOx is high — primary zone is running hot; expect a NOx-heavy combustor.")
-    if T3_K < 600.0:
-        notes.append("Low combustor-inlet temperature (part-power); CO burnout is incomplete.")
+    notes.append(_CO_NOTE)
 
     return EmissionResult(
         ei_nox_g_per_kg=ei_nox,
@@ -370,16 +452,16 @@ def _correlation_fallback(
 
     Exponential temperature dependence (thermal NOx is Arrhenius-like) and a
     square-root pressure dependence, anchored to ~27 g/kg at takeoff-class
-    conditions (T3 = 820 K, P3 = 30 atm). CO is given a rough part-power rise.
+    conditions (T3 = 820 K, P3 = 30 atm). It gives no CO or unburned fuel: neither
+    follows from T3 and P3 alone.
     """
 
     p_atm = P_Pa / 101325.0
     ei_nox = 27.0 * (p_atm / 30.0) ** 0.5 * math.exp((T3_K - 820.0) / 90.0)
-    ei_co = 8.0 + 60.0 * math.exp(-(T3_K - 450.0) / 110.0)   # high at idle, low at power
     return EmissionResult(
         ei_nox_g_per_kg=max(0.0, ei_nox),
-        ei_co_g_per_kg=max(0.0, ei_co),
-        ei_hc_g_per_kg=max(0.0, 0.15 * ei_co),
+        ei_co_g_per_kg=None,
+        ei_hc_g_per_kg=None,
         ei_co2_g_per_kg=3150.0,                  # ~complete hydrocarbon combustion
         ei_h2o_g_per_kg=1240.0,
         soot_proxy=_soot_proxy(phi_primary, P_Pa),
@@ -389,7 +471,7 @@ def _correlation_fallback(
         fuel=fuel,
         source="correlation",
         axial_profile=[],
-        notes=["Cantera not available; EINOx from the P3–T3 correlation fallback."],
+        notes=["The reactor network is not available for this setup here; EINOx is from a P3–T3 correlation, with no CO or unburned fuel."],
     )
 
 

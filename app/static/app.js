@@ -1728,7 +1728,7 @@ function updateRealGasPanel(result) {
 
 /* ---------------- Reactor-network combustor emissions ----------------
  * After each turbojet run, post the combustor-inlet state (station 3) and the
- * core fuel-air ratio to /emissions/combustor and show the Cantera NOx / CO
+ * core fuel-air ratio to /emissions/combustor and show the reactor-network NOx / CO
  * emission indices. The "Estimate ICAO LTO NOx" button runs the engine-coupled
  * landing-takeoff aggregation off the current deck. */
 async function updateEmissions(result) {
@@ -1744,16 +1744,15 @@ async function updateEmissions(result) {
       fuel_air_ratio: Math.min(0.074, Math.max(1e-4, far)),
     });
     const fmt = (v, d = 1) =>
-      Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : "n/a";
+      v != null && Number.isFinite(Number(v)) ? Number(v).toLocaleString(undefined, { maximumFractionDigits: d }) : "n/a";
     set("eiNoxValue", fmt(emis.ei_nox_g_per_kg, 1));
     set("eiCoValue", fmt(emis.ei_co_g_per_kg, 2));
     set("flameTempValue", emis.primary_zone_temperature_K ? fmt(emis.primary_zone_temperature_K, 0) : "n/a");
     set("phiOverallValue", fmt(emis.phi_overall, 2));
     if (note) {
-      const src = emis.source === "reactor-network"
-        ? "Two-zone Cantera reactor network (Zeldovich NO)."
-        : "P3–T3 correlation (Cantera unavailable).";
-      note.textContent = `${src} EI = grams pollutant per kg fuel.`;
+      note.textContent = emis.source.startsWith("reactor-network")
+        ? "Two-zone reactor network (Zeldovich NO). EI = grams of pollutant per kg of fuel. CO is the ideal-mixing value, not an engine estimate: 26 certified turbofans measure a median of 0.5 at take-off and 23 at idle."
+        : "NOx from a P3–T3 correlation; this combustor inlet is outside the reactor network's table. EI = grams of pollutant per kg of fuel.";
     }
   } catch (err) {
     if (note) note.textContent = `Emissions unavailable: ${err.message}`;

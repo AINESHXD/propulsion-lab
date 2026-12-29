@@ -36,7 +36,7 @@ Complexity is S (hours), M (days), L (weeks). "Validation" says what evidence a 
 | `off_design.py` | Reduced-order physical model | Constant turbine temperature and pressure ratio (choked turbine and nozzle), calibrated from the design point |
 | `compressor_maps.py`, `turbine_maps.py` | Synthetic | Generated map shapes scaled to the design point, not measured maps (labelled "synthetic" in code) |
 | `transient.py`, `turbofan_transient.py` | Empirical reduced-order | First-order lag of spool speed toward a steady-state line, fixed time constant (A6) |
-| `emissions.py` | Calibrated physical model | Two-zone Cantera reactor network; primary-zone equivalence ratio tuned to the ICAO EINOx band; correlation fallback without Cantera |
+| `emissions.py` | Calibrated physical model | Two-zone Cantera reactor network; primary-zone equivalence ratio tuned to the ICAO EINOx band; read from a table without Cantera (2026-12-29) |
 | `optimization.py` | Algorithm | NSGA-II (Deb et al. 2002) over the turbojet cycle |
 | `validation.py` (engine_core) | Comparison against certified data | ICAO databank TSFC, one fixed assumption set |
 | `piston/thermo.py`, `piston/cycle.py` | Physical model | Crank-angle march with temperature-dependent cp, Wiebe heat release, Woschni heat transfer |
@@ -145,6 +145,12 @@ model accounts for. Nothing may be tuned to close it.
 
 **D2. Emissions are calibrated, not validated.** `emissions.py`: phi_primary is tuned so EINOx lands in the
 ICAO band. A comparison against those same bands is calibration and must be shown as such.
+
+**D2a. CO is not an engine estimate (found 2026-12-29).** Without Cantera the hosted site used an unsourced P3-T3
+formula for CO, 37 g/kg for the default turbojet where the network gives 0.06 to 0.08. Against the databank's 26
+library engines at take-off (measured median 0.49 g/kg) the formula gave 10.4 and the network 0.02, and the network
+rises with T3 where the engines fall. The formula is removed, both machines now give the network's value, and it is
+labelled as ideal mixing. Data and comparison: `docs/platform/data/co_databank.json`.
 
 **D3. ThrustLab CFD and plume are verified against ThrustLab's own 1D model only.** They are independent solvers
 (Euler, PIC) checked against an independent model, which is the right direction. They have no comparison with

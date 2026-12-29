@@ -105,8 +105,10 @@
       <p><strong>Combustion</strong> is by default a constant-pressure energy balance. Two opt-in
         higher-fidelity paths are available: an equilibrium combustor (Cantera, all major species),
         and a separate reduced reactor-network emissions module that returns NOx and CO emission
-        indices and an ICAO LTO aggregate. Both degrade to the constant-cp model when Cantera is
-        not installed.</p>
+        indices and an ICAO LTO aggregate. The hosted site has no Cantera: there the equilibrium
+        combustor is refused, and emissions are read from a table of the same network solved beforehand. The network
+        mixes perfectly, so its CO is an ideal value and not an engine estimate. At take-off it gives a median of
+        0.02&nbsp;g/kg for 26 certified turbofans that measured 0.49.</p>
 
       <h2>What is <em>not</em> claimed</h2>
       <p><strong>No manufacturer-level validation.</strong> One thing has been compared with real engines:

@@ -1,0 +1,498 @@
+{
+ "source": "ICAO Aircraft Engine Emissions Databank, read through the OpenAP engine table (TU Delft, LGPL-3.0), https://raw.githubusercontent.com/TUDelft-CNS-ATM/openap/master/openap/data/engine/engines.csv, 2026-12-29",
+ "quantity": "Carbon monoxide emission index, g per kg of fuel, at the four certification settings",
+ "all_engines": {
+  "count": 426,
+  "percentiles": [
+   5,
+   50,
+   95
+  ],
+  "take_off": [
+   0.04,
+   0.42,
+   2.18
+  ],
+  "climb_out": [
+   0.04,
+   0.44,
+   2.8
+  ],
+  "approach": [
+   0.63,
+   2.68,
+   20.3
+  ],
+  "idle": [
+   6.93,
+   23.46,
+   54.4
+  ]
+ },
+ "engines": [
+  {
+   "icao_uid": "8RR043",
+   "take_off": 1.81,
+   "climb_out": 2.06,
+   "approach": 20.3,
+   "idle": 97.96
+  },
+  {
+   "icao_uid": "1PW007",
+   "take_off": 1.04,
+   "climb_out": 1.11,
+   "approach": 2.14,
+   "idle": 14.14
+  },
+  {
+   "icao_uid": "1PW002",
+   "take_off": 0.89,
+   "climb_out": 1.9,
+   "approach": 19.5,
+   "idle": 138.99
+  },
+  {
+   "icao_uid": "4PW071",
+   "take_off": 0.42,
+   "climb_out": 0.46,
+   "approach": 3.57,
+   "idle": 17.19
+  },
+  {
+   "icao_uid": "1PW038",
+   "take_off": 2.52,
+   "climb_out": 4.18,
+   "approach": 49.24,
+   "idle": 124.6
+  },
+  {
+   "icao_uid": "1AS002",
+   "take_off": 1.13,
+   "climb_out": 1.62,
+   "approach": 15.56,
+   "idle": 47.7
+  },
+  {
+   "icao_uid": "3RR033",
+   "take_off": 1.68,
+   "climb_out": 1.93,
+   "approach": 6.11,
+   "idle": 32.68
+  },
+  {
+   "icao_uid": "6BR010",
+   "take_off": 1.04,
+   "climb_out": 0.92,
+   "approach": 4.92,
+   "idle": 31.57
+  },
+  {
+   "icao_uid": "1RR011",
+   "take_off": 0.87,
+   "climb_out": 0.38,
+   "approach": 0.99,
+   "idle": 11.75
+  },
+  {
+   "icao_uid": "1PW042",
+   "take_off": 0.44,
+   "climb_out": 0.57,
+   "approach": 2.0,
+   "idle": 21.86
+  },
+  {
+   "icao_uid": "10AL026",
+   "take_off": 0.71,
+   "climb_out": 0.74,
+   "approach": 4.08,
+   "idle": 34.17
+  },
+  {
+   "icao_uid": "10IA013",
+   "take_off": 0.42,
+   "climb_out": 0.44,
+   "approach": 2.25,
+   "idle": 11.96
+  },
+  {
+   "icao_uid": "1PW030",
+   "take_off": 0.74,
+   "climb_out": 0.63,
+   "approach": 1.39,
+   "idle": 11.63
+  },
+  {
+   "icao_uid": "14RR071",
+   "take_off": 0.21,
+   "climb_out": 0.49,
+   "approach": 1.56,
+   "idle": 23.97
+  },
+  {
+   "icao_uid": "1CM005",
+   "take_off": 0.9,
+   "climb_out": 0.9,
+   "approach": 3.4,
+   "idle": 30.1
+  },
+  {
+   "icao_uid": "2GE038",
+   "take_off": 0.06,
+   "climb_out": 0.04,
+   "approach": 1.98,
+   "idle": 19.32
+  },
+  {
+   "icao_uid": "3CM032",
+   "take_off": 0.4,
+   "climb_out": 0.6,
+   "approach": 2.2,
+   "idle": 22.0
+  },
+  {
+   "icao_uid": "1IA001",
+   "take_off": 0.55,
+   "climb_out": 0.55,
+   "approach": 0.77,
+   "idle": 7.76
+  },
+  {
+   "icao_uid": "3CM020",
+   "take_off": 0.8,
+   "climb_out": 1.9,
+   "approach": 23.1,
+   "idle": 36.5
+  },
+  {
+   "icao_uid": "5RR040",
+   "take_off": 0.27,
+   "climb_out": 0.19,
+   "approach": 0.54,
+   "idle": 14.71
+  },
+  {
+   "icao_uid": "4PW072",
+   "take_off": 0.33,
+   "climb_out": 0.34,
+   "approach": 1.95,
+   "idle": 22.36
+  },
+  {
+   "icao_uid": "1GE034",
+   "take_off": 0.0,
+   "climb_out": 0.0,
+   "approach": 1.9,
+   "idle": 42.6
+  },
+  {
+   "icao_uid": "9GE126",
+   "take_off": 0.3,
+   "climb_out": 0.31,
+   "approach": 2.16,
+   "idle": 31.34
+  },
+  {
+   "icao_uid": "17GE179",
+   "take_off": 0.05,
+   "climb_out": 0.09,
+   "approach": 1.53,
+   "idle": 13.44
+  },
+  {
+   "icao_uid": "20CM090",
+   "take_off": 0.3,
+   "climb_out": 0.24,
+   "approach": 1.79,
+   "idle": 18.68
+  },
+  {
+   "icao_uid": "18PW125",
+   "take_off": 0.23,
+   "climb_out": 0.22,
+   "approach": 3.44,
+   "idle": 24.06
+  }
+ ],
+ "comparison": {
+  "take_off": {
+   "engines": [
+    {
+     "icao_uid": "8RR043",
+     "name": "SPEY Mk511",
+     "T3_K": 739.1,
+     "p3_atm": 19.5,
+     "far": 0.01885,
+     "measured": 1.81,
+     "network": 0.009,
+     "old_formula": 12.33
+    },
+    {
+     "icao_uid": "1PW007",
+     "name": "JT8D-9",
+     "T3_K": 689.3,
+     "p3_atm": 15.56,
+     "far": 0.01824,
+     "measured": 1.04,
+     "network": 0.009,
+     "old_formula": 14.81
+    },
+    {
+     "icao_uid": "1PW002",
+     "name": "JT3D-7",
+     "T3_K": 654.0,
+     "p3_atm": 13.13,
+     "far": 0.01797,
+     "measured": 0.89,
+     "network": 0.011,
+     "old_formula": 17.39
+    },
+    {
+     "icao_uid": "4PW071",
+     "name": "JT8D-219",
+     "T3_K": 742.1,
+     "p3_atm": 19.86,
+     "far": 0.01895,
+     "measured": 0.42,
+     "network": 0.009,
+     "old_formula": 12.21
+    },
+    {
+     "icao_uid": "1PW038",
+     "name": "JT15D-5C",
+     "T3_K": 652.1,
+     "p3_atm": 13.03,
+     "far": 0.01797,
+     "measured": 2.52,
+     "network": 0.011,
+     "old_formula": 17.55
+    },
+    {
+     "icao_uid": "1AS002",
+     "name": "TFE731-3",
+     "T3_K": 666.5,
+     "p3_atm": 14.01,
+     "far": 0.01808,
+     "measured": 1.13,
+     "network": 0.01,
+     "old_formula": 16.38
+    },
+    {
+     "icao_uid": "3RR033",
+     "name": "TAY 651",
+     "T3_K": 694.8,
+     "p3_atm": 16.07,
+     "far": 0.01834,
+     "measured": 1.68,
+     "network": 0.009,
+     "old_formula": 14.48
+    },
+    {
+     "icao_uid": "6BR010",
+     "name": "BR700-710C4-11",
+     "T3_K": 788.6,
+     "p3_atm": 24.45,
+     "far": 0.01995,
+     "measured": 1.04,
+     "network": 0.016,
+     "old_formula": 10.76
+    },
+    {
+     "icao_uid": "1RR011",
+     "name": "RB211-524H",
+     "T3_K": 865.7,
+     "p3_atm": 33.32,
+     "far": 0.02222,
+     "measured": 0.87,
+     "network": 0.068,
+     "old_formula": 9.37
+    },
+    {
+     "icao_uid": "1PW042",
+     "name": "PW4056",
+     "T3_K": 827.5,
+     "p3_atm": 28.71,
+     "far": 0.021,
+     "measured": 0.44,
+     "network": 0.031,
+     "old_formula": 9.94
+    },
+    {
+     "icao_uid": "10AL026",
+     "name": "AE3007A2",
+     "T3_K": 739.4,
+     "p3_atm": 19.8,
+     "far": 0.01899,
+     "measured": 0.71,
+     "network": 0.009,
+     "old_formula": 12.32
+    },
+    {
+     "icao_uid": "10IA013",
+     "name": "V2527-A5",
+     "T3_K": 808.2,
+     "p3_atm": 26.56,
+     "far": 0.02046,
+     "measured": 0.42,
+     "network": 0.022,
+     "old_formula": 10.31
+    },
+    {
+     "icao_uid": "1PW030",
+     "name": "JT9D-7R4H1",
+     "T3_K": 804.6,
+     "p3_atm": 26.17,
+     "far": 0.02036,
+     "measured": 0.74,
+     "network": 0.02,
+     "old_formula": 10.39
+    },
+    {
+     "icao_uid": "14RR071",
+     "name": "Trent 772",
+     "T3_K": 882.7,
+     "p3_atm": 35.6,
+     "far": 0.02288,
+     "measured": 0.21,
+     "network": 0.099,
+     "old_formula": 9.17
+    },
+    {
+     "icao_uid": "1CM005",
+     "name": "CFM56-3B-2",
+     "T3_K": 779.9,
+     "p3_atm": 23.62,
+     "far": 0.01978,
+     "measured": 0.9,
+     "network": 0.014,
+     "old_formula": 10.99
+    },
+    {
+     "icao_uid": "2GE038",
+     "name": "CF6-80C2A3",
+     "T3_K": 842.2,
+     "p3_atm": 30.47,
+     "far": 0.02146,
+     "measured": 0.06,
+     "network": 0.042,
+     "old_formula": 9.7
+    },
+    {
+     "icao_uid": "3CM032",
+     "name": "CFM56-7B24",
+     "T3_K": 795.9,
+     "p3_atm": 25.26,
+     "far": 0.02016,
+     "measured": 0.4,
+     "network": 0.018,
+     "old_formula": 10.59
+    },
+    {
+     "icao_uid": "1IA001",
+     "name": "V2500-A1",
+     "T3_K": 831.4,
+     "p3_atm": 29.2,
+     "far": 0.02113,
+     "measured": 0.55,
+     "network": 0.034,
+     "old_formula": 9.87
+    },
+    {
+     "icao_uid": "3CM020",
+     "name": "CFM56-5B1/2P",
+     "T3_K": 837.1,
+     "p3_atm": 29.89,
+     "far": 0.02131,
+     "measured": 0.8,
+     "network": 0.038,
+     "old_formula": 9.78
+    },
+    {
+     "icao_uid": "5RR040",
+     "name": "Trent 895",
+     "T3_K": 918.4,
+     "p3_atm": 40.69,
+     "far": 0.0244,
+     "measured": 0.27,
+     "network": 0.221,
+     "old_formula": 8.85
+    },
+    {
+     "icao_uid": "4PW072",
+     "name": "PW2037",
+     "T3_K": 804.2,
+     "p3_atm": 26.17,
+     "far": 0.02037,
+     "measured": 0.33,
+     "network": 0.02,
+     "old_formula": 10.4
+    },
+    {
+     "icao_uid": "1GE034",
+     "name": "CF34-3A",
+     "T3_K": 733.3,
+     "p3_atm": 19.31,
+     "far": 0.01891,
+     "measured": 0.0,
+     "network": 0.009,
+     "old_formula": 12.57
+    },
+    {
+     "icao_uid": "9GE126",
+     "name": "GE90-85B",
+     "T3_K": 894.4,
+     "p3_atm": 37.4,
+     "far": 0.02343,
+     "measured": 0.3,
+     "network": 0.133,
+     "old_formula": 9.06
+    },
+    {
+     "icao_uid": "17GE179",
+     "name": "GEnx-1B76/P2",
+     "T3_K": 954.9,
+     "p3_atm": 46.55,
+     "far": 0.02627,
+     "measured": 0.05,
+     "network": 0.508,
+     "old_formula": 8.61
+    },
+    {
+     "icao_uid": "20CM090",
+     "name": "LEAP-1A35A/33/33B2/32/30",
+     "T3_K": 896.3,
+     "p3_atm": 37.73,
+     "far": 0.02354,
+     "measured": 0.3,
+     "network": 0.14,
+     "old_formula": 9.04
+    },
+    {
+     "icao_uid": "18PW125",
+     "name": "PW1133GA-JM",
+     "T3_K": 893.0,
+     "p3_atm": 37.31,
+     "far": 0.02343,
+     "measured": 0.23,
+     "network": 0.131,
+     "old_formula": 9.07
+    }
+   ],
+   "median_measured": 0.49,
+   "median_network": 0.02,
+   "median_old_formula": 10.39
+  },
+  "idle": {
+   "network_over": "T3 400 to 540 K, 2.5 to 7 atm, fuel-air ratio 0.006 to 0.015",
+   "network_range": [
+    0.05,
+    3.93
+   ],
+   "median_measured": 23.2,
+   "lowest_measured": 7.76,
+   "old_formula_range": [
+    34.5,
+    102.5
+   ]
+  }
+ }
+}

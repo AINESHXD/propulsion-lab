@@ -1,10 +1,24 @@
 [
   {
+    "date": "2026-12-29",
+    "shown": "29 December 2026",
+    "solver": "0.2.0",
+    "title": "No cycle output changed.",
+    "released": false,
+    "changes": {
+      "Corrected": [
+        "Carbon monoxide on this site came from a rough formula with no source, and read about 600 times higher than the chemistry it stood in for (37 g/kg for the default turbojet). The formula is gone. The site now reads the same reactor network as a full installation, for NOx as well.",
+        "That CO value is now labelled as ideal mixing. Against 26 certified turbofans at take-off it gives a median of 0.02 g/kg where they measured 0.49, so it is not an estimate for an engine.",
+        "The guided tour's step on the inverse solver points at it again."
+      ]
+    }
+  },
+  {
     "date": "2026-12-28",
     "shown": "28 December 2026",
     "solver": "0.2.0",
     "title": "No solver output changed: all 37 frozen solutions are identical.",
-    "released": false,
+    "released": true,
     "changes": {
       "Validation": [
         "The 26 turbofans are now compared at the condition they were certified at, standing still. They had been solved at Mach 0.05. Mean signed error in fuel consumption goes from +19.2 % to +13.0 % with constant gas properties, and from +8.0 % to +2.6 % with variable ones. The old condition is kept as a sensitivity case.",
