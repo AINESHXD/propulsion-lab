@@ -270,7 +270,7 @@ html:not(.wk-boot) .wk-splash { display: none; }
 .wk.narrow .wk-view > .viewer-panel .engine-section { height: auto; flex: none; }
 
 /* ---- the source of a figure, and the pinned ones */
-.wk-src { appearance: none; background: none; border: 0; padding: 2px 4px; margin: -2px 0 -2px 2px; color: var(--text-3); font: 11px var(--font-sans); letter-spacing: 0; cursor: pointer; border-radius: 3px; opacity: 0.75; vertical-align: baseline; }
+.wk-src { appearance: none; background: none; border: 0; padding: 2px 4px; margin: -2px 0 -2px 2px; color: var(--text-3); font: 11px var(--font-sans); letter-spacing: 0; cursor: pointer; border-radius: 3px; vertical-align: baseline; }
 .wk-src:hover, .wk-src:focus-visible { color: var(--text); background: rgba(196, 212, 236, 0.1); opacity: 1; }
 .wk-pin { appearance: none; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: 12.5px var(--font-sans); display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: 6px 0; cursor: pointer; text-align: left; color: var(--text-2); }
 .wk-pin b { font-size: 17px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -331,3 +331,11 @@ html:not(.wk-boot) .wk-splash { display: none; }
 .wk-view > #validation .eyebrow { display: none; }
 .wk-view > #validation .section-sub { font-size: 13.5px; line-height: 1.55; max-width: 78ch; }
 .wk-view > #validation .section-title { font-size: 20px; margin: 0 0 8px; }
+.cfd-wrap[data-lost]::after { content: attr(data-lost); position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; background: var(--bg); color: var(--text-2); font: 13.5px/1.5 var(--font-sans); }
+/* a phone's header: the lamp without its word, which a screen reader still gets, and the name in the room that leaves */
+@media (max-width: 480px) {
+  .wk .wk-top .status-pill { font-size: 0; gap: 0; padding: 0 2px; }
+  .wk .wk-top .wk-sep { display: none; }
+  .wk .wk-top .wk-grow { flex: 0 1 0; }
+  .wk .wk-top .wk-proj { flex: 1 1 auto; max-width: none; text-align: left; }
+}

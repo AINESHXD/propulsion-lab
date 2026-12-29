@@ -30,9 +30,11 @@
       }
       if (!model) return;
       const cell = (k, v, sub) => `<div><div class="k">${k}</div><div class="v">${v}</div><span class="s">${sub}</span></div>`;
+      // a starting flow has no thrust worth quoting: the figure waits until it holds within a tenth
+      const steady = s.done || (s.drift != null && s.drift < 0.1);
       q("stats").innerHTML = [
-        cell("Thrust, CFD", s.thrust_N > 0 ? force(s.thrust_N) : "–", `model ${force(model.thrust_N)} · throat passes ${fmt((100 * s.mdot) / model.mdot)}%`),
-        cell("Isp, CFD", s.isp_s > 0 ? `${fmt(s.isp_s, 1)} s` : "–", `model ${fmt(model.isp_s, 1)} s`),
+        cell("Thrust, CFD", !steady ? "not steady yet" : s.thrust_N > 0 ? force(s.thrust_N) : "–", `model ${force(model.thrust_N)} · throat passes ${fmt((100 * s.mdot) / model.mdot)}%`),
+        cell("Isp, CFD", !steady ? "not steady yet" : s.isp_s > 0 ? `${fmt(s.isp_s, 1)} s` : "–", `model ${fmt(model.isp_s, 1)} s`),
         cell("Exit Mach, axis", fmt(s.exit_mach, 2), `effective γ ${fmt(s.gamma, 3)}`),
         cell("Exit pressure, mean", `${fmt(s.exit_p_Pa / 1000, 1)} kPa`, `model ${fmt(model.pe / 1000, 1)} kPa`),
       ].join("");

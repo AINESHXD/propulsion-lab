@@ -193,9 +193,11 @@
     $("cfdDisc").hidden = !d;
     if (d) { $("cfdDisc").style.left = `${(d.x * 100).toFixed(2)}%`; $("cfdDiscTxt").style.transform = d.x > 0.6 ? "translateX(-100%)" : d.x < 0.3 ? "none" : "translateX(-50%)"; $("cfdDiscTxt").textContent = `Mach disc · M ${fmt(d.M1, 1)} → ${fmt(d.M2, 1)} · ${fmt(d.T1)} → ${fmt(d.T2)} K`; }
     const cell = (k, v, sub) => `<div><div class="k">${k}</div><div class="v">${v}</div><span class="s">${sub}</span></div>`;
+    // a starting flow has no thrust worth quoting: the figure waits until it holds within a tenth
+    const steady = s.done || (s.drift != null && s.drift < 0.1);
     $("cfdStats").innerHTML = [
-      cell("Thrust, CFD", s.thrust_N > 0 ? `${fmt(s.thrust_N / 1000)} kN` : "–", `1D ${fmt(ch.thrust_ambient_N / 1000)} kN · throat passes ${fmt((100 * s.mdot) / ch.mass_flow_kg_s)}%`),
-      cell("Isp, CFD", s.isp_s > 0 ? `${fmt(s.isp_s, 1)} s` : "–", `1D model ${fmt(ch.isp_ambient_s, 1)} s`),
+      cell("Thrust, CFD", !steady ? "not steady yet" : s.thrust_N > 0 ? `${fmt(s.thrust_N / 1000)} kN` : "–", `1D ${fmt(ch.thrust_ambient_N / 1000)} kN · throat passes ${fmt((100 * s.mdot) / ch.mass_flow_kg_s)}%`),
+      cell("Isp, CFD", !steady ? "not steady yet" : s.isp_s > 0 ? `${fmt(s.isp_s, 1)} s` : "–", `1D model ${fmt(ch.isp_ambient_s, 1)} s`),
       cell("Exit Mach, axis", fmt(s.exit_mach, 2), `1D average ${fmt(ch.exit_mach, 2)}`),
       cell("Exit pressure, mean", `${fmt(s.exit_p_Pa / 1000, 1)} kPa`, `1D model ${fmt(ch.exit_pressure_Pa / 1000, 1)} kPa`),
     ].join("");
@@ -260,7 +262,7 @@
   // hold the hero's 3D render while the hero is off screen
   if ("IntersectionObserver" in window) {
     const fr = $("hero3dFrame");
-    new IntersectionObserver((en) => { try { fr.contentWindow.postMessage({ hold: !en[0].isIntersecting }, location.origin); } catch (e) { /* not loaded yet */ } }).observe(fr);
+    new IntersectionObserver((en) => { try { fr.contentWindow.postMessage({ hold: !en[en.length - 1].isIntersecting }, location.origin); } catch (e) { /* not loaded yet */ } }).observe(fr);
     fr.addEventListener("load", () => { const r = fr.getBoundingClientRect(); fr.contentWindow.postMessage({ hold: r.bottom < 0 || r.top > innerHeight }, location.origin); });
   }
   function drawHero() {

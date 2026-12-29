@@ -1,149 +1,157 @@
 [
- {
-  "date": "2026-12-28",
-  "shown": "28 December 2026",
-  "solver": "0.2.0",
-  "title": "No solver output changed: all 37 frozen solutions are identical.",
-  "released": false,
-  "changes": {
-   "Validation": [
-    "The 26 turbofans are now compared at the condition they were certified at, standing still. They had been solved at Mach 0.05. Mean signed error in fuel consumption goes from +19.2 % to +13.0 % with constant gas properties, and from +8.0 % to +2.6 % with variable ones. The old condition is kept as a sensitivity case.",
-    "PistonLab has its first comparison with a measured engine, a Honda GX160 on ethanol. Fuel consumption reads 13 % high on average and torque 43 % high. Nothing was adjusted.",
-    "Every comparison is in one validation centre with signed, absolute, median and worst errors, intervals and downloads. Fits are listed apart from predictions.",
-    "Published figures quoted before this date (19 % and 9 %) describe the old condition."
-   ],
-   "Site": [
-    "Links open the engine they name, in every laboratory, and unsaved work is set aside instead of replaced.",
-    "Each result opens its record: how it was obtained, its assumptions, how it has been checked, and its sources.",
-    "A notebook in each laboratory records, compares and exports solutions. Reports are available as PDF for all three.",
-    "Research, exercises, documentation and this changelog."
-   ],
-   "Known limits": [
-    "One piston engine cannot establish an accuracy. Compressor and turbine maps remain synthetic."
-   ]
+  {
+    "date": "2026-12-28",
+    "shown": "28 December 2026",
+    "solver": "0.2.0",
+    "title": "No solver output changed: all 37 frozen solutions are identical.",
+    "released": false,
+    "changes": {
+      "Validation": [
+        "The 26 turbofans are now compared at the condition they were certified at, standing still. They had been solved at Mach 0.05. Mean signed error in fuel consumption goes from +19.2 % to +13.0 % with constant gas properties, and from +8.0 % to +2.6 % with variable ones. The old condition is kept as a sensitivity case.",
+        "PistonLab has its first comparison with a measured engine, a Honda GX160 on ethanol. Fuel consumption reads 13 % high on average and torque 43 % high. Nothing was adjusted.",
+        "Every comparison is in one validation centre with signed, absolute, median and worst errors, intervals and downloads. Fits are listed apart from predictions.",
+        "Published figures quoted before this date (19 % and 9 %) describe the old condition."
+      ],
+      "Site": [
+        "Links open the engine they name, in every laboratory, and unsaved work is set aside instead of replaced.",
+        "Each result opens its record: how it was obtained, its assumptions, how it has been checked, and its sources.",
+        "A notebook in each laboratory records, compares and exports solutions. Reports are available as PDF for all three.",
+        "Research, exercises, documentation and this changelog.",
+        "PropulsionLab draws a section of each engine family with its casings, shafts and stations, shaded from the solution if you ask. The geometry is representative and not to scale.",
+        "Tables can be sorted, searched, copied, saved as CSV and opened full screen.",
+        "A browser without 3D shows a still of the engine you chose, says why, and keeps every number and chart. PropulsionLab links also open on a phone."
+      ],
+      "Known limits": [
+        "One piston engine cannot establish an accuracy. Compressor and turbine maps remain synthetic."
+      ],
+      "Corrected": [
+        "ThrustLab's live exhaust flow no longer holds the page up, always starts on a busy page, starts again after a graphics reset, and quotes no thrust until the flow is close to steady.",
+        "Where the live flow cannot run, the drawing in its place is labelled as a drawing. It used to sit under the heading Start-up, solved live.",
+        "Bore and stroke no longer show rounding noise when an engine is loaded."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-28",
+    "shown": "28 December 2026, home page",
+    "solver": "0.2.0",
+    "title": "Home page rebuilt.",
+    "changes": {
+      "Site": [
+        "Films and solved charts replaced the live 3D model on the home page.",
+        "The accessory gearbox of every turbofan in the jet viewer sits under the skin."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "shown": "22 December 2026",
+    "solver": "0.2.0",
+    "title": "The three laboratories share one workspace.",
+    "changes": {
+      "Numerical changes": [
+        "28 solver outputs were frozen before the change, and every test run compares against them."
+      ],
+      "Site": [
+        "Shared panels, charts, projects and layouts.",
+        "Section planes, exploded views and a part inspector in every 3D viewer.",
+        "ThrustLab gained 3D solid, hybrid and electric motors with a plume driven by the solver."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-21",
+    "shown": "21 December 2026",
+    "solver": "0.2.0",
+    "title": "Several answers changed.",
+    "changes": {
+      "Scientific changes": [
+        "Turboprop: the power turbine's loss was counted twice. Correcting it raises default shaft power from 2,457 to 2,792 kW (+13.6 %).",
+        "PistonLab: a rich mixture no longer releases more heat than its oxygen allows.",
+        "PistonLab Level 2: burned gas in chemical equilibrium.",
+        "Turboprop and ramjet gained variable gas properties.",
+        "ThrustLab: solid motor ignition and tail-off, a check for erosive burning, and a finite-rate estimate for the nozzle."
+      ],
+      "Known limits": [
+        "The scramjet's inlet recovery is suspected of being optimistic. It is unchanged until a source that settles it has been read."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-18",
+    "shown": "18 December 2026",
+    "solver": "0.2.0",
+    "title": "Variable gas properties for the turbofan, and results that say when they are not valid.",
+    "changes": {
+      "Scientific changes": [
+        "Turbofan with variable gas properties.",
+        "Bleed and cooling air with variable properties.",
+        "PistonLab: residual gas has the properties of burned gas. Mean pressure rises 0.03 % at full throttle and 0.16 % at half intake pressure."
+      ],
+      "Numerical changes": [
+        "Component matching on maps for turbojet and two-spool turbofan, which reports why it stopped when it fails.",
+        "The synthetic maps were redrawn, because narrow efficiency islands were folding the running line."
+      ],
+      "Validation": [
+        "Ethanol and methanol heating values traced to the NIST WebBook."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-17",
+    "shown": "17 December 2026",
+    "solver": "0.2.0",
+    "title": "Audit of all three laboratories.",
+    "changes": {
+      "Scientific changes": [
+        "Turbojet with variable gas properties. For the default engine, fuel consumption falls 6.9 % and thrust rises 1.4 % against constant properties."
+      ],
+      "Validation": [
+        "Rocket table interpolation checked against direct equilibrium: within 0.10 %."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-01",
+    "shown": "1 December 2026",
+    "solver": "0.2.0",
+    "title": "ThrustLab grows from liquid engines to four families.",
+    "changes": {
+      "Scientific changes": [
+        "Solid, hybrid and electric thrusters."
+      ],
+      "Numerical changes": [
+        "The nozzle flow solution runs until thrust and throat flow settle."
+      ]
+    }
+  },
+  {
+    "date": "2026-11-30",
+    "shown": "30 November 2026",
+    "solver": "0.2.0",
+    "title": "ThrustLab begins.",
+    "changes": {
+      "Scientific changes": [
+        "Liquid rocket engines from tabulated chemical equilibrium, with engine cycles."
+      ],
+      "Validation": [
+        "Compared with seven published engines."
+      ],
+      "Known limits": [
+        "In development."
+      ]
+    }
+  },
+  {
+    "date": "2026-08-08",
+    "shown": "8 August 2026",
+    "solver": "0.2.0",
+    "title": "Validation published.",
+    "changes": {
+      "Validation": [
+        "PropulsionLab compared with 26 certified turbofans from the ICAO databank.",
+        "PistonLab's integration step shown to have a negligible effect on its answers."
+      ]
+    }
   }
- },
- {
-  "date": "2026-12-28",
-  "shown": "28 December 2026, home page",
-  "solver": "0.2.0",
-  "title": "Home page rebuilt.",
-  "changes": {
-   "Site": [
-    "Films and solved charts replaced the live 3D model on the home page.",
-    "The accessory gearbox of every turbofan in the jet viewer sits under the skin."
-   ]
-  }
- },
- {
-  "date": "2026-12-22",
-  "shown": "22 December 2026",
-  "solver": "0.2.0",
-  "title": "The three laboratories share one workspace.",
-  "changes": {
-   "Numerical changes": [
-    "28 solver outputs were frozen before the change, and every test run compares against them."
-   ],
-   "Site": [
-    "Shared panels, charts, projects and layouts.",
-    "Section planes, exploded views and a part inspector in every 3D viewer.",
-    "ThrustLab gained 3D solid, hybrid and electric motors with a plume driven by the solver."
-   ]
-  }
- },
- {
-  "date": "2026-12-21",
-  "shown": "21 December 2026",
-  "solver": "0.2.0",
-  "title": "Several answers changed.",
-  "changes": {
-   "Scientific changes": [
-    "Turboprop: the power turbine's loss was counted twice. Correcting it raises default shaft power from 2,457 to 2,792 kW (+13.6 %).",
-    "PistonLab: a rich mixture no longer releases more heat than its oxygen allows.",
-    "PistonLab Level 2: burned gas in chemical equilibrium.",
-    "Turboprop and ramjet gained variable gas properties.",
-    "ThrustLab: solid motor ignition and tail-off, a check for erosive burning, and a finite-rate estimate for the nozzle."
-   ],
-   "Known limits": [
-    "The scramjet's inlet recovery is suspected of being optimistic. It is unchanged until a source that settles it has been read."
-   ]
-  }
- },
- {
-  "date": "2026-12-18",
-  "shown": "18 December 2026",
-  "solver": "0.2.0",
-  "title": "Variable gas properties for the turbofan, and results that say when they are not valid.",
-  "changes": {
-   "Scientific changes": [
-    "Turbofan with variable gas properties.",
-    "Bleed and cooling air with variable properties.",
-    "PistonLab: residual gas has the properties of burned gas. Mean pressure rises 0.03 % at full throttle and 0.16 % at half intake pressure."
-   ],
-   "Numerical changes": [
-    "Component matching on maps for turbojet and two-spool turbofan, which reports why it stopped when it fails.",
-    "The synthetic maps were redrawn, because narrow efficiency islands were folding the running line."
-   ],
-   "Validation": [
-    "Ethanol and methanol heating values traced to the NIST WebBook."
-   ]
-  }
- },
- {
-  "date": "2026-12-17",
-  "shown": "17 December 2026",
-  "solver": "0.2.0",
-  "title": "Audit of all three laboratories.",
-  "changes": {
-   "Scientific changes": [
-    "Turbojet with variable gas properties. For the default engine, fuel consumption falls 6.9 % and thrust rises 1.4 % against constant properties."
-   ],
-   "Validation": [
-    "Rocket table interpolation checked against direct equilibrium: within 0.10 %."
-   ]
-  }
- },
- {
-  "date": "2026-12-01",
-  "shown": "1 December 2026",
-  "solver": "0.2.0",
-  "title": "ThrustLab grows from liquid engines to four families.",
-  "changes": {
-   "Scientific changes": [
-    "Solid, hybrid and electric thrusters."
-   ],
-   "Numerical changes": [
-    "The nozzle flow solution runs until thrust and throat flow settle."
-   ]
-  }
- },
- {
-  "date": "2026-11-30",
-  "shown": "30 November 2026",
-  "solver": "0.2.0",
-  "title": "ThrustLab begins.",
-  "changes": {
-   "Scientific changes": [
-    "Liquid rocket engines from tabulated chemical equilibrium, with engine cycles."
-   ],
-   "Validation": [
-    "Compared with seven published engines."
-   ],
-   "Known limits": [
-    "In development."
-   ]
-  }
- },
- {
-  "date": "2026-08-08",
-  "shown": "8 August 2026",
-  "solver": "0.2.0",
-  "title": "Validation published.",
-  "changes": {
-   "Validation": [
-    "PropulsionLab compared with 26 certified turbofans from the ICAO databank.",
-    "PistonLab's integration step shown to have a negligible effect on its answers."
-   ]
-  }
- }
 ]

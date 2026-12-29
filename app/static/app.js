@@ -880,11 +880,13 @@ function updateStationInspector(stationNumber = activeStation) {
   title.textContent = `Station ${station.station} · ${station.name}`;
   const data = document.createElement("span");
   data.className = "mono";
-  data.textContent =
-    `Tt ${uval("temp", station.stagnation_temperature_K, 1)}  ·  ` +
-    `Pt ${uval("press", station.stagnation_pressure_Pa / 1000, 1)}  ·  ` +
-    `M ${numberFormat(station.mach, 2)}  ·  ` +
-    `V ${uval("vel", station.velocity_m_s, 1)}`;
+  // the solver gives a speed only where it needs one; what it did not solve is left out
+  data.textContent = [
+    ["Tt", station.stagnation_temperature_K, (v) => uval("temp", v, 1)],
+    ["Pt", station.stagnation_pressure_Pa, (v) => uval("press", v / 1000, 1)],
+    ["M", station.mach, (v) => numberFormat(v, 2)],
+    ["V", station.velocity_m_s, (v) => uval("vel", v, 1)],
+  ].filter(([, v]) => Number.isFinite(v)).map(([k, v, show]) => `${k} ${show(v)}`).join("  \u00b7  ");
   stationInspector.append(title, data);
 }
 

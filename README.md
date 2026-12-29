@@ -301,10 +301,21 @@ The DAS LABS dashboard is served by FastAPI static files from `app/static/`.
 pytest
 ```
 
-671 tests. The suite covers each engine solver, off-design matching, mission integration,
+1,383 tests. The suite covers each engine solver, off-design matching, mission integration,
 the real-gas path, the cycle diagrams, the Python export, the conservation-law checks, the
 certified-engine validation and its intervals, every PistonLab sub-model, the PistonLab
 step-size convergence study, and the routing and accessibility floors of the phone console.
+
+Browser tests drive the running site with Playwright, which is not a dependency of the app:
+
+```bash
+PLAYWRIGHT=/path/to/playwright node tests/e2e/research.cjs     # also home, workspace, viewers and access
+```
+
+## Links that open an engine
+
+`/lab/?engine=cfm56`, `/piston/?engine=f136` and `/thrust/?engine=rs25` open that engine, solved. `view`, `layout`, `station`
+and `units` are optional. The names are in `app/static/ds/engines.json`. What a link asks for and does not exist is reported.
 
 ## Example request
 

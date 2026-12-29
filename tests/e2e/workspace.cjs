@@ -37,7 +37,7 @@ const results = [];
     });
     for (const v of L.tabs) await t(`panel ${v} opens with content`, async () => {
       await p.evaluate((q) => window.WK.showTab(q), v);
-      await p.waitForTimeout(120);
+      await p.waitForFunction(() => (document.querySelector('.wk-tab.on')?.innerText.trim().length ?? 0) > 10, null, {timeout: 2500}).catch(() => {});
       return p.evaluate(() => (document.querySelector('.wk-tab.on')?.innerText.trim().length ?? 0) > 10 || 'empty');
     });
     const field = () => p.evaluateHandle((k) => [...window.DASFields.all.values()].find((F) => F.k === k), L.input);

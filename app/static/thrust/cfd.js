@@ -230,11 +230,14 @@ void main(){
   function create(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: false });
     if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
-    let progStep, progShow;
-    try { progStep = compile(gl, VS, STEP); progShow = compile(gl, VS, SHOW); } catch (e) { console.error(e); return null; }
-    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    let progStep, progShow, vao;
+    const ready = () => {
+      progStep = compile(gl, VS, STEP); progShow = compile(gl, VS, SHOW);
+      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    };
+    try { ready(); } catch (e) { console.error(e); return null; }
 
     let S = null, raf = 0, running = false, visible = true, onStats = null, frame = 0;
     const ftex = (w, h, data) => {
@@ -262,7 +265,10 @@ void main(){
     }
 
     // set up a run for this engine: e = {chamber, ambient_Pa, ambient_K, nx}
+    let asked = null;   // the last case, to run again if the graphics card drops the page
     function setup(e) {
+      asked = e;
+      if (gl.isContextLost()) return;
       free();
       const ch = e.chamber, eps = ch.area_ratio, Pc = ch.chamber_pressure_Pa;
       const pa = Math.max(e.ambient_Pa, Pc / 3000), Ta = e.ambient_K;
@@ -393,13 +399,19 @@ void main(){
       if ((S.t >= S.tMin && S.drift < 0.005) || S.t >= S.tEnd) S.done = true;
     }
 
-    // as many steps per frame as the GPU keeps up with: grow while frames stay quick, back off when they drag
-    let lastT = 0;
+    // as many steps per frame as the GPU finishes in about 15 ms. A frame is only handed over once the last one is done, so
+    // work never piles up behind the page and its buttons; the step itself (dt, scheme, grid) does not depend on this
+    let fence = null, sent = 0;
     function loop(now) {
       raf = 0;
       if (!S || !running || !visible) return;
-      if (lastT) { const ft = now - lastT; if (ft < 22) S.spf = Math.min(S.spf + 2, 96); else if (ft > 40) S.spf = Math.max(4, S.spf - 4); }
-      lastT = now;
+      if (fence) {
+        if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) { raf = requestAnimationFrame(loop); return; }
+        gl.deleteSync(fence); fence = null;
+        const ms = performance.now() - sent;
+        S.spf = ms > 18 ? Math.max(2, Math.floor(S.spf * Math.max(0.5, 15 / ms))) : ms < 12 ? Math.min(S.spf + 2, 96) : S.spf;
+      }
+      sent = performance.now();
       stepN(S.t < S.ramp ? Math.min(S.spf, 12) : S.spf);
       draw();
       if (frame++ % 10 === 0) {
@@ -409,9 +421,10 @@ void main(){
         if (onStats) onStats(st);
       }
       if (S.done) { running = false; return; }
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
       raf = requestAnimationFrame(loop);
     }
-    const play = () => { running = true; lastT = 0; if (!raf) raf = requestAnimationFrame(loop); };
+    const play = () => { running = true; if (!raf) raf = requestAnimationFrame(loop); };
     const pause = () => { running = false; };
     const restart = () => {
       if (!S) return;
@@ -423,7 +436,20 @@ void main(){
       S.t = 0; S.steps = 0; S.hist = []; S.done = false; S.drift = null; frame = 0; play();
     };
 
-    if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);
+    // a graphics reset (a driver update, a laptop waking) takes every texture with it: stop, and solve again when it is back
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(raf); raf = 0; running = false; S = null; fence = null;
+      canvas.parentElement.dataset.lost = "The graphics card dropped this view. It starts again on its own when the card is back.";
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      delete canvas.parentElement.dataset.lost;
+      gl.getExtension("EXT_color_buffer_float");
+      try { ready(); } catch (e) { console.error(e); return; }
+      if (asked) setup(asked);
+      play();
+    });
+    if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[en.length - 1].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);
     return {
       setup, play, pause, restart, resize, isRunning: () => running, state: () => S,
       set onStats(f) { onStats = f; },

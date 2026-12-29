@@ -91,7 +91,9 @@ def sig(v: Any, n: int = 5) -> str:
             return "not defined"
         if v == 0:
             return "0"
-        if abs(v) >= 1e9 or abs(v) < 1e-4:
+        if 1e9 <= abs(v) < 1e13:
+            return f"{round(v, n - 1 - math.floor(math.log10(abs(v)))):,.0f}"
+        if abs(v) >= 1e13 or abs(v) < 1e-4:
             return f"{v:.{n - 1}g}"
         s = f"{v:,.{max(0, n - 1 - math.floor(math.log10(abs(v))))}f}"
         return s.rstrip("0").rstrip(".") if "." in s else s
@@ -129,7 +131,7 @@ class Doc:
         self.put(f"q {color} RG {w} w {f'[{dash}] 0 d' if dash else ''} {x1:.2f} {y1:.2f} m {x2:.2f} {y2:.2f} l S Q")
 
     def h(self, s: str) -> None:
-        self.need(64)
+        self.need(116)  # room for the heading and the first lines of a table under it
         self.y -= 14
         n = len(self.sections) + 1
         self.sections.append((_clean(s), len(self.pages) - 1))
@@ -330,6 +332,8 @@ def split_unit(key: str) -> tuple[str, str]:
     for end, unit in _UNITS:
         if key != "wiebe_m" and key.endswith(end) and len(key) > len(end):
             return key[: -len(end)].replace("_", " "), unit
+    if key in ("outer_diameter", "core_diameter", "length", "star_outer", "star_inner"):  # a grain segment, whose fields carry no unit
+        return key.replace("_", " "), "m"
     return ("engine speed", "rev/min") if key == "rpm" else (key.replace("_", " "), "")
 
 
@@ -467,7 +471,18 @@ def build(lab: str, family: str, engine: str, inputs: dict[str, Any], defaults: 
         d.table("Calculated against reference", ["Quantity", "Reference", "Kind", "Run", "Calculated", "Error"], rows, [3, 1.8, 1.8, 1.8, 1.6, 1.4], {1, 4, 5})
         d.bullets([f"{f['label']}, {sig(f['value'])} {f['unit']}: {f['source']}{'. ' + f['condition'] if f['condition'] else ''}" for f in values])
 
-    known = [r for r in benchmarks.saved()["records"] if r["lab"] == lab and (r.get("statistics") or {}).get("evaluated") and r["kind"] in ("experimental", "published")]
+    # only comparisons made with this kind of engine: a liquid rocket says nothing about a solid motor
+    ours = {"turbofan": "jet-tsfc", "liquid": "rocket-isp"}.get(family, "piston" if lab == "piston" else "-")
+    records = benchmarks.saved()["records"]
+    known = [r for r in records if r["lab"] == lab and r["id"].startswith(ours) and (r.get("statistics") or {}).get("evaluated") and r["kind"] in ("experimental", "published")]
+    single = [c for r in records if r["id"] == "rocket-other" for c in r["cases"] if c["id"].startswith({"solid": ("rsrm",), "electric": ("spt100", "pps5000")}.get(family, ("-",)))]
+    if single:
+        d.h("How this model has been checked")
+        d.p("Against published figures for named engines, which the model was not fitted to. The sources of these figures have not been confirmed, and the quantities differ, so no average is given. Figures that helped choose the inputs, such as the RSRM burn time and those of NSTAR, are left out: agreeing with them proves nothing.")
+        d.table("Calculated against published", ["Case", "Published", "Calculated", "Unit", "Difference"], [[c["name"], sig(c["reference"]), sig(c["predicted"]), c["unit"], _pct(c["percent"])] for c in single], [6, 2, 2, 1, 1.5], {1, 2, 4})
+    elif not known:
+        d.h("How this model has been checked")
+        d.p(f"The {family} model has not been compared with a measured engine. Its results show trends, and their error is not known.")
     if known:
         d.h("How this laboratory has been checked")
         d.p("These comparisons were made once, with one fixed set of assumptions, and are not about this engine. They show how far the model has been from other people's numbers, at the conditions named.")

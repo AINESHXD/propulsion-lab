@@ -1587,7 +1587,7 @@ export function startPiston() {
   const engineCanvasEl = document.getElementById("engineCanvas");
   if (engineCanvasEl && "IntersectionObserver" in window) {
     new IntersectionObserver((entries) => {
-      engineVisible = entries[0].isIntersecting;
+      engineVisible = entries[entries.length - 1].isIntersecting;
       if (engineVisible) engineDirty = true;
     }).observe(engineCanvasEl);
   }

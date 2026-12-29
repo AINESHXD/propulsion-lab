@@ -72,7 +72,8 @@ def changelog() -> str:
     for e in json.loads((ROOT / "app" / "data" / "changelog.json").read_text(encoding="utf-8")):
         parts = "".join(f"<h3>{esc(k)}</h3><ul>{''.join(f'<li>{esc(x)}</li>' for x in v)}</ul>" for k, v in e["changes"].items())
         state = "" if e.get("released", True) else ' <span class="faint">not yet released</span>'
-        out.append(f'<section id="{e["date"]}"><h2><time datetime="{e["date"]}">{esc(e["shown"])}</time>{state}</h2><p class="dim">Solver {esc(e["solver"])}. {esc(e["title"])}</p>{parts}</section>')
+        name = e["date"] if f'id="{e["date"]}"' not in "".join(out) else f'{e["date"]}-{len(out) + 1}'
+        out.append(f'<section id="{name}"><h2><time datetime="{e["date"]}">{esc(e["shown"])}</time>{state}</h2><p class="dim">Solver {esc(e["solver"])}. {esc(e["title"])}</p>{parts}</section>')
     return "\n".join(out)
 
 

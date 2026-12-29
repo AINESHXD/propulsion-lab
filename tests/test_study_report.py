@@ -99,3 +99,22 @@ def test_the_report_and_the_source_cards_name_the_same_kind_of_number() -> None:
     ids = [(fam.get(f, "thrust"), q[0]) for f, qs in study_report.QUANTITIES.items() for q in qs]
     got = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "app" / "static" / "ds" / "provenance.js"), json.dumps(ids)], capture_output=True, text=True, check=True, timeout=60).stdout)
     assert got == {q[0]: q[5] for qs in study_report.QUANTITIES.values() for q in qs}
+
+
+def test_a_report_only_quotes_comparisons_made_with_its_own_kind_of_engine() -> None:
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parent.parent / "app" / "study_report.py").read_text(encoding="utf-8")
+    assert '"liquid": "rocket-isp"' in src
+    from app import benchmarks
+
+    ids = {r["id"] for r in benchmarks.saved()["records"]}
+    for start in ("jet-tsfc", "rocket-isp", "piston", "rocket-other"):
+        assert any(i.startswith(start) for i in ids), start
+
+
+def test_large_values_are_printed_in_full_and_segments_have_units() -> None:
+    from app.study_report import sig, split_unit
+
+    assert sig(1.177079e9) == "1,177,100,000"
+    assert split_unit("outer_diameter") == ("outer diameter", "m")

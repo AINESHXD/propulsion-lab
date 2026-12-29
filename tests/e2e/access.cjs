@@ -5,7 +5,7 @@
    Automated checks find some problems, not all of them: this is not a statement of conformance. */
 const pw = require(process.env.PLAYWRIGHT || 'playwright');
 const [kind = 'chromium', what = 'names', ...only] = process.argv.slice(2);
-const PAGES = {home: '/', propulsion: '/lab/', phone: '/m', piston: '/piston/', thrust: '/thrust/', jet3d: '/jet/3d/', piston3d: '/piston/3d/', rocket3d: '/thrust/3d/', motors3d: '/thrust/3d/motors/', validation: '/validation/', methodology: '/lab/methodology.html', cases: '/lab/case-studies/', cfm56: '/lab/case-studies/cfm56.html'};
+const PAGES = {home: '/', propulsion: '/lab/', phone: '/m', piston: '/piston/', thrust: '/thrust/', jet3d: '/jet/3d/', piston3d: '/piston/3d/', rocket3d: '/thrust/3d/', motors3d: '/thrust/3d/motors/', validation: '/validation/', methodology: '/lab/methodology.html', cases: '/lab/case-studies/', cfm56: '/lab/case-studies/cfm56.html', linked: '/lab/?engine=cfm56', research: '/research/', learn: '/learn/', documentation: '/documentation/', changelog: '/changelog/'};
 const SIZES = [[3840, 2160], [3440, 1440], [2560, 1440], [1920, 1080], [1536, 864], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [768, 1024], [390, 844], [844, 390], [360, 640]];
 
 const names = () => {

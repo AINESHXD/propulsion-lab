@@ -297,7 +297,7 @@
       if (running && !raf) raf = requestAnimationFrame(loop);
     }
     new ResizeObserver(resize).observe(canvas);
-    if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);
+    if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[en.length - 1].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);
 
     return {
       run(r) {

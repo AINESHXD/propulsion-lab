@@ -72,3 +72,7 @@ input[type="search"]{background:var(--surface-2);color:var(--text);border:1px so
 @media(max-width:900px){.vv{grid-template-columns:minmax(0,1fr);gap:22px}.vv-list{position:static;max-height:300px;border:1px solid var(--line);border-radius:5px;padding:12px}.site nav{margin-left:0;gap:0 16px}.chart{height:320px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{body,body *{background:#fff!important;color:#111!important}.answer,.toc,.guess input{display:none}.exercise{break-before:page;border:0}.lines{display:block}.lines p{border-bottom:1px solid #999;padding-bottom:84px}.site,.vv-list,.btn,.seg{display:none}.vv{display:block}}
+
+/* room for what arrives with the data, so nothing on the page moves when it does */
+#vvMatrix{min-height:232px}#vvRecord{min-height:100vh}#vvList{min-height:300px}
+@media(max-width:900px){#vvList{min-height:0;height:300px}}
