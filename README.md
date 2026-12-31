@@ -1,4 +1,4 @@
-# DAS LABS: PropulsionLab and PistonLab
+# DAS LABS: PropulsionLab, PistonLab and ThrustLab
 
 Interactive engine simulators in the browser, live at **[daslabs.uk](https://daslabs.uk)**.
 
@@ -6,14 +6,21 @@ Interactive engine simulators in the browser, live at **[daslabs.uk](https://das
 |---|---|---|
 | **PropulsionLab** | Airbreathing and gas-turbine propulsion: turbojet, turbofan, turboprop, ramjet, scramjet, station by station | [/lab/](https://daslabs.uk/lab/) |
 | **PistonLab** | Reciprocating engines, crank angle by crank angle: petrol, diesel and ethanol, two-zone combustion, turbocharging, the real P-V loop | [/piston/](https://daslabs.uk/piston/) |
+| **ThrustLab** (in development) | Rocket and electric propulsion: liquid, solid and hybrid rockets, ion and Hall thrusters, with a live 2D exhaust flow | [/thrust/](https://daslabs.uk/thrust/) |
 
 Also on the site: a [validation report](https://daslabs.uk/validation/) against 26 certified
 engines, an [inverse solver](https://daslabs.uk/inverse/) that works backwards from
 measurements, a [3D engine viewer](https://daslabs.uk/lab/viewer3d.html), and a phone
 console at [/m](https://daslabs.uk/m) that phones are routed to automatically.
 
-Both labs are educational, reduced-order models. They are built to get the trends right and
+All three labs are educational, reduced-order models. They are built to get the trends right and
 to be explicit about where the line is; see [the methodology page](app/static/methodology.html).
+
+ThrustLab is open to try but still being built. Its liquid-engine model has been compared with 7 published
+engines, and vacuum specific impulse comes out within 3% for all of them, using a typical combustion
+efficiency for each propellant pair. Only the RS-25 figure has been traced to its manufacturer so far; the
+other six are widely quoted values that still need a source. Its hybrid motors have not been compared with
+measured data.
 
 ## PropulsionLab
 
