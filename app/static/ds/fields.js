@@ -183,13 +183,13 @@
     const was = base && saved(base)?.[F.k];
     const shown = i.tagName === 'SELECT' ? i.selectedOptions[0]?.textContent : `${num(m.toValue(Number(i.value)), m.digits)} ${F.unit}`;
     const help = m.def ?? i.closest('.field,label')?.querySelector('.info-pop')?.dataset.tip;
-    c.append(el('h3', {}, F.label), help ? el('p', {}, help) : null, el('dl', {},
-      row('Value', shown), row('Range', a != null || b != null ? `${a == null ? 'any' : num(a)} to ${b == null ? 'any' : num(b)} ${F.unit}` : ''),
+    c.append(...[el('h3', {}, F.label), help ? el('p', {}, help) : null, el('dl', {},
+      row('Value', shown), row('Range', i.tagName !== 'SELECT' && (a != null || b != null) ? `${a == null ? 'any' : num(a)} to ${b == null ? 'any' : num(b)} ${F.unit}` : ''),
       row('Default', i.tagName === 'SELECT' ? [...i.options].find((o) => o.value === F.def)?.textContent : `${num(m.toValue(Number(F.def)), m.digits)} ${F.unit}`),
-      row('Origin', isDef ? m.source ?? 'Assumed default' : 'User input'), row('Solver name', F.k)), m.note ? el('p', {class: 'q'}, m.note) : null);
+      row('Origin', isDef ? m.source ?? 'Assumed default' : 'User input'), row('Solver name', F.k)), m.note ? el('p', {class: 'q'}, m.note) : null].filter(Boolean));
     const acts = el('div', {class: 'acts'});
     if (i.tagName !== 'SELECT') for (const [t, n, tip] of [['−−', -10, 'Coarse step down'], ['−', -1, 'Step down'], ['+', 1, 'Step up'], ['++', 10, 'Coarse step up']]) acts.append(el('button', {class: 'wk-btn line', type: 'button', 'aria-label': tip, title: tip, onclick: () => (nudge(F, n), card(F, btn))}, t));
-    acts.append(el('button', {class: 'wk-btn line', type: 'button', onclick: () => {
+    acts.append(...[el('button', {class: 'wk-btn line', type: 'button', onclick: () => {
       if (F.locked != null) lock(F, false);
       i.value = F.def;
       fire(i);
@@ -201,7 +201,7 @@
       fire(i);
       c.shut();
     }}, 'Baseline') : null,
-    el('button', {class: 'wk-btn line', type: 'button', 'aria-pressed': String(F.locked != null), title: 'A locked input ignores edits and presets', onclick: () => (lock(F, F.locked == null), c.shut())}, F.locked != null ? 'Unlock' : 'Lock'));
+    el('button', {class: 'wk-btn line', type: 'button', 'aria-pressed': String(F.locked != null), title: 'A locked input ignores edits and presets', onclick: () => (lock(F, F.locked == null), c.shut())}, F.locked != null ? 'Unlock' : 'Lock')].filter(Boolean));
     c.append(acts);
     c.shut = (focus = true) => {
       c.remove();

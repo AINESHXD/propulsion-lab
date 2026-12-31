@@ -86,6 +86,8 @@ const results = [];
       const F = await field();
       const more = (await F.evaluateHandle((q) => (q.i.closest('.field,label') ?? q.i.parentElement).querySelector('.wf-more'))).asElement();
       await more.click({force: true});
+      const card = await p.locator('.wf-card').innerText();
+      if (/\b(null|undefined|NaN)\b/.test(card)) return `the card reads ${card}`;
       await p.locator('.wf-card').getByRole('button', {name: 'Reset'}).click();
       if (!(await F.evaluate((q) => q.i.value === q.def))) return 'reset did not return the default';
       await more.click({force: true});
@@ -99,6 +101,16 @@ const results = [];
       await p.locator('.wf-card').getByRole('button', {name: 'Unlock'}).click();
       return held || 'the lock did not hold';
     });
+    await t('no details card shows an empty value as a word', () => p.evaluate(() => {
+      const bad = [...window.DASFields.all.values()].filter((F) => {
+        (F.i.closest('.field,label') ?? F.i.parentElement)?.querySelector('.wf-more')?.click();
+        const card = document.querySelector('.wf-card');
+        const wrong = /\b(null|undefined|NaN)\b/.test(card?.innerText ?? '');
+        card?.shut();
+        return wrong;
+      }).map((F) => F.k);
+      return !bad.length || bad;
+    }));
     await t('chart: hover, zoom, reset, log axis, baseline', async () => {
       await p.evaluate((q) => window.WK.showTab(q), L.plot[0]);
       await p.waitForTimeout(500);

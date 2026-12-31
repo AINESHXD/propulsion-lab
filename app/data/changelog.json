@@ -11,7 +11,9 @@
         "The size of the flame is the burned volume the solver found at that crank angle, spreading from the plug, or along the sprays in a diesel. Its glow follows the solved gas temperature and density, compressed for a screen, and its edge is brightest where the charge burns fastest.",
         "The valves follow the timing of an engine from the builder. The wrinkles of the flame, the ports, springs, cams and coolant passages are representative, not solved.",
         "A browser without 3D graphics keeps the earlier drawing.",
-        "PistonLab has an Engines button beside its views. The ten named engines were only in the project menu before."
+        "PistonLab has an Engines button beside its views. The ten named engines were only in the project menu before.",
+        "PistonLab's method page now gives its comparison with a measured engine. It still said there was none.",
+        "The card behind an input's menu no longer shows the word null, or a range of NaN for a list of choices."
       ]
     }
   },

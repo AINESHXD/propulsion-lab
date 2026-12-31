@@ -441,10 +441,14 @@
                 that drives knock is computed rather than estimated. The autoignition
                 threshold it is compared with is an illustrative rule of thumb, not a
                 calibrated knock model, so read knock flags as a trend. Lean burned gas
-                carries its excess air. Composition is frozen, so dissociation is not
-                modelled and burned-zone temperatures still read high. PistonLab has not
-                yet been compared with measured engines: brake numbers are
-                model estimates with stated assumptions, not measurements.
+                carries its excess air. Composition is frozen by default, so burned-zone
+                temperatures read high; the Level 2 burned-gas option lets hot products
+                dissociate when the mixture is lean or exact. PistonLab has been compared
+                with <a href="/validation/">one measured engine</a>, a Honda GX160 on
+                ethanol at full throttle, with nothing adjusted: fuel consumption reads
+                about 13% high and torque about 43% high. Petrol and diesel road engines
+                have not been compared, so brake numbers are model estimates with stated
+                assumptions, not measurements.
               </p>
             </section>
           </div>
@@ -505,7 +509,7 @@
     <script src="/lab/ds/workspace.js?v=20261231" defer></script>
     <script src="/lab/ds/provenance.js?v=1" defer></script>
     <script src="/lab/ds/studies.js?v=1" defer></script>
-    <script src="/lab/ds/fields.js?v=1" defer></script>
+    <script src="/lab/ds/fields.js?v=20261231" defer></script>
     <script src="/lab/ds/lab-piston.js?v=20261231" defer></script>
     <script src="/lab/ds/tables.js?v=1" defer></script>
   </body>
