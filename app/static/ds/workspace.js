@@ -258,7 +258,9 @@
     const maxBtn = (k, name) => el('button', {class: 'wk-btn wide-only', type: 'button', 'aria-pressed': 'false', 'aria-label': `Maximise ${name}`, title: `Maximise ${name}`, html: icon.max, onclick: () => maximise(L.max === k ? null : k)});
     const maxC = maxBtn('c', 'the view');
     const maxB = maxBtn('b', 'the analysis panel');
-    center.append(el('div', {class: 'wk-head'}, tabs, splitBtn, maxC));
+    // the list of named engines, one press from every view; the project menu holds it too
+    const engBtn = cfg.engineButton && cfg.openEngine ? el('button', {class: 'wk-btn wk-open', type: 'button', 'aria-haspopup': 'dialog', title: 'Open a named engine', onclick: () => pickEngine()}, 'Engines') : null;
+    center.append(el('div', {class: 'wk-head'}, tabs, ...(engBtn ? [engBtn] : []), splitBtn, maxC));
     center.prepend(center.lastChild);
 
     // ---- analysis panel

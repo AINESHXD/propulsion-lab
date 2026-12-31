@@ -258,6 +258,19 @@ const results = [];
       });
       return r;
     });
+    if (lab === 'piston') await t('the Engines button lists the named engines and opens one', async () => {
+      const q = await c.newPage();
+      try {
+        await q.goto(new URL('/piston/', p.url()).href);
+        await q.locator('.wk-open').click();
+        const n = await q.locator('.wk-engines button').count();
+        await q.locator('.wk-engines button', {hasText: 'LS3'}).click();
+        await q.waitForURL(/engine=ls3/, {timeout: 10000});
+        return n === 10 || `${n} engines listed`;
+      } finally {
+        await q.close();
+      }
+    });
     await t('an input can go back to its baseline value', async () => {
       const F = await field();
       const was = await F.evaluate((q) => q.i.value);

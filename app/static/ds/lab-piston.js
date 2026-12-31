@@ -64,6 +64,7 @@
     researchSplit: 'diagrams',
     engine: eng,
     openEngine: (e) => P.openEngine(e),
+    engineButton: true,
     // another cylinder count or fuel is another engine; a changed boost or speed is the same one, changed
     sameEngine: (e) => ['cylinders', 'fuel', 'strokes_per_cycle'].every((k) => P.input()[k] === e.input[k]),
     changedEngine: () => !E.unchanged(P.input()),
