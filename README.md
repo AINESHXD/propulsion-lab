@@ -303,7 +303,7 @@ The DAS LABS dashboard is served by FastAPI static files from `app/static/`.
 pytest
 ```
 
-1,402 tests. The suite covers each engine solver, off-design matching, mission integration,
+1,407 tests. The suite covers each engine solver, off-design matching, mission integration,
 the real-gas path, the cycle diagrams, the Python export, the conservation-law checks, the
 certified-engine validation and its intervals, every PistonLab sub-model, the PistonLab
 step-size convergence study, and the routing and accessibility floors of the phone console.
