@@ -9,7 +9,7 @@ const BASE = process.env.BASE || 'http://localhost:8000';
 const results = [];
 (async () => {
   const chrome = kind === 'chromium';
-  const b = await pw[kind].launch(chrome ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']} : {});
+  const b = await pw[kind].launch(chrome ? {channel: process.env.CHANNEL || undefined, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu']} : {});
   const flat = chrome ? await pw[kind].launch({channel: process.env.CHANNEL || undefined, args: ['--disable-3d-apis']}) : null;
   const run = async (group, f, {from = b, ...opts} = {}) => {
     if (only.length && !only.includes(group)) return;
@@ -193,6 +193,16 @@ const results = [];
           const r = await p.evaluate(() => [document.querySelectorAll('.sch .st').length, /NaN|undefined/.test(document.querySelector('.sch').outerHTML)]);
           if (r[0] < 4 || r[1]) return [id, r];
         }
+      });
+    }),
+    run('exhaust flow', async (p, t, open) => {
+      // it once let the surroundings drift to 160 times the ambient pressure, which stopped the engine
+      await t('it settles, the air around the engine keeps its pressure and the throat its flow', async () => {
+        await open('/thrust/?engine=merlin1d');
+        await p.waitForFunction(() => window.thrustCfd?.state()?.steps > 20, null, {timeout: 25000});
+        await p.waitForFunction(() => window.thrustCfd.state().done, null, {timeout: 240000});
+        const r = await p.evaluate(() => { const c = window.thrustCfd, s = c.state(); return {settled: s.t < s.tEnd, edge: c.edge(), flow: document.querySelector('#cfdStats').innerText.match(/passes ([\d.]+)%/)?.[1]}; });
+        return (r.settled && Math.abs(r.edge - 1) < 0.15 && +r.flow > 85 && +r.flow < 110) || r;
       });
     }),
     run('graphics', async (p, t, open) => {

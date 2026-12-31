@@ -14,6 +14,10 @@
         "PistonLab has an Engines button beside its views. The ten named engines were only in the project menu before.",
         "PistonLab's method page now gives its comparison with a measured engine. It still said there was none.",
         "The card behind an input's menu no longer shows the word null, or a range of NaN for a list of choices."
+      ],
+      "Fixed": [
+        "ThrustLab's live exhaust flow no longer stops on long runs. The edges of its grid did not hold the surrounding air at the ambient pressure, so the pressure could climb until the engine choked and the picture turned pink. Air drawn in is now ambient air and slow gas leaving meets the ambient pressure. In 13 trials of seven engines, all settle.",
+        "The flow picture and its thrust are affected. ThrustLab's engine results are worked out separately and are unchanged."
       ]
     }
   },

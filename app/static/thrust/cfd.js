@@ -37,16 +37,23 @@ vec4 cons(vec4 W){ return vec4(W.x, W.x * W.y, W.x * W.z, W.w / (uGam - 1.) + 0.
   const STEP = COMMON + `
 uniform sampler2D uBase; uniform sampler2D uBaseY; uniform float uDt, uDx, uA, uB;
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 oY;
-// a cell's primitive state, with the axis mirrored and the far boundaries zero-gradient
+// a cell's primitive state, with the axis mirrored. Beyond the far edges lies still ambient air: gas leaving faster than
+// sound keeps its own state, slower gas meets the ambient pressure, and whatever is drawn in is ambient air. Copying the
+// edge cell in every case would leave nothing to hold the surroundings at the ambient pressure, and they would drift
 vec4 cellW(ivec2 c, out int m){
   bool mir = c.y < 0; if (mir) c.y = -c.y - 1;
-  c = clamp(c, ivec2(0), uN - 1); m = maskAt(c);
-  vec4 W = prim(texelFetch(uIn, c, 0)); if (mir) W.z = -W.z; return W;
+  ivec2 e = clamp(c, ivec2(0), uN - 1); m = maskAt(e);
+  vec4 W = prim(texelFetch(uIn, e, 0)); if (mir) W.z = -W.z;
+  if (e != c) {
+    float un = c.x < 0 ? -W.y : c.x >= uN.x ? W.y : W.z;
+    if (un <= 0.) W = vec4(1., 0., 0., 1.); else if (un * un < uGam * W.w / W.x) W.w = 1.;
+  }
+  return W;
 }
 // exhaust fraction of a neighbour; walls take the cell's own value
 float yAt(ivec2 c, float self){
   if (c.y < 0) c.y = -c.y - 1;
-  c = clamp(c, ivec2(0), uN - 1);
+  if (c.x < 0 || c.x >= uN.x || c.y >= uN.y) return 0.;   // only read when gas flows in, and that is air
   if (maskAt(c) == 1) return self;
   return clamp(texelFetch(uInY, c, 0).x / max(texelFetch(uIn, c, 0).x, 1e-6), 0., 1.);
 }
@@ -357,6 +364,15 @@ void main(){
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
+    // mean pressure along the outer edge, as a share of the ambient pressure: about 1 as long as the surroundings hold
+    function edge() {
+      const { nx, ny, gam } = S, a = new Float32Array(nx * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, S.buf[S.cur].fb); gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      gl.readPixels(0, ny - 1, nx, 1, gl.RGBA, gl.FLOAT, a);
+      let m = 0; for (let k = 0; k < nx * 4; k += 4) m += (gam - 1) * (a[k + 3] - (0.5 * (a[k + 1] ** 2 + a[k + 2] ** 2)) / a[k]);
+      return m / nx;
+    }
+
     // read the axis and the exit plane back, and turn them into engine numbers
     function stats() {
       const { nx, ny, dx, gam, ie } = S;
@@ -451,7 +467,7 @@ void main(){
     });
     if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[en.length - 1].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }).observe(canvas);
     return {
-      setup, play, pause, restart, resize, isRunning: () => running, state: () => S,
+      setup, play, pause, restart, resize, isRunning: () => running, state: () => S, edge,
       set onStats(f) { onStats = f; },
     };
   }
