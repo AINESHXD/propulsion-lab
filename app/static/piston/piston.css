@@ -980,7 +980,7 @@ canvas { display: block; width: 100%; }
    from the bitmap aspect ratio (which can balloon under full-page capture). */
 #canvasA, #canvasB { height: 300px; }
 #dynoCanvas { height: 300px; }
-#engineCanvas { height: 340px; }
+#engineCanvas { height: 480px; }
 
 .plot-wrap {
   width: 100%;

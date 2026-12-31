@@ -23,7 +23,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PistonLab","url":"https://daslabs.uk/piston/","description":"Free piston engine simulator: a crank-angle cycle with two-zone combustion, turbocharging, knock limits, a live P-V loop and dyno curves, for petrol and diesel engines.","applicationCategory":"EducationalApplication","operatingSystem":"Any (runs in a web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"creator":{"@type":"Person","name":"Ainesh Das","sameAs":["https://www.linkedin.com/in/ainesh-das/","https://www.instagram.com/das.labs/"]},"featureList":["Crank-angle resolved four-stroke and two-stroke cycle","Two-zone Wiebe combustion and Woschni heat transfer","Turbocharging, knock and smoke limits","Live P-V loop and dyno curves","3D engine viewer driven by the solver"]}</script>
-    <link rel="stylesheet" href="/lab/piston/piston.css?v=20270102" />
+    <link rel="stylesheet" href="/lab/piston/piston.css?v=20261231b" />
     <!-- The workspace shell builds the page's layout; hold the first paint until it has, for four seconds at most. -->
     <script>document.documentElement.classList.add("wk-boot");setTimeout(function(){document.documentElement.classList.remove("wk-boot")},4000);</script>
     <link rel="stylesheet" href="/lab/ds/workspace.css?v=20261229" />
@@ -290,10 +290,11 @@
                   <button class="ghost-btn engine-play" id="open3d" type="button" title="Open this engine in 3D">3D</button>
                 </div>
               </div>
-              <div class="plot-wrap"><canvas id="engineCanvas" height="340"></canvas></div>
+              <div class="plot-wrap"><canvas id="engineCanvas" height="480"></canvas></div>
               <p class="plot-note" id="engineNote">
-                A four-stroke cycle in motion, on your geometry. Charge colour tracks
-                gas temperature; the spark plug fires on your timing. Watch the marker
+                A four-stroke cycle in motion, on your bore, stroke and timing. The flame's
+                size is the solved burned volume and its glow follows the solved gas
+                temperature and density; its wrinkles, the ports and the cams are representative. Watch the marker
                 trace the P–V and T–s loops below as the piston moves.
               </p>
             </section>
@@ -496,7 +497,7 @@
     <script src="/lab/ds/engines.js?v=1" data-lab="piston"></script>
     <script src="/lab/model-status.js?v=20270102"></script>
     <script type="module">
-      import { startPiston } from "/lab/piston/piston.js?v=20261229";
+      import { startPiston } from "/lab/piston/piston.js?v=20261231";
       startPiston();
     </script>
     <script src="/lab/piston/piston-tour.js?v=20261229" defer></script>

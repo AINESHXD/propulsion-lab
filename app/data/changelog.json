@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-31",
+    "shown": "31 December 2026",
+    "solver": "0.2.0",
+    "title": "No solver output changed.",
+    "released": true,
+    "changes": {
+      "Site": [
+        "PistonLab's running engine is now a lit cutaway of one cylinder: piston, rod, crank, valves, cams, ports and coolant passages, with the burning gas as a light source on the metal around it.",
+        "The size of the flame is the burned volume the solver found at that crank angle, spreading from the plug, or along the sprays in a diesel. Its glow follows the solved gas temperature and density, compressed for a screen, and its edge is brightest where the charge burns fastest.",
+        "The valves follow the timing of an engine from the builder. The wrinkles of the flame, the ports, springs, cams and coolant passages are representative, not solved.",
+        "A browser without 3D graphics keeps the earlier drawing."
+      ]
+    }
+  },
+  {
     "date": "2026-12-29",
     "shown": "29 December 2026",
     "solver": "0.2.0",

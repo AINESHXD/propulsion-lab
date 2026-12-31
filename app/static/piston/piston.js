@@ -7,6 +7,7 @@
 
 import { initBuilder, openBuilder } from "/lab/piston/builder.js?v=20261011-hyphen";
 import { runFeasibility, markStale } from "/lab/piston/feasibility.js?v=20261218-na";
+import { createEngineView, flameRadius, blackbody, burnedGlow } from "/lab/piston/engine-view.js?v=1";
 
 const API_SIM = "/piston/simulate";
 const API_SWEEP = "/piston/sweep";
@@ -175,8 +176,8 @@ function syncEngineType() {
   if (badge) { badge.dataset.ign = ign; badge.textContent = ign === "compression" ? "Compression" : "Spark"; }
   const note = document.getElementById("engineNote");
   if (note) note.textContent = ign === "compression"
-    ? "A four-stroke diesel in motion. No spark plug: the injector sprays fuel into air compressed so hard it self-ignites. Charge colour tracks gas temperature; watch the marker trace the loops below."
-    : "A four-stroke petrol engine in motion. The spark plug fires on your timing to light the mixture. Charge colour tracks gas temperature; watch the marker trace the loops below.";
+    ? "A four-stroke diesel in motion. No spark plug: the injector sprays fuel into air compressed so hard it self-ignites. The flame's size is the solved burned volume and its glow follows the solved gas temperature and density; its wrinkles, the ports and the cams are representative. Watch the marker trace the loops below."
+    : "A four-stroke petrol engine in motion. The spark plug fires on your timing to light the mixture. The flame's size is the solved burned volume and its glow follows the solved gas temperature and density; its wrinkles, the ports and the cams are representative. Watch the marker trace the loops below.";
 }
 
 /* ---------- view mode (enthusiast / engineer) ---------- */
@@ -656,6 +657,8 @@ function traceAt(a) {
   const mix = (k) => (p0[k] == null || p1[k] == null) ? p0[k] : p0[k] + (p1[k] - p0[k]) * f;
   return {
     temperature_K: mix("temperature_K"),
+    pressure_Pa: mix("pressure_Pa"),
+    burned_fraction: mix("burned_fraction"),
     burned_volume_fraction: mix("burned_volume_fraction"),
     unburned_temperature_K: mix("unburned_temperature_K"),
     burned_temperature_K: mix("burned_temperature_K"),
@@ -836,19 +839,115 @@ function gasTint(tnorm) {
   return `rgb(${m(0)},${m(1)},${m(2)})`;
 }
 
-function valveLift(a, kind) {
-  a = ((a % 720) + 720) % 720;
-  const win = kind === "intake" ? [0, 185] : [535, 720];
-  if (a < win[0] || a > win[1]) return 0;
-  return Math.sin(((a - win[0]) / (win[1] - win[0])) * Math.PI) * 0.9;
+/** Crank degrees each valve is off its seat, on the 0..720 clock: the timing of
+ *  an engine from the builder, or plain dead-centre timing without one, which is
+ *  what the solver assumes too. */
+function valveWindow(kind) {
+  const v = builderExtras && builderExtras.valve_timing;
+  const d = (k) => (v && Number.isFinite(+v[k]) ? +v[k] : 0);
+  return kind === "intake"
+    ? [-d("intake_open_btdc_deg"), 180 + d("intake_close_abdc_deg")]
+    : [540 - d("exhaust_open_bbdc_deg"), 720 + d("exhaust_close_atdc_deg")];
 }
+/** Degrees from the middle of a valve's window, -360..360. */
+function valveAngle(a, [from, to]) {
+  const d = ((((a - (from + to) / 2) % 720) + 1080) % 720) - 360;
+  return d;
+}
+/** Fraction of full lift: a cam that opens and closes its valve without a jolt. */
+function valveLift(a, kind) {
+  const win = valveWindow(kind), u = 1 - Math.abs(valveAngle(a, win)) / Math.max(1, (win[1] - win[0]) / 2);
+  return u <= 0 ? 0 : Math.sin(u * Math.PI / 2) ** 2;
+}
+
+/* ---------- the lit cutaway ----------
+ * engine-view.js draws it. This part turns the solved cycle into what it needs.
+ */
+let engineView;                 // undefined until first asked for, null where it cannot run
+let engineBg = null, burnPeak = { of: null, rate: 1 };
+/** The colour behind the engine, undone through the renderer's own tone curve
+ *  so the picture meets the panel without a visible edge. */
+function panelLight() {
+  if (engineBg) return engineBg;
+  const el = document.getElementById("engineCanvas"), m = /(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(getComputedStyle(el.parentElement).backgroundColor);
+  const rgb = m && m[4] !== "0" ? [+m[1], +m[2], +m[3]] : [13, 15, 18];
+  const shown = (x) => { x *= 1.12; return Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) ** (1 / 2.2); };
+  return (engineBg = rgb.map((c) => { let lo = 0, hi = 4; for (let i = 0; i < 30; i++) { const q = (lo + hi) / 2; if (shown(q) < c / 255) lo = q; else hi = q; } return lo; }));
+}
+/** Share of the charge burning per degree, against the fastest in this cycle. */
+function burnRate(a) {
+  const tr = lastResult && lastResult.trace;
+  if (!tr || tr.length < 3) return 0;
+  if (burnPeak.of !== tr) {
+    let top = 1e-6;
+    for (let i = 1; i < tr.length; i++) top = Math.max(top, (tr[i].burned_fraction - tr[i - 1].burned_fraction) / Math.max(1e-6, tr[i].theta_deg - tr[i - 1].theta_deg));
+    burnPeak = { of: tr, rate: top };
+  }
+  const p = traceAt(a - 1), q = traceAt(a + 1);
+  return p && q ? Math.max(0, Math.min(1, (q.burned_fraction - p.burned_fraction) / 2 / burnPeak.rate)) : 0;
+}
+
+/** Everything the renderer draws at crank angle a, in bore radii. */
+function engineState(w, h, a) {
+  const cr = Math.max(1.5, inputVal("compression_ratio", 10.5)), rpm = inputVal("rpm", 3000), phi = inputVal("equivalence_ratio", 1);
+  const q = Math.max(0.5, Math.min(2, inputVal("bore_m", 0.086) / inputVal("stroke_m", 0.086)));    // bore radius over throw
+  const fuel = (document.querySelector('[data-key="fuel"]') || {}).value || "gasoline", diesel = ignitionOf(fuel) === "compression";
+  const rod = Math.min(inputVal("rod_ratio", 3.5), h < 420 ? 2.7 : 3.1);                             // shortened to fit; the motion uses this length too
+  const TOP = 1.70, HEIGHT = 1.10, PIN = 0.66, WALL = 1.42, gap = 2 / (cr - 1);
+  const throwPx = Math.min((h - 14) / (q * (TOP + PIN + 0.14) + gap + 1 + rod + 1.33), (w - 12) / (2 * WALL * q), (w - 12) / (2.66 + 0.28 * q));
+  const R = throwPx * q, r = 1 / q, L = rod * r, clear = gap * r, tall = throwPx * (q * (TOP + PIN + 0.14) + gap + 1 + rod + 1.33);
+  const th = a * Math.PI / 180, drop = r * (1 - Math.cos(th)) + L - Math.sqrt(L * L - (r * Math.sin(th)) ** 2);
+  const crown = -clear - drop, H = clear + drop, centre = -clear - PIN - r - L;
+
+  // --- the gas, from the solved cycle -----------------------------------------
+  const t = traceAt(a), end = lastResult && lastResult.trace && lastResult.trace[lastResult.trace.length - 1], shut = valveLift(a, "exhaust") === 0;
+  const Tin = inputVal("intake_temperature_K", 330), aa = ((a % 720) + 720) % 720;
+  let burned = 0, glow = 0, Tb = 2000, haze = 0.5, warm = 0;
+  if (t) {
+    burned = Math.max(0, Math.min(1, t.burned_volume_fraction ?? t.burned_fraction ?? 0));
+    Tb = t.burned_temperature_K && burned > 0 ? t.burned_temperature_K : t.temperature_K;
+    glow = burned > 0.0005 ? burnedGlow(Tb, t.pressure_Pa) : 0;
+    haze = 0.30 * Math.min(3, ((t.pressure_Pa / 1e5) * (Tin / Math.max(200, t.temperature_K))) ** 0.4) * (1 - 0.72 * burned);
+    warm = burned;
+  }
+  if (aa >= 540 || (t && !shut)) {              // blowdown and exhaust: the last solved gas, leaving
+    const left = 1 - smooth(540, 660, aa); burned = 1; warm = 1; Tb = end ? end.temperature_K : 1400;
+    glow = end ? burnedGlow(Tb, end.pressure_Pa) * left : 0; haze = 0.42;
+  } else if (aa < 180) { warm = 1 - smooth(5, 90, aa); haze = 0.42 + 0.16 * smooth(20, 120, aa); }
+  const winI = valveWindow("intake"), winE = valveWindow("exhaust"), rad = Math.PI / 180, speed = Math.abs(Math.sin(th)), blow = aa > 500 && aa < 620 ? 0.7 : 0;
+  const li = valveLift(a, "intake"), le = valveLift(a, "exhaust"), fire = 360 + inputVal("combustion_start_deg", diesel ? -8 : -15), da = (((a - fire) % 720) + 720) % 720;
+  const rich = smooth(1.02, 1.3, phi), front = diesel ? [1, 0.62, 0.24] : [0.26 + 0.74 * rich, 0.50 + 0.22 * rich, 1 - 0.66 * rich];
+  return {
+    w, h, cx: w / 2, deckY: (h - tall) / 2 + TOP * R, R, halfWall: WALL, time: performance.now() / 1000, turbulence: 0.05 + 0.10 * Math.min(1, rpm / 7000),
+    uPis: [crown, HEIGHT, crown - PIN, -clear - 2 * r - HEIGHT * 0.90], uCrk: [centre, r, th, 1.33 * r + 0.14],
+    uVal: [0.17 * li, 0.17 * le, valveAngle(a, winI) / 2 * rad, valveAngle(a, winE) / 2 * rad], uCam: [(winI[1] - winI[0]) / 4 * rad, (winE[1] - winE[0]) / 4 * rad, 0.17, 0],
+    uGas: [flameRadius(burned, H), glow, aa < 540 ? burnRate(a) : 0, H], uMix: [haze, warm, li * (0.25 + 0.75 * speed), le * Math.max(blow, 0.25 + 0.75 * speed)],
+    uHot: blackbody(Tb), uFront: front, uBg: panelLight(),
+    uIgn: [diesel ? 1 : 0, diesel ? (da < 40 ? smooth(0, 1.5, da) * (1 - smooth(26, 40, da)) : 0) : (da < 22 ? Math.min(1, da / 0.6) * Math.exp(-da / 6) : 0), 0.95 * (1 - Math.exp(-da / 6)),
+      burned > 0.25 && burned < 0.985 && t && (lastResult.operating_warnings || []).some((x) => x.kind === "knock") ? 1 : 0],
+  };
+}
+
+/** Draws the lit cutaway into the panel's canvas; false where it cannot. */
+function drawLitEngine(ctx, w, h) {
+  if (engineView === undefined) { try { engineView = createEngineView(); } catch (e) { engineView = null; } }
+  if (!engineView) return false;
+  const ok = engineView.draw({ ...engineState(w, h, animTheta), dpr: Math.min(window.devicePixelRatio || 1, 2), playing: animPlaying });
+  if (!ok) { engineDirtyNext = true; return false; }
+  ctx.drawImage(engineView.canvas, 0, 0, w, h);
+  return true;
+}
+let engineDirtyNext = false;    // the shader was still being prepared: a paused engine must try again
 
 function drawEngine() {
   const canvas = document.getElementById("engineCanvas");
   if (!canvas || canvas.clientWidth === 0) return;
   const { ctx, w, h } = sizeEngineCanvas(canvas);
   ctx.clearRect(0, 0, w, h);
+  if (drawLitEngine(ctx, w, h)) { drawEngineReadout(ctx, w, h); return; }
 
+  // The plain drawing: while the shader is being prepared, and where there is
+  // no graphics hardware to run it.
   const cr = inputVal("compression_ratio", 10.5);
   const bore = inputVal("bore_m", 0.086);
   const stroke = inputVal("stroke_m", 0.086);
@@ -1010,6 +1109,10 @@ function drawEngine() {
   metalCircle(ctx, cx, cyCrank, Math.max(6, crankR * 0.32), "#51565f", "#23262d");
   ctx.fillStyle = "#15171b"; ctx.beginPath(); ctx.arc(cx, cyCrank, Math.max(2, crankR * 0.09), 0, Math.PI * 2); ctx.fill();
 
+  drawEngineReadout(ctx, w, h);
+}
+
+function drawEngineReadout(ctx, w, h) {
   // crank-angle readout, bottom left: the number the P-V marker is keyed to
   ctx.font = `500 11px ${engineMono()}`;
   ctx.textBaseline = "alphabetic";
@@ -1315,7 +1418,7 @@ function animFrame(ts) {
   // Only draw the engine while it is on screen, and only repaint the loops when
   // the marker on them has actually moved. Before, every P-V and T-s chart was
   // repainted 26 times a second even when paused or scrolled out of view.
-  if (engineVisible && (animPlaying || engineDirty)) { drawEngine(); engineDirty = false; }
+  if (engineVisible && (animPlaying || engineDirty)) { drawEngine(); engineDirty = engineDirtyNext; engineDirtyNext = false; }
   // Written only when the stroke changes. Assigning textContent, even to the
   // same string, replaces the text node, so doing it every frame forced a
   // style, layout and paint pass sixty times a second on an idle page.
